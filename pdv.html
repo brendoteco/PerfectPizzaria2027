@@ -6712,9 +6712,14 @@
                         });
                     }
                 }
-                if (it.ob) itensPDV.push({ tipo: 'obs', nome: '📝 ' + it.ob, preco: 0 });
+                // Sem o emoji de anotacao: a MPT-II nao tem esse caractere
+                // e ele saia impresso como "??". O ">>" de
+                // generatePedidoContent ja marca que a linha e uma observacao.
+                if (it.ob) itensPDV.push({ tipo: 'obs', nome: it.ob, preco: 0 });
             });
-            if (payload.obs) itensPDV.push({ tipo: 'obs', nome: '📝 ' + payload.obs, preco: 0 });
+            // A obs do pedido NÃO é empurrada de novo aqui: payload.obs já
+            // contém os mesmos textos das obs de cada item, então ela saía
+            // impressa duas vezes (ex.: "COMBO CONFIGURADO" repetido).
             return itensPDV;
         }
 
@@ -8122,7 +8127,7 @@
                         preco: it.pr || 0
                     });
                     if (it.ob) {
-                        itensPDV.push({ tipo: 'obs', nome: `📝 ${it.ob}`, preco: 0 });
+                        itensPDV.push({ tipo: 'obs', nome: it.ob, preco: 0 });
                     }
                 } else {
                     itensPDV.push({
@@ -9627,7 +9632,9 @@
             const pushCurrentTicket = () => {
                 if (currentBlocks.length > 0) {
                     tickets.push({
-                        content: currentBlocks.join('\n\n'),
+                        // Blocos separados por uma só quebra de linha (antes
+                        // era '\n\n'): menos papel sem perder a leitura.
+                        content: currentBlocks.join('\n'),
                         isPartial: true,
                         partialInfo: `Parte ${tickets.length + 1}`
                     });
@@ -9693,7 +9700,7 @@
             
             const date = new Date(comanda.timestamp);
             r += `${date.toLocaleDateString('pt-BR')} ${date.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})}\n`;
-            r += '------------------------\n\n';
+            r += '------------------------\n';
             
             if (comanda.clienteNovo) {
                 r += '\x1B\x61\x01'; // Centro
@@ -9709,7 +9716,7 @@
             r += '\x1B\x61\x00'; // Esquerda
             r += removeAccents(ticket.content) + '\n';
             
-            r += '\n------------------------\n';
+            r += '------------------------\n';
             r += '\x1B\x61\x01'; // Centro
             
             if (ticket.isPartial && totalTickets > 1) {
@@ -9717,7 +9724,6 @@
             }
             
             if (ticketNum === totalTickets) {
-                r += '\n';
                 r += '\x1D\x21\x01'; // Grande
                 r += `TOTAL: ${formatMoney(comanda.total)}\n`;
                 r += '\x1D\x21\x00'; // Normal
@@ -9726,7 +9732,6 @@
                     r += `(Taxa entrega${comanda.quadra ? ' ' + comanda.quadra : ''}: R$ ${comanda.taxa},00)\n`;
                 }
                 
-                r += '\n';
                 r += `Pagamento: ${getPaymentLabel(comanda.payment).toUpperCase()}\n`;
                 
                 if (comanda.payment === 'dinheiro' && comanda.valorRecebido > 0) {
@@ -9736,10 +9741,12 @@
                 }
             }
             
-            r += '\n------------------------\n';
+            r += '------------------------\n';
             r += 'Obrigado pela preferencia!\n';
             r += '\x1B\x61\x00'; // Esquerda
-            r += '\n\n\n\n';
+            // Só 2 linhas em branco antes do corte (antes eram 4): o
+            // espaço para rasgar era grande demais e gastava papel.
+            r += '\n\n';
             r += '\x1D\x56\x00'; // Corte parcial
             
             return r;
@@ -9768,6 +9775,15 @@
                 .replace(/[€]/g, 'EUR')
                 .replace(/[£]/g, 'GBP')
                 .replace(/[¥]/g, 'JPY')
+                // MPT-II: travessão/meia-risca viram "?" se passarem direto,
+                // então viram "-" antes; emojis e outros símbolos que a
+                // impressora não tem são removidos (antes viravam "??").
+                .replace(/[—–]/g, '-')
+                .replace(/[‘’]/g, "'")
+                .replace(/[“”]/g, '"')
+                .replace(/[…]/g, '...')
+                .replace(/[•]/g, '-')
+                .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '')
                 .replace(/[^\x00-\x7F]/g, '?');
         }
 
