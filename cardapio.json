@@ -1,0 +1,361 @@
+[
+  {
+    "id": 0,
+    "nome": "Nossa Califórnia",
+    "categoria": "pizzas",
+    "preco": 86,
+    "descricao": "Pomodori pelati, lombo condimentado (levemente picante), cubos de abacaxi (glaceados com gengibre) cobertos com cream cheese e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": true,
+    "precoGrande": 96
+  },
+  {
+    "id": 1,
+    "nome": "Mussarela",
+    "categoria": "pizzas",
+    "preco": 52.9,
+    "descricao": "Molho, mussarela especial e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": true,
+    "precoGrande": 55.9
+  },
+  {
+    "id": 2,
+    "nome": "Duda",
+    "categoria": "pizzas",
+    "preco": 55.9,
+    "descricao": "Molho, mussarela especial, azeitonas verdes, presunto desfiado.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 59.9
+  },
+  {
+    "id": 3,
+    "nome": "Marguerita",
+    "categoria": "pizzas",
+    "preco": 55.9,
+    "descricao": "Molho, mussarela especial, tomate cereja, parmesão ralado, manjericão e orégano.",
+    "imagem": "imagens/foto-marguerita.jpg",
+    "destaque": false,
+    "precoGrande": 59.9
+  },
+  {
+    "id": 4,
+    "nome": "Calabresa",
+    "categoria": "pizzas",
+    "preco": 65.9,
+    "descricao": "Molho, calabresa, mussarela especial, cebola, azeitona verde e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": true,
+    "precoGrande": 69.9
+  },
+  {
+    "id": 5,
+    "nome": "Calabacon",
+    "categoria": "pizzas",
+    "preco": 72.9,
+    "descricao": "Molho, mussarela especial, calabresa, bacon, cebola, azeitonas verdes e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 78.9
+  },
+  {
+    "id": 6,
+    "nome": "Portuguesa",
+    "categoria": "pizzas",
+    "preco": 59.9,
+    "descricao": "Molho, mussarela especial, cebola, ovos ralado, presunto, azeitonas verdes e orégano.",
+    "imagem": "imagens/foto-portuguesa.jpg",
+    "destaque": false,
+    "precoGrande": 65.9
+  },
+  {
+    "id": 7,
+    "nome": "Moda",
+    "categoria": "pizzas",
+    "preco": 69.9,
+    "descricao": "Molho, mussarela especial, calabresa, cebola, tomate, ovos ralado, presunto, azeitonas verdes e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 75.9
+  },
+  {
+    "id": 8,
+    "nome": "Quatro Queijos",
+    "categoria": "pizzas",
+    "preco": 69.9,
+    "descricao": "Molho, catupiry, mussarela especial, gorgonzola, parmesão e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": true,
+    "precoGrande": 72.9
+  },
+  {
+    "id": 9,
+    "nome": "Atum",
+    "categoria": "pizzas",
+    "preco": 75.9,
+    "descricao": "Molho, mussarela especial, cebola, atum e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 78.9
+  },
+  {
+    "id": 10,
+    "nome": "Frango Catupiry",
+    "categoria": "pizzas",
+    "preco": 69.9,
+    "descricao": "Molho, frango desfiado regado com tempero, coberto com catupiry, mussarela e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 75.9
+  },
+  {
+    "id": 11,
+    "nome": "Fran/Bacon",
+    "categoria": "pizzas",
+    "preco": 72.9,
+    "descricao": "Molho, mussarela especial, frango desfiado, bacon, tomate picado e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 78.9
+  },
+  {
+    "id": 12,
+    "nome": "Presubacon",
+    "categoria": "pizzas",
+    "preco": 68.9,
+    "descricao": "Molho, mussarela especial, cebola, bacon, presunto, azeitonas verdes e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 78.9
+  },
+  {
+    "id": 13,
+    "nome": "Bacon",
+    "categoria": "pizzas",
+    "preco": 69.9,
+    "descricao": "Molho, mussarela especial, bacon, cebola, azeitonas verdes e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 78.9
+  },
+  {
+    "id": 14,
+    "nome": "Frango/Cream",
+    "categoria": "chef",
+    "preco": 75.9,
+    "descricao": "Molho, mussarela especial, frango, tomate, catupiry, alho frito, cream cheese, bacon e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 89.9
+  },
+  {
+    "id": 15,
+    "nome": "Pizzaiolo",
+    "categoria": "chef",
+    "preco": 75.9,
+    "descricao": "Molho, mussarela especial, presunto, frango, alho frito, pimenta, cream cheese e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 89.9
+  },
+  {
+    "id": 16,
+    "nome": "Manú",
+    "categoria": "chef",
+    "preco": 79.9,
+    "descricao": "Molho, mussarela especial, peito de peru, maçã verde, catupiry, queijo parmesão e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 88.9
+  },
+  {
+    "id": 17,
+    "nome": "Lança Chamas",
+    "categoria": "chef",
+    "preco": 62.9,
+    "descricao": "Molho, calabresa picante, mussarela especial, cebola e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 69.9
+  },
+  {
+    "id": 18,
+    "nome": "São Paulo",
+    "categoria": "chef",
+    "preco": 78.9,
+    "descricao": "Molho, mussarela especial, peito de peru defumado, alho-poró, tomate cereja, manjericão, parmesão e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 88.9
+  },
+  {
+    "id": 19,
+    "nome": "Da Vovó",
+    "categoria": "chef",
+    "preco": 69.9,
+    "descricao": "Molho, frango desfiado regado com tempero da vovó, coberto com catupiry, parmesão e orégano.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 79.9
+  },
+  {
+    "id": 20,
+    "nome": "Doce de Leite",
+    "categoria": "doces",
+    "preco": 59.9,
+    "descricao": "Mussarela e doce de leite.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 68.9
+  },
+  {
+    "id": 21,
+    "nome": "Chita",
+    "categoria": "doces",
+    "preco": 59.9,
+    "descricao": "Mussarela especial, banana, canela e açúcar flambada com rum.",
+    "imagem": "imagens/foto-chita.jpg",
+    "destaque": true,
+    "precoGrande": 62.9
+  },
+  {
+    "id": 22,
+    "nome": "Morango com Doce de Leite",
+    "categoria": "doces",
+    "preco": 79.9,
+    "descricao": "Mussarela especial, morangos selecionados, doce de leite.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": true,
+    "precoGrande": 89.9
+  },
+  {
+    "id": 23,
+    "nome": "Chita Gostosa",
+    "categoria": "doces",
+    "preco": 65.9,
+    "descricao": "Banana, calda de chocolate e mussarela.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 69.9
+  },
+  {
+    "id": 24,
+    "nome": "Chocolate",
+    "categoria": "doces",
+    "preco": 65.9,
+    "descricao": "Mussarela especial e chocolate.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": false,
+    "precoGrande": 69.9
+  },
+  {
+    "id": 25,
+    "nome": "Chocolate c/ Morango",
+    "categoria": "doces",
+    "preco": 69.9,
+    "descricao": "Mussarela especial, chocolate e morango.",
+    "imagem": "imagens/foto-todas.jpg",
+    "destaque": true,
+    "precoGrande": 72
+  },
+  {
+    "id": 26,
+    "nome": "Coca-Cola 2L",
+    "categoria": "bebidas",
+    "preco": 16,
+    "descricao": "Refrigerante Coca-Cola original, 2 litros.",
+    "imagem": "imagens/bebidas/coca-cola-2l.jpg",
+    "destaque": false
+  },
+  {
+    "id": 27,
+    "nome": "Guaraná Antarctica 2L",
+    "categoria": "bebidas",
+    "preco": 16,
+    "descricao": "Refrigerante Guaraná Antarctica, 2 litros.",
+    "imagem": "imagens/bebidas/guarana-2l.jpg",
+    "destaque": false
+  },
+  {
+    "id": 28,
+    "nome": "Fanta Laranja 2L",
+    "categoria": "bebidas",
+    "preco": 16,
+    "descricao": "Refrigerante Fanta Laranja, 2 litros.",
+    "imagem": "imagens/bebidas/fanta-laranja-2l.jpg",
+    "destaque": false
+  },
+  {
+    "id": 29,
+    "nome": "Coca-Cola Lata",
+    "categoria": "bebidas",
+    "preco": 8,
+    "descricao": "Refrigerante Coca-Cola lata, 350ml.",
+    "imagem": "imagens/bebidas/coca-cola-lata-350ml.jpg",
+    "destaque": false
+  },
+  {
+    "id": 30,
+    "nome": "Guaraná Antarctica Lata",
+    "categoria": "bebidas",
+    "preco": 8,
+    "descricao": "Refrigerante Guaraná Antarctica lata, 350ml.",
+    "imagem": "imagens/bebidas/guarana-lata-350ml.jpg",
+    "destaque": false
+  },
+  {
+    "id": 31,
+    "nome": "Fanta Laranja Lata",
+    "categoria": "bebidas",
+    "preco": 8,
+    "descricao": "Refrigerante Fanta Laranja lata, 350ml.",
+    "imagem": "imagens/bebidas/fanta-laranja-lata-350ml.jpg",
+    "destaque": false
+  },
+  {
+    "id": 33,
+    "nome": "Coca-Cola 600ml",
+    "categoria": "bebidas",
+    "preco": 10,
+    "descricao": "Refrigerante Coca-Cola, 600ml.",
+    "imagem": "imagens/bebidas/coca-cola-600ml.jpg",
+    "destaque": false
+  },
+  {
+    "id": 34,
+    "nome": "Guaraná Antarctica 600ml",
+    "categoria": "bebidas",
+    "preco": 10,
+    "descricao": "Refrigerante Guaraná Antarctica, 600ml.",
+    "imagem": "imagens/bebidas/guarana-600ml.jpg",
+    "destaque": false
+  },
+  {
+    "id": 36,
+    "nome": "Sprite 2L",
+    "categoria": "bebidas",
+    "preco": 16,
+    "descricao": "Refrigerante Sprite, 2 litros.",
+    "imagem": "imagens/bebidas/1000537067.jpg",
+    "destaque": false
+  },
+  {
+    "id": 38,
+    "nome": "Guaraná Antarctica 1,5L",
+    "categoria": "bebidas",
+    "preco": 13,
+    "descricao": "Refrigerante Guaraná Antarctica, 1,5 litro.",
+    "imagem": "imagens/bebidas/1000537066.jpg",
+    "destaque": false
+  },
+  {
+    "id": 39,
+    "nome": "Sprite Lata",
+    "categoria": "bebidas",
+    "preco": 8,
+    "descricao": "Refrigerante Sprite lata, 350ml.",
+    "imagem": "imagens/bebidas/sprite-lata-350ml.jpg",
+    "destaque": false
+  }
+]

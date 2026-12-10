@@ -1,0 +1,177 @@
+{
+  "distanciaMaximaKm": 20,
+  "taxasEntrega": [
+    {
+      "area": "Q 101",
+      "valor": 4,
+      "distanciaKm": 1
+    },
+    {
+      "area": "Q 102",
+      "valor": 4,
+      "distanciaKm": 0.9
+    },
+    {
+      "area": "Q 103",
+      "valor": 4,
+      "distanciaKm": 0.5
+    },
+    {
+      "area": "Q 105",
+      "valor": 6,
+      "distanciaKm": 1.3
+    },
+    {
+      "area": "Q 200",
+      "valor": 6,
+      "distanciaKm": 1.3
+    },
+    {
+      "area": "Q 202",
+      "valor": 4,
+      "distanciaKm": 0.8
+    },
+    {
+      "area": "Q 204",
+      "valor": 4,
+      "distanciaKm": 0.4
+    },
+    {
+      "area": "Q 205",
+      "valor": 4,
+      "distanciaKm": 0.2
+    },
+    {
+      "area": "Q 206",
+      "valor": 4,
+      "distanciaKm": 0.5
+    },
+    {
+      "area": "Q 300",
+      "valor": 6,
+      "distanciaKm": 1.2
+    },
+    {
+      "area": "Q 401",
+      "valor": 4,
+      "distanciaKm": 1
+    },
+    {
+      "area": "Q 402",
+      "valor": 6,
+      "distanciaKm": 1.3
+    },
+    {
+      "area": "Q 403",
+      "valor": 4,
+      "distanciaKm": 0.5
+    },
+    {
+      "area": "Q 404",
+      "valor": 4,
+      "distanciaKm": 0.9
+    },
+    {
+      "area": "Q 405",
+      "valor": 4,
+      "distanciaKm": 0.8
+    },
+    {
+      "area": "Q 600",
+      "valor": 6,
+      "distanciaKm": 1.5
+    },
+    {
+      "area": "Q 601",
+      "valor": 6,
+      "distanciaKm": 1.6
+    },
+    {
+      "area": "Q 602",
+      "valor": 6,
+      "distanciaKm": 1.3
+    },
+    {
+      "area": "Q 604",
+      "valor": 6,
+      "distanciaKm": 1.3
+    },
+    {
+      "area": "Q 605",
+      "valor": 6,
+      "distanciaKm": 1.1
+    },
+    {
+      "area": "Q 801",
+      "valor": 7,
+      "distanciaKm": 2.1
+    },
+    {
+      "area": "Q 802",
+      "valor": 7,
+      "distanciaKm": 2.3
+    },
+    {
+      "area": "Q 803",
+      "valor": 7,
+      "distanciaKm": 2.2
+    },
+    {
+      "area": "Q 804",
+      "valor": 6,
+      "distanciaKm": 1.7
+    },
+    {
+      "area": "Ceilândia",
+      "valor": 22,
+      "distanciaKm": 10.8
+    },
+    {
+      "area": "Gama",
+      "valor": 22,
+      "distanciaKm": 12.2
+    },
+    {
+      "area": "Núcleo Bandeirante",
+      "valor": 22,
+      "distanciaKm": 11.2
+    },
+    {
+      "area": "Riacho Fundo",
+      "valor": 15,
+      "distanciaKm": 5.8
+    },
+    {
+      "area": "Riacho Fundo II",
+      "valor": 6,
+      "distanciaKm": 1.8
+    },
+    {
+      "area": "Samambaia",
+      "valor": 9,
+      "distanciaKm": 4.1
+    },
+    {
+      "area": "Santa Maria",
+      "valor": 30,
+      "distanciaKm": 13.5
+    },
+    {
+      "area": "Taguatinga",
+      "valor": 20,
+      "distanciaKm": 8.2
+    }
+  ],
+  "taxaPadrao": null,
+  "whatsappNumero": "61999969637",
+  "chavePix": "carla_33kk@hotmail.com",
+  "nomePix": "Carla Arcanjo Costa",
+  "bancoPix": "Nubank",
+  "promocaoAtiva": true,
+  "promocaoTexto": "🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 79,90 exceto califórnia!",
+  "precoTresSaboresGrande": 79.9,
+  "cupomAtivo": true,
+  "cupomCodigo": "PIZZA5",
+  "cupomDesconto": 0.05,
+  "bordasInativas": []
+}
