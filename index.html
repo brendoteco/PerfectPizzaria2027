@@ -1184,6 +1184,46 @@
             transform: translateY(-3px) scale(1.08);
             box-shadow: 0 8px 30px rgba(255,107,53,0.5);
         }
+
+        /* Botão Admin (cadeado) — menor que a sacola, para o cabeçalho caber no celular */
+        .admin-btn {
+            position: relative;
+            background: linear-gradient(135deg, var(--surface-light) 0%, #2e2e2e 100%);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            color: var(--text);
+            font-size: 16px;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+            touch-action: manipulation;
+            flex-shrink: 0;
+        }
+        .admin-btn:hover {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            transform: translateY(-3px) scale(1.08);
+        }
+
+        /* Cabeçalho no celular: encolhe tudo para a sacola nunca sumir */
+        @media (max-width: 480px) {
+            .header { padding: 12px 12px; }
+            .header-content { gap: 8px; }
+            .logo { gap: 8px; }
+            .status-indicator { padding: 6px 10px; font-size: 12px; }
+            .header-actions { gap: 8px; }
+            .cart-btn, .fidelity-btn { width: 44px; height: 44px; font-size: 18px; }
+            .admin-btn { width: 38px; height: 38px; font-size: 15px; }
+        }
+        @media (max-width: 380px) {
+            #statusText { display: none; }
+            .status-indicator { padding: 6px 8px; }
+            .logo-text h1 { font-size: 11px; }
+        }
         
         .cart-count, .fidelity-count {
             position: absolute;
@@ -7444,7 +7484,7 @@
                     <span id="statusText">Verificando...</span>
                 </div>
                 <!-- Botão Admin (abre o PDV com senha) -->
-                <button class="cart-btn" onclick="abrirAdminLogin()" aria-label="Área do administrador" title="Admin — abrir o PDV">
+                <button class="admin-btn" onclick="abrirAdminLogin()" aria-label="Área do administrador" title="Admin — abrir o PDV">
                     <i class="fas fa-lock"></i>
                 </button>
                 <!-- Botão Fidelidade -->
@@ -7452,7 +7492,7 @@
                     <i class="fas fa-crown"></i>
                     <span class="fidelity-count" id="fidelityCount" style="display: none;">0</span>
                 </button>
-                <button class="cart-btn" onclick="toggleCart()" aria-label="Abrir carrinho">
+                <button class="cart-btn" id="cartBtn" onclick="toggleCart()" aria-label="Abrir carrinho">
                     <i class="fas fa-shopping-bag"></i>
                     <span class="cart-count" id="cartCount" style="display: none;">0</span>
                 </button>
@@ -10890,7 +10930,8 @@
     }
 
     function animateCartButton() {
-        const btn = document.querySelector('.cart-btn');
+        const btn = document.getElementById('cartBtn');
+        if (!btn) return;
         btn.style.transform = 'scale(1.2)';
         setTimeout(() => {
             btn.style.transform = '';
@@ -16078,10 +16119,13 @@ function closeLastOrdersModal() {
     <style>
         /* ---------- Seletor de quantidade ---------- */
         .qtd-box {
-            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            display: flex; flex-direction: column; align-items: stretch; gap: 10px;
             background: var(--surface-light, #2a2a2a);
             border: 1px solid rgba(255,107,53,0.35);
             border-radius: 14px; padding: 12px 14px; margin: 14px 0;
+        }
+        .qtd-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
         }
         .qtd-box .qtd-label { font-weight: 700; font-size: 14px; color: var(--text, #fff); line-height: 1.3; }
         .qtd-box .qtd-sub { display: block; font-size: 11.5px; color: var(--text-muted, #aaa); font-weight: 400; margin-top: 2px; }
@@ -16107,8 +16151,8 @@ function closeLastOrdersModal() {
         .qtd-box.qtd-bebida { margin: 10px 0 0; padding: 10px 12px; }
         .qtd-outra-btn {
             background: none; border: 1px dashed var(--primary, #ff6b35); color: var(--primary, #ff6b35);
-            font-family: inherit; font-weight: 600; font-size: 12.5px; cursor: pointer;
-            padding: 8px 10px; border-radius: 10px; white-space: nowrap; flex-shrink: 0;
+            font-family: inherit; font-weight: 600; font-size: 13px; cursor: pointer;
+            padding: 10px; border-radius: 10px; white-space: nowrap; width: 100%;
         }
         .qtd-outra-btn:active { background: rgba(255,107,53,0.15); }
         .qtd-dica-bebida { display: block; margin-top: 8px; font-size: 12px; color: var(--text-muted, #aaa); line-height: 1.5; }
@@ -16357,11 +16401,13 @@ function closeLastOrdersModal() {
             box.className = 'qtd-box' + (extraClass ? ' ' + extraClass : '');
             box.id = id + 'Box';
             box.innerHTML =
+                '<div class="qtd-row">' +
                 '<div><div class="qtd-label">' + rotulo + '</div>' + (sub ? '<small class="qtd-sub">' + sub + '</small>' : '') + '</div>' +
                 '<div class="qtd-ctrl">' +
                     '<button type="button" aria-label="Diminuir quantidade" data-d="-1">−</button>' +
                     '<input type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="' + QTD_MAX + '" value="1" id="' + id + '" aria-label="' + rotulo + '">' +
                     '<button type="button" aria-label="Aumentar quantidade" data-d="1">+</button>' +
+                '</div>' +
                 '</div>';
             const input = box.querySelector('input');
             box.querySelectorAll('button').forEach(b => {
