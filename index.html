@@ -9277,6 +9277,7 @@
         try { inicializarConvite(); } catch (e) { console.warn('[Convite] Inicialização falhou:', e); }
         try { inicializarEstatisticasSelo10(); } catch (e) {}
         try { iniciarPresencaSelo10(); } catch (e) {}
+        try { iniciarVisitasPessoasSelo10(); } catch (e) {}
         renderMenu();
         setupEventListeners();
         showPromotions();
@@ -10426,6 +10427,7 @@
                     if (sessionStorage.getItem('pp2027_stats_visita_dia') !== dia) {
                         sessionStorage.setItem('pp2027_stats_visita_dia', dia);
                         enfileirarEstatistica({ campo: 'visitas' });
+                        try { registrarEntradaVisitaPessoa(); } catch (e) {}
                     }
                 } catch (e) {}
             }
@@ -10544,6 +10546,192 @@
         } catch (e) {}
     }
     // ===== FIM PRESENÇA AO VIVO =====
+
+    // ==========================================
+    // QUEM ENTROU NO SITE (histórico por pessoa p/ o PDV)
+    // Cada nova sessão de visita (a mesma definição das
+    // estatísticas: sessionStorage por dia — recarregar a
+    // mesma sessão não conta de novo) grava no Firebase:
+    // - perfectpizzaria2027/visitasPessoas/<deviceId>: total de entradas,
+    //   primeira/última entrada e nome/telefone SE o cliente
+    //   já estiver identificado (convite/checkout);
+    // - perfectpizzaria2027/visitasLog/<id>: cada entrada, com data/hora.
+    // deviceId é o mesmo id persistente dos jogos. Fila de
+    // retry silenciosa: nunca trava o site nem o pedido.
+    // ==========================================
+    var VISITAS_PESSOAS_NODE = 'perfectpizzaria2027/visitasPessoas';
+    var VISITAS_LOG_NODE = 'perfectpizzaria2027/visitasLog';
+    var CHAVE_VISITAS_PENDENTES = 'pp2027_visitas_pendentes';
+    var CHAVE_APARELHO_VISITAS = 'pp2027_jogos_aparelho_id';
+    var processandoFilaVisitas = false;
+
+    function idAparelhoVisitas() {
+        try {
+            var id = localStorage.getItem(CHAVE_APARELHO_VISITAS);
+            if (!id) {
+                var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                id = '';
+                try {
+                    var arr = new Uint32Array(20);
+                    (window.crypto || window.msCrypto).getRandomValues(arr);
+                    for (var i = 0; i < arr.length; i++) id += chars[arr[i] % chars.length];
+                } catch (e) {
+                    for (var j = 0; j < 20; j++) id += chars[Math.floor(Math.random() * chars.length)];
+                }
+                localStorage.setItem(CHAVE_APARELHO_VISITAS, id);
+            }
+            return id;
+        } catch (e) { return ''; }
+    }
+
+    // Nome/telefone só de quem já se identificou no site
+    // (campo do checkout ou salvo de pedido/convite anterior).
+    function identidadeAtualVisita() {
+        var nome = '', telBruto = '';
+        try { nome = obterNomeCliente(); } catch (e) {}
+        if (!nome) { try { nome = localStorage.getItem('pizzaria_nome_cliente') || ''; } catch (e) {} }
+        try { telBruto = obterWhatsappClienteDigitos(); } catch (e) {}
+        if (!telBruto) { try { telBruto = localStorage.getItem('pizzaria_whatsapp_cliente') || ''; } catch (e) {} }
+        var telefone = '';
+        try { telefone = normalizarNumeroContato(telBruto); } catch (e) {}
+        nome = String(nome || '').trim().slice(0, 80);
+        if (nome.length < 2) nome = '';
+        return { nome: nome, telefone: telefone };
+    }
+
+    // Aplica uma entrada no registro da pessoa (função pura,
+    // usada na transação). Idempotente pelo id do log: retry
+    // da mesma entrada não soma de novo.
+    function aplicarEntradaPessoaVisita(atual, entrada) {
+        var dados = (atual && typeof atual === 'object') ? atual : {};
+        if (entrada.id && dados.ultimoLogId === entrada.id) {
+            if (entrada.nome && !dados.nome) dados.nome = entrada.nome;
+            if (entrada.telefone && !dados.telefone) dados.telefone = entrada.telefone;
+            return dados;
+        }
+        dados.totalEntradas = (Number(dados.totalEntradas) || 0) + 1;
+        if (!dados.primeiraEntrada) dados.primeiraEntrada = entrada.ts;
+        var ultimaAtual = Number(dados.ultimaEntrada);
+        if (!(isFinite(ultimaAtual) && ultimaAtual > 0 && entrada.tsCliente && entrada.tsCliente < ultimaAtual)) {
+            dados.ultimaEntrada = entrada.ts;
+        }
+        if (entrada.nome) dados.nome = entrada.nome;
+        if (entrada.telefone) dados.telefone = entrada.telefone;
+        if (entrada.id) dados.ultimoLogId = entrada.id;
+        return dados;
+    }
+
+    function aplicarIdentidadePessoaVisita(atual, identidade) {
+        var dados = (atual && typeof atual === 'object') ? atual : {};
+        if (identidade.nome) dados.nome = identidade.nome;
+        if (identidade.telefone) dados.telefone = identidade.telefone;
+        return dados;
+    }
+
+    function lerFilaVisitas() {
+        try { var l = JSON.parse(localStorage.getItem(CHAVE_VISITAS_PENDENTES) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+    }
+    function salvarFilaVisitas(lista) {
+        try { localStorage.setItem(CHAVE_VISITAS_PENDENTES, JSON.stringify(lista || [])); } catch (e) {}
+    }
+    function enfileirarVisita(op) {
+        try {
+            var fila = lerFilaVisitas();
+            fila.push(op);
+            if (fila.length > 100) fila = fila.slice(fila.length - 100);
+            salvarFilaVisitas(fila);
+            processarFilaVisitas();
+        } catch (e) {}
+    }
+    function carimboServidorVisita() {
+        try {
+            if (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue) {
+                return firebase.database.ServerValue.TIMESTAMP;
+            }
+        } catch (e) {}
+        return Date.now();
+    }
+    function executarOperacaoVisita(op) {
+        var db = firebaseDbSelo10();
+        if (!db) return Promise.reject(new Error('sem firebase'));
+        if (op.tipo === 'entrada') {
+            var log = { deviceId: op.deviceId, ts: carimboServidorVisita() };
+            if (op.nome) log.nome = op.nome;
+            if (op.telefone) log.telefone = op.telefone;
+            return db.ref(VISITAS_LOG_NODE + '/' + op.id).set(log).then(function() {
+                return db.ref(VISITAS_PESSOAS_NODE + '/' + op.deviceId).transaction(function(atual) {
+                    return aplicarEntradaPessoaVisita(atual, {
+                        id: op.id, ts: carimboServidorVisita(), tsCliente: op.tsCliente,
+                        nome: op.nome || '', telefone: op.telefone || ''
+                    });
+                });
+            });
+        }
+        if (op.tipo === 'identidade') {
+            return db.ref(VISITAS_PESSOAS_NODE + '/' + op.deviceId).transaction(function(atual) {
+                if (!atual) return; // sem entrada registrada: não cria registro fantasma
+                return aplicarIdentidadePessoaVisita(atual, op);
+            });
+        }
+        return Promise.resolve();
+    }
+    function processarFilaVisitas() {
+        if (processandoFilaVisitas) return;
+        var fila = lerFilaVisitas();
+        if (!fila.length) return;
+        processandoFilaVisitas = true;
+        promessaComTimeoutContato(executarOperacaoVisita(fila[0]), 8000).then(function() {
+            var atual = lerFilaVisitas();
+            atual.shift();
+            salvarFilaVisitas(atual);
+            processandoFilaVisitas = false;
+            if (atual.length) processarFilaVisitas();
+        }).catch(function() {
+            processandoFilaVisitas = false; // fica na fila; tenta nos gatilhos
+        });
+    }
+
+    // Chamado quando as estatísticas contam uma visita nova.
+    function registrarEntradaVisitaPessoa() {
+        try {
+            if (!estatisticasAtivasSelo10()) return;
+            var deviceId = idAparelhoVisitas();
+            if (!deviceId) return;
+            var identidade = identidadeAtualVisita();
+            enfileirarVisita({
+                tipo: 'entrada',
+                id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10),
+                deviceId: deviceId,
+                tsCliente: Date.now(),
+                nome: identidade.nome,
+                telefone: identidade.telefone
+            });
+        } catch (e) {}
+    }
+
+    // Cliente se identificou depois de entrar (checkout ou
+    // convite): completa nome/telefone no registro dele.
+    function atualizarIdentidadeVisitaPessoa() {
+        try {
+            if (!estatisticasAtivasSelo10()) return;
+            var deviceId = idAparelhoVisitas();
+            if (!deviceId) return;
+            var identidade = identidadeAtualVisita();
+            if (!identidade.nome && !identidade.telefone) return;
+            enfileirarVisita({ tipo: 'identidade', deviceId: deviceId, nome: identidade.nome, telefone: identidade.telefone });
+        } catch (e) {}
+    }
+
+    function iniciarVisitasPessoasSelo10() {
+        try {
+            if (!estatisticasAtivasSelo10()) return;
+            processarFilaVisitas();
+            window.addEventListener('online', processarFilaVisitas);
+            document.addEventListener('visibilitychange', function() { if (!document.hidden) processarFilaVisitas(); });
+            setInterval(processarFilaVisitas, 60000);
+        } catch (e) {}
+    }
+    // ===== FIM QUEM ENTROU NO SITE =====
 
     // ==========================================
     // PERSISTÊNCIA
@@ -12591,6 +12779,7 @@
         try {
             localStorage.setItem('pizzaria_nome_cliente', obterNomeCliente());
             localStorage.setItem('pizzaria_whatsapp_cliente', formatarWhatsappBR(obterWhatsappClienteDigitos()));
+            try { atualizarIdentidadeVisitaPessoa(); } catch (e) {}
             localStorage.setItem('pizzaria_tipo_entrega', AppState.deliveryType || '');
             localStorage.setItem('pizzaria_pagamento', AppState.selectedPayment || '');
         } catch (e) {}
@@ -14476,6 +14665,7 @@
             try {
                 localStorage.setItem('pizzaria_nome_cliente', nome);
                 localStorage.setItem('pizzaria_whatsapp_cliente', formatarWhatsappBR(numero.slice(2)));
+                try { atualizarIdentidadeVisitaPessoa(); } catch (e) {}
             } catch (e) {}
             document.getElementById('meuCodigoConvite').textContent = codigo;
             document.getElementById('meuCodigoConviteBox').style.display = 'block';
