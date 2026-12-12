@@ -6650,6 +6650,7 @@
         }
 
         async function sincronizarCardapioSelo10() {
+            if (window.__pdvConfigNuvem && window.__pdvConfigNuvem.cardapio) return true; // nuvem sincronizada manda
             var res = await buscarCardapioSelo10();
             if (!res.dados) { atualizarBadgeSelo10('offline'); return false; }
             try { localStorage.setItem(SELO10_CACHE_KEY, JSON.stringify(res.dados)); } catch (e) {}
@@ -6783,6 +6784,7 @@
         }
 
         async function sincronizarConfigSelo10() {
+            if (window.__pdvConfigNuvem && window.__pdvConfigNuvem.taxas) return true; // nuvem sincronizada manda
             var res = await buscarConfigSelo10();
             _pp2027ConfigInicialCarregada = true;
             if (!res.dados) return false;
@@ -8908,6 +8910,338 @@
             iniciarFirebasePDV();
         }
 
+
+        // ==========================================
+        // SINCRONIZAÇÃO TOTAL ENTRE CELULARES (pdvConfig)
+        // Pedido do Bruno (12/12/2026): "tudo que eu alterar nele
+        // aparece nos outro celular até taxa de entrega tudo".
+        // Toda configuração do negócio vive também no Firebase, por
+        // área (geral, cardapio, bordas, taxas COMPLETA com linhas
+        // desativadas, financeiro, custos, precosCustom, metaLucro,
+        // balcao, excluidos): alterou num celular, aparece no outro
+        // sem recarregar. Último que salvou vence, por área.
+        // NÃO sincroniza: senha (nem hash), token GitHub, pareamento
+        // Bluetooth/impressora, som de presença, códigos de bônus
+        // gerados (credencial/uso único) — ficam no aparelho.
+        // Migração: nuvem vazia só é semeada por aparelho que já tem
+        // dados salvos; aparelho novo/zerado nunca apaga a nuvem e
+        // recebe tudo dela. Dado local velho não sobrescreve nuvem
+        // mais nova ao abrir (só edição offline pendente mais nova).
+        // No 2027 o nó é isolado: perfectpizzaria2027/pdvConfig.
+        // ==========================================
+        var pdvSync = {
+            pronto: false, aplicando: false, editandoAviso: false,
+            hashes: {}, aplicadoEm: {}, pendentes: {}, fila: {},
+            remotoAguardando: null, timerPush: null, iniciou: false
+        };
+        function pdvSyncEh2027() {
+            return (typeof SELO10_CACHE_KEY !== 'undefined' && String(SELO10_CACHE_KEY).indexOf('pp2027_') === 0);
+        }
+        function pdvSyncPrefixo() { return pdvSyncEh2027() ? 'pp2027_' : 'pp_'; }
+        function pdvSyncNo() { return pdvSyncEh2027() ? 'perfectpizzaria2027/pdvConfig' : 'pdvConfig'; }
+        function pdvSyncAparelho() {
+            var chave = pdvSyncPrefixo() + 'pdv_sync_aparelho_v1';
+            try {
+                var id = localStorage.getItem(chave);
+                if (!id) { id = 'cel_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem(chave, id); }
+                return id;
+            } catch (e) { return 'cel_sem_id'; }
+        }
+        function pdvSyncMetaLer() {
+            try { return JSON.parse(localStorage.getItem(pdvSyncPrefixo() + 'pdv_sync_meta_v1') || '{}') || {}; } catch (e) { return {}; }
+        }
+        function pdvSyncMetaGravar(meta) {
+            try { localStorage.setItem(pdvSyncPrefixo() + 'pdv_sync_meta_v1', JSON.stringify(meta || {})); } catch (e) {}
+        }
+        function pdvSyncClone(v) { return JSON.parse(JSON.stringify(v === undefined ? null : v)); }
+        function pdvSyncHash(v) {
+            var s = JSON.stringify(v === undefined ? null : v);
+            var h = 5381;
+            for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+            return s.length + ':' + h.toString(36);
+        }
+        // Foto atual de cada área (só configuração do negócio).
+        function pdvSyncColetar() {
+            var config = pdvSyncClone(state.config || {});
+            delete config.senha; // senha nunca sai do aparelho
+            var custos = {};
+            try { custos = { fixos: custosState.fixos, diasAbertos: custosState.diasAbertos, ingredientes: custosState.ingredientes, fichas: custosState.fichas }; } catch (e) {}
+            return {
+                geral: config,
+                cardapio: pdvSyncClone(state.CARDAPIO || []),
+                bordas: pdvSyncClone(state.bordas || []),
+                taxas: { linhas: pdvSyncClone(taxasEntregaPDV || []), distanciaMaximaKm: distanciaMaximaKmPDV, pendentes: !!taxasEntregaAlteracoesPendentes },
+                financeiro: { finance: pdvSyncClone(state.finance || {}), despesasExtras: pdvSyncClone(state.despesasExtras || {}) },
+                custos: pdvSyncClone(custos),
+                precosCustom: (typeof lerPrecosCustom === 'function') ? lerPrecosCustom() : {},
+                metaLucro: (typeof metaLucroLer === 'function') ? metaLucroLer() : {},
+                balcao: (typeof balcaoAjustes === 'function') ? balcaoAjustes() : {},
+                excluidos: {
+                    itens: (typeof carregarItensExcluidos === 'function') ? carregarItensExcluidos() : {},
+                    taxas: (typeof carregarTaxasExcluidas === 'function') ? carregarTaxasExcluidas() : {}
+                }
+            };
+        }
+        function pdvSyncEditando() {
+            var el = document.activeElement;
+            if (!el) return false;
+            var tag = (el.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return true;
+            if (el.isContentEditable) return true;
+            try { if (typeof editorTaxasDivergente === 'function' && editorTaxasDivergente()) return true; } catch (e) {}
+            return false;
+        }
+        // Aplica uma área vinda do outro celular e redesenha as telas.
+        function pdvSyncAplicarArea(area, dados) {
+            if (dados === undefined || dados === null) return;
+            pdvSync.aplicando = true;
+            try {
+                if (area === 'geral') {
+                    var senhaLocal = state.config ? state.config.senha : undefined;
+                    state.config = Object.assign({}, state.config, pdvSyncClone(dados));
+                    if (senhaLocal !== undefined) state.config.senha = senhaLocal;
+                    var set = function(id, v) { var el = document.getElementById(id); if (el && document.activeElement !== el) el.value = (v === undefined || v === null) ? '' : v; };
+                    set('configNome', state.config.nome); set('configTel', state.config.telefone);
+                    set('configEnd', state.config.endereco); set('configWhatsComanda', state.config.whatsappComanda);
+                    set('configLarguraPapel', state.config.larguraPapel || 32);
+                    try { set('configPrecoTresSabores', getPrecoTresSabores().toFixed(2)); } catch (e) {}
+                    try { preencherConfigSelo10(); } catch (e) {}
+                } else if (area === 'cardapio') {
+                    if (Array.isArray(dados) && dados.length) {
+                        state.CARDAPIO = pdvSyncClone(dados);
+                        try { aplicarPrecosCustom(); } catch (e) {}
+                        try { ordenarCardapio(); } catch (e) {}
+                    }
+                } else if (area === 'bordas') {
+                    if (Array.isArray(dados) && dados.length) {
+                        state.bordas = pdvSyncClone(dados);
+                        // "Sem Borda" nunca pode ficar desativada.
+                        state.bordas.forEach(function(b) {
+                            if (b && /sem\s*borda/i.test(String(b.nome || ''))) { b.ativa = true; if (b.ativo === false) b.ativo = true; }
+                        });
+                        if (!state.selectedBorda || !state.bordas.find(function(b){ return b.id === state.selectedBorda.id; })) state.selectedBorda = state.bordas[0];
+                    }
+                } else if (area === 'taxas') {
+                    if (dados && Array.isArray(dados.linhas)) {
+                        taxasEntregaPDV = pdvSyncClone(dados.linhas);
+                        if (typeof dados.distanciaMaximaKm === 'number' && dados.distanciaMaximaKm > 0) distanciaMaximaKmPDV = dados.distanciaMaximaKm;
+                        try { salvarCacheTaxasEntregaPDV(dados.pendentes === true); } catch (e) {}
+                    }
+                } else if (area === 'financeiro') {
+                    if (dados.finance) state.finance = Object.assign({}, state.finance, pdvSyncClone(dados.finance));
+                    if (dados.despesasExtras) state.despesasExtras = Object.assign({}, state.despesasExtras, pdvSyncClone(dados.despesasExtras));
+                    try { loadFinanceData(); } catch (e) {}
+                } else if (area === 'custos') {
+                    if (dados.fixos) custosState.fixos = pdvSyncClone(dados.fixos);
+                    if (dados.diasAbertos) custosState.diasAbertos = dados.diasAbertos;
+                    if (dados.ingredientes) custosState.ingredientes = pdvSyncClone(dados.ingredientes);
+                    if (dados.fichas) custosState.fichas = pdvSyncClone(dados.fichas);
+                    try { salvarCustosState(); } catch (e) {}
+                } else if (area === 'precosCustom') {
+                    try { gravarPrecosCustom(pdvSyncClone(dados)); aplicarPrecosCustom(); } catch (e) {}
+                } else if (area === 'metaLucro') {
+                    try { localStorage.setItem(META_LUCRO_KEY, JSON.stringify(dados)); metaLucroInit(); } catch (e) {}
+                } else if (area === 'balcao') {
+                    try { balcaoSalvarAjustes(pdvSyncClone(dados)); } catch (e) {}
+                } else if (area === 'excluidos') {
+                    try {
+                        if (dados.itens) localStorage.setItem(ITENS_EXCLUIDOS_KEY, JSON.stringify(dados.itens));
+                        if (dados.taxas) localStorage.setItem(TAXAS_EXCLUIDAS_KEY, JSON.stringify(dados.taxas));
+                    } catch (e) {}
+                }
+                try { saveData(); } catch (e) {}
+                // Redesenha tudo que mostra configuração (sem tocar em
+                // comandas/pedido em andamento).
+                ['renderPizzas','renderBebidas','renderCardapioList','renderBebidasConfig','renderBordasConfig',
+                 'renderBordaChips','renderTaxasConfig','initTaxaGrid','renderPedidoTaxaGrid','balcaoRender',
+                 'renderCustosFixos','renderIngredientes','renderFichas','atualizarDashCustos','updateStats'
+                ].forEach(function(fn) { try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {} });
+            } finally {
+                pdvSync.aplicando = false;
+                // Nova foto vira a base: aplicar não pode reenviar.
+                var foto = pdvSyncColetar();
+                Object.keys(foto).forEach(function(a) { pdvSync.hashes[a] = pdvSyncHash(foto[a]); });
+            }
+        }
+        function pdvSyncEnviarArea(area) {
+            var db = firebaseAppPDV();
+            var foto = pdvSyncColetar();
+            var dados = foto[area];
+            var em = Date.now();
+            var meta = pdvSyncMetaLer();
+            meta.pendentes = meta.pendentes || {};
+            meta.pendentes[area] = { em: em, hash: pdvSyncHash(dados) };
+            pdvSyncMetaGravar(meta);
+            pdvSync.pendentes[area] = true;
+            if (!db) { pdvSyncAvisarPendente(); return; }
+            var registro = { dados: dados, em: em, origem: pdvSyncAparelho(), versao: 1 };
+            var terminou = false;
+            var promessa = db.ref(pdvSyncNo() + '/' + area).set(registro);
+            var relogio = setTimeout(function() {
+                if (!terminou) pdvSyncAvisarPendente(); // offline: fica na fila, avisa
+            }, 8000);
+            promessa.then(function() {
+                terminou = true; clearTimeout(relogio);
+                delete pdvSync.pendentes[area];
+                var m = pdvSyncMetaLer();
+                if (m.pendentes && m.pendentes[area] && m.pendentes[area].em === em) { delete m.pendentes[area]; pdvSyncMetaGravar(m); }
+                pdvSync.aplicadoEm[area] = em;
+            }).catch(function(err) {
+                terminou = true; clearTimeout(relogio);
+                console.warn('[pdvSync] Falha ao sincronizar ' + area + ':', err);
+                pdvSyncAvisarPendente();
+            });
+        }
+        var pdvSyncAvisoPendenteEm = 0;
+        function pdvSyncAvisarPendente() {
+            var agora = Date.now();
+            if (agora - pdvSyncAvisoPendenteEm < 60000) return;
+            pdvSyncAvisoPendenteEm = agora;
+            try { showToast('⚠️ Alteração salva neste celular, mas ainda NÃO sincronizou com o outro (sem internet?). Vai sozinha quando a internet voltar.', 'error'); } catch (e) {}
+        }
+        function pdvSyncAgendarEnvio() {
+            if (pdvSync.timerPush) clearTimeout(pdvSync.timerPush);
+            pdvSync.timerPush = setTimeout(function() {
+                var areas = Object.keys(pdvSync.fila);
+                pdvSync.fila = {};
+                areas.forEach(pdvSyncEnviarArea);
+            }, 800);
+        }
+        // Vigia mudanças locais (qualquer caminho de salvamento) e envia.
+        function pdvSyncVigiar() {
+            if (pdvSync.aplicando) return;
+            var foto = pdvSyncColetar();
+            var mudou = false;
+            Object.keys(foto).forEach(function(area) {
+                var h = pdvSyncHash(foto[area]);
+                if (pdvSync.hashes[area] === undefined) { pdvSync.hashes[area] = h; return; }
+                if (h !== pdvSync.hashes[area]) {
+                    pdvSync.hashes[area] = h;
+                    pdvSync.fila[area] = true;
+                    mudou = true;
+                }
+            });
+            if (!mudou) return;
+            if (!pdvSync.pronto) {
+                // Antes da primeira leitura da nuvem nada sobe (a mescla
+                // do cardápio publicado ao abrir não pode desfazer o
+                // outro celular); fica marcado como pendente.
+                var meta = pdvSyncMetaLer();
+                meta.pendentes = meta.pendentes || {};
+                Object.keys(pdvSync.fila).forEach(function(area) {
+                    meta.pendentes[area] = { em: Date.now(), hash: pdvSync.hashes[area] };
+                });
+                pdvSyncMetaGravar(meta);
+                return;
+            }
+            pdvSyncAgendarEnvio();
+        }
+        function pdvSyncProcessarRemoto(nuvem, primeira) {
+            nuvem = nuvem || {};
+            var meta = pdvSyncMetaLer();
+            var pendentesMeta = meta.pendentes || {};
+            var fotoLocal = pdvSyncColetar();
+            // Aparelho com dados salvos pode semear a nuvem vazia;
+            // aparelho novo/zerado nunca semeia nem apaga a nuvem.
+            var chaveDados = pdvSyncEh2027() ? 'pp2027_pdv_pro_data_v3' : 'pizzaria_pdv_pro_data_v3';
+            var temDadosLocais = false;
+            try { temDadosLocais = !!localStorage.getItem(chaveDados); } catch (e) {}
+            var areas = Object.keys(fotoLocal);
+            var paraAplicar = [];
+            areas.forEach(function(area) {
+                var reg = nuvem[area];
+                if (!reg || reg.dados === undefined) {
+                    if (primeira && temDadosLocais) pdvSync.fila[area] = true; // migração inicial
+                    return;
+                }
+                if (reg.origem === pdvSyncAparelho()) { pdvSync.aplicadoEm[area] = reg.em || 0; return; }
+                if (!primeira && (reg.em || 0) <= (pdvSync.aplicadoEm[area] || 0)) return;
+                var hashNuvem = pdvSyncHash(reg.dados);
+                if (hashNuvem === pdvSyncHash(fotoLocal[area])) { pdvSync.aplicadoEm[area] = reg.em || 0; return; }
+                // Edição offline pendente mais nova que a nuvem sobe;
+                // senão a nuvem vence (local velho não sobrescreve).
+                var pend = pendentesMeta[area];
+                if (pend && pend.em > (reg.em || 0) && pend.hash === pdvSyncHash(fotoLocal[area])) {
+                    pdvSync.fila[area] = true;
+                    return;
+                }
+                paraAplicar.push({ area: area, dados: reg.dados, em: reg.em || 0 });
+            });
+            if (paraAplicar.length) {
+                if (pdvSyncEditando()) {
+                    pdvSync.remotoAguardando = paraAplicar;
+                    if (!pdvSync.editandoAviso) {
+                        pdvSync.editandoAviso = true;
+                        try { showToast('🔄 Alteração do outro celular recebida — entra assim que você sair do campo que está editando.'); } catch (e) {}
+                    }
+                } else {
+                    paraAplicar.forEach(function(item) {
+                        pdvSyncAplicarArea(item.area, item.dados);
+                        pdvSync.aplicadoEm[item.area] = item.em;
+                    });
+                    if (!primeira) { try { showToast('🔄 Configuração atualizada pelo outro celular.'); } catch (e) {} }
+                }
+            }
+            if (Object.keys(pdvSync.fila).length) pdvSyncAgendarEnvio();
+        }
+        function iniciarPdvSync() {
+            if (pdvSync.iniciou) return;
+            pdvSync.iniciou = true;
+            var db = firebaseAppPDV();
+            if (!db) return;
+            var foto = pdvSyncColetar();
+            Object.keys(foto).forEach(function(a) { pdvSync.hashes[a] = pdvSyncHash(foto[a]); });
+            var primeira = true;
+            db.ref(pdvSyncNo()).on('value', function(snap) {
+                var nuvem = snap.val() || {};
+                // Marca para a mescla do publicado (Selo10) não desfazer
+                // o que veio da nuvem sincronizada.
+                window.__pdvConfigNuvem = {
+                    cardapio: !!(nuvem.cardapio && nuvem.cardapio.dados),
+                    taxas: !!(nuvem.taxas && nuvem.taxas.dados)
+                };
+                pdvSyncProcessarRemoto(nuvem, primeira);
+                primeira = false;
+                pdvSync.pronto = true;
+                // Pendências de edição offline voltam a tentar.
+                var meta = pdvSyncMetaLer();
+                if (meta.pendentes && Object.keys(meta.pendentes).length && !Object.keys(pdvSync.fila).length) {
+                    Object.keys(meta.pendentes).forEach(function(a) { pdvSync.fila[a] = true; });
+                    pdvSyncAgendarEnvio();
+                }
+            }, function(err) {
+                console.warn('[pdvSync] Ouvinte cancelado:', err);
+                try { showToast('⚠️ Sincronização entre celulares indisponível agora (permissão/rede). Alterações ficam neste celular até voltar.', 'error'); } catch (e) {}
+            });
+            setInterval(pdvSyncVigiar, 2000);
+            setInterval(function() {
+                // Aplica o que aguardava o fim da digitação.
+                if (pdvSync.remotoAguardando && !pdvSyncEditando()) {
+                    var itens = pdvSync.remotoAguardando;
+                    pdvSync.remotoAguardando = null;
+                    pdvSync.editandoAviso = false;
+                    itens.forEach(function(item) {
+                        pdvSyncAplicarArea(item.area, item.dados);
+                        pdvSync.aplicadoEm[item.area] = item.em;
+                    });
+                    try { showToast('🔄 Configuração atualizada pelo outro celular.'); } catch (e) {}
+                }
+                // Reenvia pendências (offline) sem falhar em silêncio.
+                var meta = pdvSyncMetaLer();
+                if (pdvSync.pronto && meta.pendentes && Object.keys(meta.pendentes).length) {
+                    Object.keys(meta.pendentes).forEach(function(a) { pdvSync.fila[a] = true; });
+                    pdvSyncAgendarEnvio();
+                }
+            }, 15000);
+            window.addEventListener('online', function() {
+                var meta = pdvSyncMetaLer();
+                if (meta.pendentes) {
+                    Object.keys(meta.pendentes).forEach(function(a) { pdvSync.fila[a] = true; });
+                    pdvSyncAgendarEnvio();
+                }
+            });
+        }
+
         function iniciarFirebasePDV() {
             if (firebaseEscutando) return;
             atualizarBadgeFirebase('conectando');
@@ -8947,6 +9281,7 @@
                 // Relatórios de Fechar Caixa: escuta a nuvem desde
                 // a abertura (lista pronta e migração dos antigos).
                 try { iniciarRelatoriosCaixaPDV(); } catch (e) {}
+                try { iniciarPdvSync(); } catch (e) {}
             } catch (e) {
                 console.warn('[Firebase] Falha ao ligar o ouvinte:', e);
                 atualizarBadgeFirebase('erro');
