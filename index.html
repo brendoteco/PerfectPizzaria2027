@@ -1184,7 +1184,7 @@
             transform: translateY(-3px) scale(1.08);
             box-shadow: 0 8px 30px rgba(255,107,53,0.5);
         }
-
+        
         /* Botão Admin (cadeado) — menor que a sacola, para o cabeçalho caber no celular */
         .admin-btn {
             position: relative;
@@ -7492,7 +7492,7 @@
                     <i class="fas fa-crown"></i>
                     <span class="fidelity-count" id="fidelityCount" style="display: none;">0</span>
                 </button>
-                <button class="cart-btn" id="cartBtn" onclick="toggleCart()" aria-label="Abrir carrinho">
+                <button class="cart-btn" onclick="toggleCart()" aria-label="Abrir carrinho">
                     <i class="fas fa-shopping-bag"></i>
                     <span class="cart-count" id="cartCount" style="display: none;">0</span>
                 </button>
@@ -7539,6 +7539,15 @@
                 </div>
             </div>
             
+            <div id="creditoConviteBannerHome" style="display:none;background:linear-gradient(135deg,#27AE60,#1E8449);color:#fff;border-radius:14px;padding:14px 16px;margin:14px 0;text-align:left;box-shadow:0 6px 18px rgba(39,174,96,.35);">
+                <strong id="creditoConviteBannerTexto" style="font-size:17px;">🎁 Você ganhou desconto de convite!</strong>
+                <div style="font-size:13px;opacity:.95;margin-top:3px;">Use no seu próximo pedido com pizza, na tela de confirmação.</div>
+            </div>
+            <div id="conviteBannerHome" onclick="abrirPainelConvite()" role="button" tabindex="0" aria-label="Convide e ganhe desconto" style="display:none;background:linear-gradient(135deg,#8E44AD,#6C3483);color:#fff;border-radius:14px;padding:14px 16px;margin:14px 0;text-align:left;cursor:pointer;box-shadow:0 6px 18px rgba(142,68,173,.35);">
+                <strong style="font-size:17px;">🎁 Convide e ganhe <span class="convite-percentual-texto">30%</span> de desconto</strong>
+                <div style="font-size:13px;opacity:.95;margin-top:3px;">Mande seu código para um amigo. Quando ele pedir uma pizza com o seu código, você ganha <span class="convite-percentual-texto">30%</span> de desconto numa pizza. Toque para pegar seu código.</div>
+            </div>
+
             <div class="delivery-info">
                 <i class="fas fa-motorcycle"></i>
                 <p id="deliveryText">Taxa de entrega: De acordo com sua quadra. Consulte um de nossos atendentes.</p>
@@ -8278,8 +8287,24 @@
                     Seu WhatsApp (com DDD)
                     <span class="endereco-obrigatorio">*</span>
                 </label>
-                <input type="tel" id="whatsappCliente" placeholder="(61) 99999-9999" autocomplete="tel" inputmode="numeric" oninput="mascararWhatsappCliente(this);limparErroCliente('tel')">
+                <input type="tel" id="whatsappCliente" placeholder="(61) 99999-9999" autocomplete="tel" inputmode="numeric" oninput="mascararWhatsappCliente(this);limparErroCliente('tel');conviteAoDigitarTelefoneCheckout()">
                 <div class="campo-erro-msg" id="erroWhatsappCliente">Informe um WhatsApp válido com DDD (ao menos 10 dígitos).</div>
+            </div>
+
+            <div id="conviteCheckoutBox" style="display:none;border:2px solid #8E44AD;border-radius:12px;padding:14px;margin:14px 0;background:rgba(142,68,173,.06);text-align:left;">
+                <div id="creditoConviteBox" style="display:none;background:rgba(39,174,96,.12);border:1px solid #27AE60;border-radius:10px;padding:12px;margin-bottom:12px;">
+                    <strong style="color:#1E8449;">🎁 Você tem desconto de convite!</strong>
+                    <div id="creditoConviteTexto" style="font-size:13px;margin:5px 0 10px;"></div>
+                    <button type="button" id="btnUsarCreditoConvite" onclick="alternarUsoCreditoConvite()" style="background:#27AE60;color:#fff;border:none;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer;width:100%;">Usar neste pedido</button>
+                    <div style="font-size:11px;color:var(--text-muted);margin-top:7px;">Um crédito por pedido, só nas pizzas. Não acumula com cupom.</div>
+                </div>
+                <div id="conviteCodigoBox">
+                    <label for="codigoConviteCheckout" style="font-weight:700;display:block;margin-bottom:6px;">🎁 Código de convite (se alguém te convidou)</label>
+                    <input type="text" id="codigoConviteCheckout" placeholder="Ex: ABC234" maxlength="12" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #bbb;border-radius:9px;text-transform:uppercase;font-size:16px;" oninput="aoDigitarCodigoConvite(this)">
+                    <small style="display:block;margin-top:6px;color:var(--text-muted);">Quem te convidou ganha <span class="convite-percentual-texto">30%</span> de desconto depois do seu pedido com pizza.</small>
+                    <div id="codigoConviteStatus" style="font-size:13px;margin-top:7px;"></div>
+                    <button type="button" onclick="abrirPainelConvite()" style="margin-top:12px;background:#8E44AD;color:#fff;border:none;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer;width:100%;">🎁 Convide e ganhe: pegar meu código</button>
+                </div>
             </div>
 
             <!-- ==========================================
@@ -8310,6 +8335,27 @@
             <button class="btn-editar-pedido" onclick="editarPedido()">
                 <i class="fas fa-edit"></i> Editar Pedido
             </button>
+        </div>
+    </div>
+
+    <div class="confirmacao-overlay" id="conviteModal" role="dialog" aria-modal="true" aria-labelledby="conviteModalTitulo">
+        <div class="confirmacao-box" style="max-width:430px;text-align:left;">
+            <h2 id="conviteModalTitulo" style="margin-top:0;">🎁 Convide e ganhe</h2>
+            <p style="line-height:1.55;">Mande seu código para um amigo. Quando ele pedir uma pizza com o seu código, você ganha <strong class="convite-percentual-texto">30%</strong> de desconto numa pizza.</p>
+            <label for="conviteNome" style="font-weight:700;display:block;margin-top:14px;">Seu nome</label>
+            <input type="text" id="conviteNome" placeholder="Ex: Maria Silva" autocomplete="name" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #bbb;border-radius:9px;margin-top:6px;font-size:16px;">
+            <label for="conviteTelefone" style="font-weight:700;display:block;margin-top:14px;">Seu WhatsApp (com DDD)</label>
+            <input type="tel" id="conviteTelefone" placeholder="(61) 99999-9999" autocomplete="tel" inputmode="numeric" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #bbb;border-radius:9px;margin-top:6px;font-size:16px;" oninput="mascararWhatsappCliente(this)">
+            <button type="button" id="btnGerarCodigoConvite" onclick="gerarOuMostrarMeuCodigoConvite()" style="margin-top:16px;background:#8E44AD;color:#fff;border:none;border-radius:9px;padding:13px 14px;font-weight:700;cursor:pointer;width:100%;">Ver meu código</button>
+            <div id="meuCodigoConviteBox" style="display:none;text-align:center;margin-top:18px;border:2px dashed #8E44AD;border-radius:12px;padding:16px;">
+                <div style="font-size:13px;color:var(--text-muted);">Seu código de convite</div>
+                <div id="meuCodigoConvite" style="font-size:34px;font-weight:900;letter-spacing:3px;color:#6C3483;margin:6px 0;"></div>
+                <div id="meusCreditosConviteTexto" style="font-size:13px;margin-bottom:12px;"></div>
+                <button type="button" onclick="copiarMeuCodigoConvite()" style="background:#fff;color:#6C3483;border:2px solid #8E44AD;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer;width:100%;margin-bottom:9px;">Copiar código</button>
+                <button type="button" onclick="compartilharConviteWhatsApp()" style="background:#25D366;color:#fff;border:none;border-radius:9px;padding:12px 14px;font-weight:700;cursor:pointer;width:100%;margin-bottom:9px;">Enviar para um amigo no WhatsApp</button>
+                <button type="button" onclick="copiarLinkConvite()" style="background:#fff;color:#333;border:1px solid #bbb;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer;width:100%;">Copiar link do convite</button>
+            </div>
+            <button type="button" class="btn-editar-pedido" onclick="fecharPainelConvite()" style="margin-top:16px;">Fechar</button>
         </div>
     </div>
 
@@ -8353,6 +8399,8 @@
         cupomAtivo: false,
         cupomCodigo: "PIZZA10",
         cupomDesconto: 0.10,
+        conviteAtivo: true,
+        convitePercentual: 0.30,
         // Configuração do Programa de Fidelidade (ATIVE/DESATIVE AQUI)
         fidelidadeAtiva: true, // << ALTERE PARA false PARA DESATIVAR
         fidelidadeValorMinimo: 100, // Valor mínimo por selo (R$)
@@ -8499,19 +8547,22 @@
     // ==========================================
     // CARDÁPIO (carregado de cardapio.json)
     // O cardápio fica no arquivo cardapio.json e pode ser
-    // editado pela página admin.html, sem mexer neste código.
+    // editado no PDV (pdv.html) e gravado no Firebase
+    // (perfectpizzaria2027/cardapio); este arquivo é só a reserva.
     // ==========================================
     let CARDAPIO = [];
     let cardapioCarregado = false;
     let cardapioVersao = '';
     let configBordasVersao = '';
         let configTaxasVersao = '';
+        let configLojaVersao = '';
     const cardapioPronto = fetch('cardapio.json?v=' + Date.now(), { cache: 'no-store' })
         .then(function (resposta) {
             if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
             return resposta.json();
         })
         .then(function (dados) {
+            if (menuFirebaseAtivo) return;
             CARDAPIO = dados;
             cardapioVersao = JSON.stringify(dados);
             cardapioCarregado = true;
@@ -8524,8 +8575,8 @@
     // ATUALIZAÇÃO AUTOMÁTICA DO CARDÁPIO
     // O site verifica sozinho, a cada 60 segundos, se o cardápio
     // (cardapio.json) ou as bordas desativadas (config.json) mudaram
-    // no servidor — por exemplo, quando o dono desativa uma pizza no
-    // PDV e publica. Se mudou, o menu na tela é atualizado sem o
+    // no servidor — por exemplo, quando o dono desativa uma pizza
+    // no PDV. Se mudou, o menu na tela é atualizado sem o
     // cliente precisar fechar nem recarregar a página. O carrinho e
     // o pedido em andamento não são tocados, e a busca e a categoria
     // que o cliente estava vendo são mantidas.
@@ -8573,17 +8624,31 @@
                 if (!dados || typeof dados !== 'object') return;
                 if (configFirebaseAtiva) return;
                 var chave = JSON.stringify(dados.bordasInativas || []);
-                if (chave !== configBordasVersao) {
-                    configBordasVersao = chave;
-                    BORDAS.length = 0;
-                    BORDAS_ORIGINAIS.forEach(function (b) { BORDAS.push(JSON.parse(JSON.stringify(b))); });
+                var chaveLoja = JSON.stringify({
+                    whatsappNumero: dados.whatsappNumero, chavePix: dados.chavePix, nomePix: dados.nomePix,
+                    bancoPix: dados.bancoPix, promocaoAtiva: dados.promocaoAtiva, promocaoTexto: dados.promocaoTexto,
+                    precoTresSaboresGrande: dados.precoTresSaboresGrande, cupomAtivo: dados.cupomAtivo,
+                    cupomCodigo: dados.cupomCodigo, cupomDesconto: dados.cupomDesconto,
+                    conviteAtivo: dados.conviteAtivo, convitePercentual: dados.convitePercentual
+                });
+                if (chave !== configBordasVersao || chaveLoja !== configLojaVersao) {
+                    if (chave !== configBordasVersao) {
+                        configBordasVersao = chave;
+                        BORDAS.length = 0;
+                        BORDAS_ORIGINAIS.forEach(function (b) { BORDAS.push(JSON.parse(JSON.stringify(b))); });
+                    }
+                    configLojaVersao = chaveLoja;
                     aplicarConfigLoja(dados);
                 }
                 // Taxas de entrega: se a tabela mudou (ex.: o dono mudou
-                // o valor de uma área no PDV e publicou), aplica a tabela
+                // o valor de uma área no PDV), aplica a tabela
                 // nova e redesenha o seletor de quadra, mantendo a quadra
-                // já escolhida pelo cliente. Se ele já está em entrega,
-                // o total do pedido é recalculado com o valor novo.
+                // já escolhida pelo cliente. Se a área escolhida foi
+                // desativada/removida, a taxa já selecionada neste pedido
+                // é mantida (preencherSeletorQuadra preserva a opção);
+                // clientes novos não veem mais a área. Se ele já está em
+                // entrega e a área continua na tabela, o total é
+                // recalculado com o valor novo.
                 var chaveTaxas = JSON.stringify({ t: dados.taxasEntrega || [], d: dados.distanciaMaximaKm, p: dados.taxaPadrao });
                 if (chaveTaxas !== configTaxasVersao) {
                     configTaxasVersao = chaveTaxas;
@@ -8658,16 +8723,21 @@
     // ==========================================
     var TAXAS_ENTREGA_FALLBACK = {"distanciaMaximaKm":20,"taxasEntrega":[{"area":"Q 101","valor":4.0,"distanciaKm":1.0},{"area":"Q 102","valor":4.0,"distanciaKm":0.9},{"area":"Q 103","valor":4.0,"distanciaKm":0.5},{"area":"Q 105","valor":6.0,"distanciaKm":1.3},{"area":"Q 200","valor":6.0,"distanciaKm":1.3},{"area":"Q 202","valor":4.0,"distanciaKm":0.8},{"area":"Q 204","valor":4.0,"distanciaKm":0.4},{"area":"Q 205","valor":4.0,"distanciaKm":0.2},{"area":"Q 206","valor":4.0,"distanciaKm":0.5},{"area":"Q 300","valor":6.0,"distanciaKm":1.2},{"area":"Q 401","valor":4.0,"distanciaKm":1.0},{"area":"Q 402","valor":6.0,"distanciaKm":1.3},{"area":"Q 403","valor":4.0,"distanciaKm":0.5},{"area":"Q 404","valor":4.0,"distanciaKm":0.9},{"area":"Q 405","valor":4.0,"distanciaKm":0.8},{"area":"Q 600","valor":6.0,"distanciaKm":1.5},{"area":"Q 601","valor":6.0,"distanciaKm":1.6},{"area":"Q 602","valor":6.0,"distanciaKm":1.3},{"area":"Q 604","valor":6.0,"distanciaKm":1.3},{"area":"Q 605","valor":6.0,"distanciaKm":1.1},{"area":"Q 801","valor":7.0,"distanciaKm":2.1},{"area":"Q 802","valor":7.0,"distanciaKm":2.3},{"area":"Q 803","valor":7.0,"distanciaKm":2.2},{"area":"Q 804","valor":6.0,"distanciaKm":1.7},{"area":"Riacho Fundo II","valor":6.0,"distanciaKm":1.8},{"area":"Samambaia","valor":9.0,"distanciaKm":4.1},{"area":"Riacho Fundo","valor":15.0,"distanciaKm":5.8},{"area":"Taguatinga","valor":20.0,"distanciaKm":8.2},{"area":"Ceilândia","valor":22.0,"distanciaKm":10.8},{"area":"Núcleo Bandeirante","valor":22.0,"distanciaKm":11.2},{"area":"Gama","valor":22.0,"distanciaKm":12.2},{"area":"Santa Maria","valor":22.0,"distanciaKm":13.5}],"taxaPadrao":null};
     var TAXAS_ENTREGA = { taxas: [], taxaPadrao: null, distanciaMaximaKm: null };
+    // Última quadra/taxa escolhida neste pedido. Se o dono desativar
+    // a área com a página aberta, ela some do seletor para
+    // escolhas novas, mas a taxa já selecionada continua valendo aqui.
+    var _ultimaTaxaQuadraSelecionada = null;
 
     function normalizarTaxasEntrega(dados) {
         if (!dados || !Array.isArray(dados.taxasEntrega)) return null;
         var linhas = dados.taxasEntrega.filter(function(l){
-            return l && typeof l.area === 'string' && l.area.trim() && typeof l.valor === 'number' && !isNaN(l.valor) && l.valor >= 0;
+            return l && l.ativa !== false && typeof l.area === 'string' && l.area.trim() && typeof l.valor === 'number' && !isNaN(l.valor) && l.valor >= 0;
         }).map(function(l){
             var dist = (typeof l.distanciaKm === 'number' && !isNaN(l.distanciaKm) && l.distanciaKm >= 0) ? Math.round(l.distanciaKm * 10) / 10 : null;
             return { area: l.area.trim(), valor: l.valor, distanciaKm: dist };
         });
-        if (!linhas.length) return null;
+        // Tabela vazia é válida (todas as áreas desativadas): não pode
+        // manter a cópia embutida oferecendo áreas que o dono tirou.
         var limite = (typeof dados.distanciaMaximaKm === 'number' && !isNaN(dados.distanciaMaximaKm) && dados.distanciaMaximaKm > 0) ? dados.distanciaMaximaKm : null;
         return { taxas: linhas, taxaPadrao: (typeof dados.taxaPadrao === 'number' && dados.taxaPadrao >= 0) ? dados.taxaPadrao : null, distanciaMaximaKm: limite };
     }
@@ -8677,7 +8747,7 @@
         if (norm) TAXAS_ENTREGA = norm;
     }        // ---- WhatsApp, Pix, promoção e cupom (config.json) ----
         // Os valores ficam no config.json, compartilhado com o PDV
-        // (o dono edita em Configurações → Promoções e publica no
+        // (o dono edita em Configurações → Promoções e salva no
         // Firebase). Se o fetch falhar, valem os valores embutidos em
         // CONFIG. Depois de aplicar, os textos da promoção são
         // atualizados de novo.
@@ -8699,6 +8769,10 @@
             if (typeof dados.cupomDesconto === 'number' && !isNaN(dados.cupomDesconto) && dados.cupomDesconto > 0 && dados.cupomDesconto < 1) {
                 CONFIG.cupomDesconto = dados.cupomDesconto;
             }
+            if (typeof dados.conviteAtivo === 'boolean') CONFIG.conviteAtivo = dados.conviteAtivo;
+            if (typeof dados.convitePercentual === 'number' && !isNaN(dados.convitePercentual) && dados.convitePercentual >= 0.01 && dados.convitePercentual <= 0.90) {
+                CONFIG.convitePercentual = dados.convitePercentual;
+            }
             if (Array.isArray(dados.bordasInativas)) { var inativas = {}; dados.bordasInativas.forEach(function(id){ inativas[String(id)] = true; }); for (var i = BORDAS.length - 1; i >= 0; i--) { if (BORDAS[i].id !== 'sem_borda' && inativas[BORDAS[i].id]) BORDAS.splice(i, 1); } } if (typeof applyConfig === 'function') applyConfig();
             var banner = document.getElementById('promoBanner');
             if (CONFIG.promocaoAtiva) {
@@ -8706,18 +8780,20 @@
             } else if (banner) {
                 banner.classList.remove('show');
             }
+            if (typeof atualizarConviteUI === 'function') atualizarConviteUI();
         }
 
 
     // Começa com a cópia embutida (o checkout nunca fica sem tabela)
-    // e tenta atualizar com o config.json publicado.
+    // e tenta atualizar com o config.json do repositório (reserva;
+    // o caminho principal é a escuta do Firebase, acima).
     aplicarTaxasEntrega(TAXAS_ENTREGA_FALLBACK);
     fetch('config.json?v=' + Date.now(), { cache: 'no-store' })
         .then(function (resposta) {
             if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
             return resposta.json();
         })
-        .then(function (dados) { aplicarTaxasEntrega(dados); aplicarConfigLoja(dados); preencherSeletorQuadra(); })
+        .then(function (dados) { if (configFirebaseAtiva) return; aplicarTaxasEntrega(dados); aplicarConfigLoja(dados); preencherSeletorQuadra(); })
         .catch(function (erro) { console.warn('Taxas de entrega: usando tabela embutida (config.json não carregou):', erro); });
 
     // ==========================================
@@ -8932,6 +9008,9 @@
         syncOrderHistoryPrices(); // Sincronizar preços do histórico com cardápio atual - NOVO
         checkOpeningHours();
         loadSavedData();
+        try { inicializarConvite(); } catch (e) { console.warn('[Convite] Inicialização falhou:', e); }
+        try { inicializarEstatisticasSelo10(); } catch (e) {}
+        try { iniciarPresencaSelo10(); } catch (e) {}
         renderMenu();
         setupEventListeners();
         showPromotions();
@@ -8943,6 +9022,11 @@
         setInterval(checkOpeningHours, 60000);
     iniciarAtualizacaoAutomatica();
     pp2027IniciarEscutaMenu();
+
+        // Fila de pedidos que não chegaram ao Firebase: tenta enviar
+        // assim que o site abre (antes só tentava no próximo pedido).
+        try { enviarPedidosPendentesFirebase(); } catch (e) {}
+        iniciarSincronizacaoFilaFirebase();
     }
 
     function applyConfig() {
@@ -9785,10 +9869,372 @@
     }
 
     // ==========================================
+    // ESTATÍSTICAS DE VISITAS (para o PDV > Config > Visitas)
+    // Contadores agregados por dia (fuso de Brasília) no Firebase
+    // em perfectpizzaria2027/estatisticas/<AAAA-MM-DD>, SEM dado pessoal:
+    // pessoas (aparelhos únicos no dia), visitas (sessões),
+    // adicionaram / tentaramPedir / pediramSessoes (sessões que
+    // chegaram em cada etapa, 1x por sessão), pediram (pedidos) e
+    // itens/<slug> {nome, categoria, adicionadas} — pizza de
+    // vários sabores conta cada sabor. Tudo com fila de retry e
+    // silencioso: estatística nunca trava nem atrasa o pedido.
+    // ==========================================
+    var ESTATISTICAS_NODE = 'perfectpizzaria2027/estatisticas';
+    var CHAVE_ESTATISTICAS_PENDENTES = 'pp2027_estatisticas_pendentes';
+    var estatisticasMapaCarrinho = null; // id -> qty (foto p/ diff)
+    var enviandoEstatisticas = false;
+    var timerEnvioEstatisticas = null;
+
+    function estatisticasAtivasSelo10() {
+        try {
+            var params = new URLSearchParams(window.location.search || '');
+            if (params.has('admin')) return false;
+            if (String(window.location.pathname || '').toLowerCase().indexOf('admin') >= 0) return false;
+        } catch (e) {}
+        return true;
+    }
+
+    function diaEstatisticasSelo10(data) {
+        try {
+            var d = data ? new Date(data) : new Date();
+            if (isNaN(d.getTime())) return '';
+            return d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+        } catch (e) { return ''; }
+    }
+
+    function slugItemEstatistica(nome) {
+        var slug = String(nome || 'item')
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 60)
+            .replace(/-+$/g, '');
+        return slug || 'item';
+    }
+
+    // O que um item do carrinho conta no ranking, por unidade
+    // adicionada: combo conta como combo; pizza conta cada sabor;
+    // bebida/borda contam pelo nome.
+    function extrairItensEstatistica(item, delta) {
+        if (!item || !(delta > 0)) return [];
+        if (item.isPromo) return [{ nome: 'Combo Família', categoria: 'combo', qtd: delta }];
+        var saida = [];
+        if (item.isMontarDoZero) {
+            saida.push({ nome: 'Pizza Montada do Zero', categoria: 'pizza', qtd: delta });
+        } else if (Array.isArray(item.flavors) && item.flavors.length) {
+            item.flavors.forEach(function(sabor) {
+                if (sabor) saida.push({ nome: String(sabor), categoria: 'pizza', qtd: delta });
+            });
+        } else {
+            var nome = item.cardapioNome || String(item.nome || 'Item').replace(/\s*\((Média|Grande)[^)]*\)\s*$/, '').trim();
+            var categoria = item.categoria || (item.tamanho ? 'pizza' : 'outros');
+            saida.push({ nome: nome || 'Item', categoria: String(categoria), qtd: delta });
+        }
+        if (item.borda && !/sem borda/i.test(String(item.borda))) {
+            saida.push({ nome: String(item.borda), categoria: 'borda', qtd: delta });
+        }
+        return saida;
+    }
+
+    function carregarEstatisticasPendentes() {
+        try { var l = JSON.parse(localStorage.getItem(CHAVE_ESTATISTICAS_PENDENTES) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+    }
+    function salvarEstatisticasPendentes(lista) {
+        try { localStorage.setItem(CHAVE_ESTATISTICAS_PENDENTES, JSON.stringify(lista || [])); } catch (e) {}
+    }
+
+    function enfileirarEstatistica(operacao) {
+        try {
+            if (!estatisticasAtivasSelo10()) return;
+            var dia = diaEstatisticasSelo10();
+            if (!dia) return;
+            var lista = carregarEstatisticasPendentes();
+            operacao.dia = dia;
+            operacao.id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+            lista.push(operacao);
+            // Fila não pode crescer sem fim num aparelho esquecido.
+            if (lista.length > 500) lista = lista.slice(lista.length - 500);
+            salvarEstatisticasPendentes(lista);
+            agendarEnvioEstatisticas();
+        } catch (e) {}
+    }
+
+    function agendarEnvioEstatisticas() {
+        if (timerEnvioEstatisticas !== null) return;
+        timerEnvioEstatisticas = setTimeout(function() {
+            timerEnvioEstatisticas = null;
+            enviarEstatisticasPendentesFirebase();
+        }, 1200);
+    }
+
+    // Aplica um lote de operações do mesmo dia no objeto do dia
+    // (função pura, usada dentro da transação do Firebase).
+    function aplicarOperacoesEstatisticas(atual, operacoes) {
+        var dados = (atual && typeof atual === 'object') ? atual : {};
+        (operacoes || []).forEach(function(op) {
+            if (!op) return;
+            if (op.campo) {
+                dados[op.campo] = (Number(dados[op.campo]) || 0) + 1;
+            } else if (op.slug) {
+                if (!dados.itens || typeof dados.itens !== 'object') dados.itens = {};
+                var item = dados.itens[op.slug] || {};
+                item.nome = op.nome || item.nome || op.slug;
+                item.categoria = op.categoria || item.categoria || '';
+                item.adicionadas = (Number(item.adicionadas) || 0) + (Number(op.qtd) || 1);
+                dados.itens[op.slug] = item;
+            }
+        });
+        return dados;
+    }
+
+    function enviarEstatisticasPendentesFirebase() {
+        try {
+            if (enviandoEstatisticas) return;
+            var lista = carregarEstatisticasPendentes();
+            if (!lista.length) return;
+            var db = firebaseDbSelo10();
+            if (!db) return;
+            enviandoEstatisticas = true;
+            var porDia = {};
+            lista.forEach(function(op) {
+                if (!op || !op.dia) return;
+                if (!porDia[op.dia]) porDia[op.dia] = [];
+                porDia[op.dia].push(op);
+            });
+            var dias = Object.keys(porDia);
+            var enviadosIds = {};
+            var promessas = dias.map(function(dia) {
+                var ops = porDia[dia];
+                return db.ref(ESTATISTICAS_NODE + '/' + dia).transaction(function(atual) {
+                    return aplicarOperacoesEstatisticas(atual, ops);
+                }).then(function() {
+                    ops.forEach(function(op) { enviadosIds[op.id] = true; });
+                });
+            });
+            Promise.all(promessas).then(function() {
+                var restantes = carregarEstatisticasPendentes().filter(function(op) { return !enviadosIds[op.id]; });
+                salvarEstatisticasPendentes(restantes);
+                enviandoEstatisticas = false;
+                if (restantes.length) agendarEnvioEstatisticas();
+            }).catch(function() {
+                enviandoEstatisticas = false; // fica na fila p/ próxima vez
+            });
+        } catch (e) { enviandoEstatisticas = false; }
+    }
+
+    // Etapa do funil: uma vez por sessão (e por dia).
+    function registrarEtapaEstatistica(campo) {
+        try {
+            if (!estatisticasAtivasSelo10()) return;
+            var dia = diaEstatisticasSelo10();
+            if (!dia) return;
+            var chave = 'pp2027_stats_' + campo + '_' + dia;
+            if (sessionStorage.getItem(chave)) return;
+            sessionStorage.setItem(chave, '1');
+            enfileirarEstatistica({ campo: campo });
+        } catch (e) {}
+    }
+
+    function registrarItemAvulsoEstatistica(nome, categoria) {
+        try {
+            if (!nome) return;
+            enfileirarEstatistica({ slug: slugItemEstatistica(nome), nome: String(nome), categoria: String(categoria || ''), qtd: 1 });
+        } catch (e) {}
+    }
+
+    function fotoCarrinhoEstatisticas() {
+        var mapa = {};
+        (AppState.cart || []).forEach(function(item) {
+            var chave = String(item.id !== undefined && item.id !== null ? item.id : (item.nome || 'item'));
+            mapa[chave] = (mapa[chave] || 0) + (Number(item.qty) || 1);
+        });
+        return mapa;
+    }
+
+    // Chamado a cada saveCart: compara a foto anterior do carrinho
+    // e conta só o que foi ADICIONADO (item novo ou quantidade que
+    // aumentou). Remover/diminuir não conta; carrinho restaurado
+    // ao abrir o site não conta (a foto inicial é semeada).
+    function registrarAdicoesEstatisticas() {
+        try {
+            if (!estatisticasAtivasSelo10()) return;
+            var atual = fotoCarrinhoEstatisticas();
+            if (!estatisticasMapaCarrinho) {
+                estatisticasMapaCarrinho = atual;
+                return;
+            }
+            var anterior = estatisticasMapaCarrinho;
+            estatisticasMapaCarrinho = atual;
+            var adicionouAlgo = false;
+            (AppState.cart || []).forEach(function(item) {
+                var chave = String(item.id !== undefined && item.id !== null ? item.id : (item.nome || 'item'));
+                var delta = (Number(item.qty) || 1) - (anterior[chave] || 0);
+                if (delta <= 0) return;
+                adicionouAlgo = true;
+                extrairItensEstatistica(item, delta).forEach(function(contagem) {
+                    enfileirarEstatistica({
+                        slug: slugItemEstatistica(contagem.nome),
+                        nome: contagem.nome,
+                        categoria: contagem.categoria,
+                        qtd: contagem.qtd
+                    });
+                });
+            });
+            if (adicionouAlgo) { registrarEtapaEstatistica('adicionaram'); try { atualizarEtapaPresenca('carrinho'); } catch (e) {} }
+        } catch (e) {}
+    }
+
+    function registrarPedidoConcluidoEstatistica() {
+        try {
+            enfileirarEstatistica({ campo: 'pediram' });
+            registrarEtapaEstatistica('pediramSessoes');
+        } catch (e) {}
+    }
+
+    function inicializarEstatisticasSelo10() {
+        try {
+            if (!estatisticasAtivasSelo10()) return;
+            // Semeia a foto do carrinho restaurado: ele não conta
+            // como adição de hoje.
+            estatisticasMapaCarrinho = fotoCarrinhoEstatisticas();
+            var dia = diaEstatisticasSelo10();
+            if (dia) {
+                try {
+                    if (localStorage.getItem('pp2027_stats_pessoa_dia') !== dia) {
+                        localStorage.setItem('pp2027_stats_pessoa_dia', dia);
+                        enfileirarEstatistica({ campo: 'pessoas' });
+                    }
+                } catch (e) {}
+                try {
+                    if (sessionStorage.getItem('pp2027_stats_visita_dia') !== dia) {
+                        sessionStorage.setItem('pp2027_stats_visita_dia', dia);
+                        enfileirarEstatistica({ campo: 'visitas' });
+                    }
+                } catch (e) {}
+            }
+            enviarEstatisticasPendentesFirebase();
+        } catch (e) {}
+    }
+    // ===== FIM ESTATÍSTICAS DE VISITAS =====
+
+    // ==========================================
+    // PRESENÇA AO VIVO (para o PDV avisar "cliente olhando agora")
+    // Registra esta sessão em perfectpizzaria2027/presenca/<id aleatório> com a
+    // etapa atual (olhando / carrinho / finalizando) e heartbeat
+    // a cada 25s; some ao sair (pagehide + onDisconnect). SEM
+    // dado pessoal. Silencioso: presença nunca atrapalha o pedido.
+    // ==========================================
+    var PRESENCA_NODE = 'perfectpizzaria2027/presenca';
+    var presencaIdSessao = null;
+    var presencaEtapaAtual = 'olhando';
+    var presencaRefAtual = null;
+    var presencaTimerHeartbeat = null;
+    var presencaIniciada = false;
+
+    function idPresencaSessao() {
+        try {
+            var id = sessionStorage.getItem('pp2027_presenca_id');
+            if (!id) {
+                id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+                sessionStorage.setItem('pp2027_presenca_id', id);
+            }
+            return id;
+        } catch (e) {
+            return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        }
+    }
+
+    function carimboServidorPresenca() {
+        try {
+            if (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue) {
+                return firebase.database.ServerValue.TIMESTAMP;
+            }
+        } catch (e) {}
+        return Date.now();
+    }
+
+    function gravarPresencaSelo10() {
+        try {
+            if (!presencaRefAtual) return;
+            presencaRefAtual.update({
+                etapa: presencaEtapaAtual,
+                heartbeat: carimboServidorPresenca()
+            }).catch(function() {});
+        } catch (e) {}
+    }
+
+    // Muda a etapa mostrada no PDV. "carrinho" não rebaixa quem já
+    // está finalizando; sair do checkout volta p/ carrinho/olhando.
+    function atualizarEtapaPresenca(etapa) {
+        try {
+            if (!etapa || etapa === presencaEtapaAtual) return;
+            if (etapa === 'carrinho' && presencaEtapaAtual === 'finalizando') return;
+            presencaEtapaAtual = etapa;
+            gravarPresencaSelo10();
+        } catch (e) {}
+    }
+
+    function etapaPresencaAoSairDoCheckout() {
+        try {
+            var temItem = !!(AppState.cart && AppState.cart.length);
+            presencaEtapaAtual = temItem ? 'carrinho' : 'olhando';
+            gravarPresencaSelo10();
+        } catch (e) {}
+    }
+
+    function registrarPresencaSelo10() {
+        try {
+            var db = firebaseDbSelo10();
+            if (!db || !presencaIdSessao) return;
+            presencaRefAtual = db.ref(PRESENCA_NODE + '/' + presencaIdSessao);
+            try { presencaRefAtual.onDisconnect().remove(); } catch (e) {}
+            presencaRefAtual.set({
+                etapa: presencaEtapaAtual,
+                entrouEm: carimboServidorPresenca(),
+                heartbeat: carimboServidorPresenca()
+            }).catch(function() {});
+        } catch (e) {}
+    }
+
+    function removerPresencaSelo10() {
+        try {
+            if (presencaRefAtual) presencaRefAtual.remove().catch(function() {});
+        } catch (e) {}
+    }
+
+    function iniciarPresencaSelo10() {
+        try {
+            if (presencaIniciada) return;
+            if (!estatisticasAtivasSelo10()) return; // página admin não conta
+            presencaIniciada = true;
+            presencaIdSessao = idPresencaSessao();
+            if (AppState.cart && AppState.cart.length) presencaEtapaAtual = 'carrinho';
+            registrarPresencaSelo10();
+            // Se a conexão cair e voltar, o onDisconnect apaga o
+            // registro: ao reconectar, registra de novo.
+            try {
+                var db = firebaseDbSelo10();
+                if (db) db.ref('.info/connected').on('value', function(snap) {
+                    if (snap && snap.val()) registrarPresencaSelo10();
+                });
+            } catch (e) {}
+            presencaTimerHeartbeat = setInterval(gravarPresencaSelo10, 25000);
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) gravarPresencaSelo10();
+            });
+            window.addEventListener('pagehide', removerPresencaSelo10);
+            window.addEventListener('beforeunload', removerPresencaSelo10);
+        } catch (e) {}
+    }
+    // ===== FIM PRESENÇA AO VIVO =====
+
+    // ==========================================
     // PERSISTÊNCIA
     // ==========================================
     function saveCart() {
         localStorage.setItem('pizzaria_cart', JSON.stringify(AppState.cart));
+        try { registrarAdicoesEstatisticas(); } catch (e) {}
     }
 
     function saveFavorites() {
@@ -10930,8 +11376,7 @@
     }
 
     function animateCartButton() {
-        const btn = document.getElementById('cartBtn');
-        if (!btn) return;
+        const btn = document.querySelector('.cart-btn');
         btn.style.transform = 'scale(1.2)';
         setTimeout(() => {
             btn.style.transform = '';
@@ -11157,6 +11602,7 @@
         item.preco = Math.round((item.preco - (item.bordaPreco || 0) + borda.preco) * 100) / 100;
         item.borda = borda.nome;
         item.bordaPreco = borda.preco;
+        try { registrarItemAvulsoEstatistica(borda.nome, 'borda'); } catch (e) {}
         saveCart();
         renderCart();
         showToast('🧀 ' + borda.nome + ' adicionada!');
@@ -11304,6 +11750,7 @@
     // ==========================================
     var _subtotalItensPedido = 0;
     var _descontoCupomHtml = '';
+    var _descontoConviteHtml = '';
 
     function totalComTaxa() {
         return AppState.totalPedido + (AppState.taxaEntrega || 0);
@@ -11394,17 +11841,34 @@
         var sel = document.getElementById('quadraEntrega');
         if (!sel) return;
         var atual = sel.value;
+        var areasNaTabela = {};
+        (TAXAS_ENTREGA.taxas || []).forEach(function(l){ areasNaTabela[l.area] = true; });
+        // Área desativada/removida depois de o cliente já ter escolhido:
+        // mantém só neste pedido a opção e a taxa já selecionadas. Quem
+        // abre o site depois não vê a área no seletor.
+        var preservarAtual = !!(atual && atual !== 'outra' && !areasNaTabela[atual]
+            && _ultimaTaxaQuadraSelecionada && _ultimaTaxaQuadraSelecionada.area === atual
+            && typeof _ultimaTaxaQuadraSelecionada.valor === 'number');
+        if (!preservarAtual && (!_ultimaTaxaQuadraSelecionada || _ultimaTaxaQuadraSelecionada.area !== atual || areasNaTabela[atual])) {
+            _ultimaTaxaQuadraSelecionada = null;
+        }
         var html = '<option value="">Selecione sua quadra…</option>';
         (TAXAS_ENTREGA.taxas || []).forEach(function(l){
             var fora = areaForaDoLimite(l.area);
             html += '<option value="' + l.area.replace(/"/g, '&quot;') + '">' + l.area + ' — R$ ' + Number(l.valor).toFixed(2).replace('.', ',') + (fora ? ' (fora do limite de ' + formatarKm(fora.limite) + ')' : '') + '</option>';
         });
+        if (preservarAtual) {
+            html += '<option value="' + atual.replace(/"/g, '&quot;') + '">' + atual + ' — R$ ' + Number(_ultimaTaxaQuadraSelecionada.valor).toFixed(2).replace('.', ',') + ' (já selecionada)</option>';
+        }
         html += '<option value="outra">Outra / não sei</option>';
         sel.innerHTML = html;
         if (atual) sel.value = atual;
     }
 
     function selecionarQuadraEntrega(valor) {
+        if (_ultimaTaxaQuadraSelecionada && valor !== _ultimaTaxaQuadraSelecionada.area) {
+            _ultimaTaxaQuadraSelecionada = null;
+        }
         atualizarTaxaEntrega();
     }
 
@@ -11428,6 +11892,9 @@
         if (escolha && escolha !== 'outra') {
             AppState.quadraEntrega = escolha;
             AppState.taxaEntrega = buscarTaxaPorArea(escolha);
+            if (AppState.taxaEntrega === null && _ultimaTaxaQuadraSelecionada && _ultimaTaxaQuadraSelecionada.area === escolha) {
+                AppState.taxaEntrega = _ultimaTaxaQuadraSelecionada.valor;
+            }
         } else if (escolha === 'outra') {
             AppState.quadraEntrega = 'Outra';
             AppState.taxaEntrega = null;
@@ -11452,6 +11919,11 @@
                 AppState.taxaEntrega = null;
             }
         }
+        if (AppState.quadraEntrega && AppState.quadraEntrega !== 'Outra' && typeof AppState.taxaEntrega === 'number') {
+            _ultimaTaxaQuadraSelecionada = { area: AppState.quadraEntrega, valor: AppState.taxaEntrega };
+        } else if (!AppState.quadraEntrega || AppState.quadraEntrega === 'Outra') {
+            _ultimaTaxaQuadraSelecionada = null;
+        }
         renderResumoTotais();
         atualizarCaixaTaxa();
         atualizarToggleEntrega();
@@ -11473,6 +11945,7 @@
     function htmlTotaisPedido() {
         var html = '<div style="font-weight:400;">Subtotal dos itens: ' + Utils.formatCurrency(_subtotalItensPedido) + '</div>';
         if (_descontoCupomHtml) html += _descontoCupomHtml;
+        if (_descontoConviteHtml) html += _descontoConviteHtml;
         if (AppState.deliveryType === 'delivery') {
             if (AppState.entregaForaDoLimite) {
                 html += '<div style="color:var(--danger);font-weight:700;">⚠️ ' + mensagemForaDoLimite() + '</div>';
@@ -11578,6 +12051,8 @@
             showToast('Carrinho vazio!', 'error');
             return;
         }
+        try { registrarEtapaEstatistica('tentaramPedir'); } catch (e) {}
+        try { atualizarEtapaPresenca('finalizando'); } catch (e) {}
         
         if (!checkOpeningHours()) {
             showToast('⚠️ Estamos fechados no momento. Você pode enviar o pedido para quando abrirmos!', 'error');
@@ -11642,18 +12117,7 @@
         });
         
         _subtotalItensPedido = AppState.totalPedido;
-        _descontoCupomHtml = '';
-        let descontoHtml = '';
-        if (CONFIG.cupomAtivo && AppState.cupomAplicado) {
-            const desconto = AppState.totalPedido * CONFIG.cupomDesconto;
-            AppState.totalPedido -= desconto;
-            descontoHtml = `
-                <div style="color: var(--success); font-size: 14px; margin-top: 10px;">
-                    <i class="fas fa-ticket-alt"></i> Cupom ${CONFIG.cupomCodigo}: -${Utils.formatCurrency(desconto)}
-                </div>
-            `;
-            _descontoCupomHtml = descontoHtml;
-        }
+        recalcularTotalPedidoConvite();
         
         html += `
             <div class="pedido-total" id="pedidoTotais">
@@ -11707,6 +12171,7 @@
         // Taxa de entrega: recomeça a cada abertura da confirmação
         AppState.taxaEntrega = null;
         AppState.quadraEntrega = '';
+        _ultimaTaxaQuadraSelecionada = null;
         AppState.entregaForaDoLimite = false;
         preencherSeletorQuadra();
         var selQuadraEntrega = document.getElementById('quadraEntrega');
@@ -11726,6 +12191,7 @@
         }
 
         atualizarTaxaEntrega();
+        try { atualizarConviteUI(); buscarCreditosConviteCliente(true); } catch (e) {}
 
         document.getElementById('confirmacaoOverlay').classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -11754,6 +12220,7 @@
     function fecharConfirmacao() {
         document.getElementById('confirmacaoOverlay').classList.remove('active');
         document.body.style.overflow = '';
+        try { etapaPresencaAoSairDoCheckout(); } catch (e) {}
     }
 
     function editarPedido() {
@@ -11792,7 +12259,7 @@
         if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    function enviarPedidoWhatsApp() {
+    async function enviarPedidoWhatsApp() {
         if (AppState.cart.length === 0) return;
         
         if (!AppState.deliveryType) {
@@ -11845,15 +12312,51 @@
             }
         }
         
-        // Processar selos de fidelidade antes de enviar
+        // CONTATOS: descobre se o número já está salvo ANTES de montar
+        // a mensagem (o selo CLIENTE NOVO/FIEL entra nela). A consulta
+        // tem timeout curto e nunca trava o pedido: se falhar, o pedido
+        // segue sem selo. O botão trava já aqui para um toque duplo não
+        // gerar dois pedidos enquanto a consulta não volta.
+        var inicioEnvioPedido = Date.now();
+        var btnEnviarPreparo = document.getElementById('btnEnviarPedido');
+        if (btnEnviarPreparo) { btnEnviarPreparo.disabled = true; btnEnviarPreparo.style.opacity = '0.6'; }
+        var contatoPedidoAtual = await prepararContatoPedidoAtual();
+
+        // Selos de fidelidade: gera os códigos agora (entram no código
+        // do pedido), mas só confirma os selos depois que o convite
+        // não abortar o envio.
         const pendingStamps = calculatePendingStamps();
         let stampCodes = [];
-        
         if (CONFIG.fidelidadeAtiva && pendingStamps > 0) {
-            // Gerar códigos únicos para cada selo
+            for (let i = 0; i < pendingStamps; i++) stampCodes.push(Utils.generateStampCode());
+        }
+
+        // CONVIDE E GANHE: valida o código do amigo e consome o
+        // crédito de quem convidou, dentro do orçamento de 5s.
+        var conviteAtualEnvio = await prepararConvitePedidoAtual(contatoPedidoAtual, endereco, stampCodes, inicioEnvioPedido);
+        if (conviteAtualEnvio && conviteAtualEnvio.abortar) {
+            if (btnEnviarPreparo) { btnEnviarPreparo.disabled = false; btnEnviarPreparo.style.opacity = ''; }
+            showToast('⚠️ Seu desconto de convite já foi usado em outro aparelho. Confira o total atualizado e envie de novo.', 'error');
+            return;
+        }
+        if (AppState.selectedPayment === 'dinheiro') {
+            const valorPagoConvite = parseFloat(document.getElementById('valorPago').value) || 0;
+            if (valorPagoConvite > 0 && valorPagoConvite < totalComTaxa()) {
+                if (conviteAtualEnvio && conviteAtualEnvio.desconto) {
+                    var dbDevolver = firebaseDbSelo10();
+                    if (dbDevolver) devolverCreditoConviteSelo10(dbDevolver, conviteAtualEnvio.numero, conviteAtualEnvio.desconto.creditoId, conviteAtualEnvio.codigoPedido);
+                    conviteAtualEnvio.desconto = null;
+                    conviteAtualEnvio.descontoFalhouRede = true;
+                }
+                if (btnEnviarPreparo) { btnEnviarPreparo.disabled = false; btnEnviarPreparo.style.opacity = ''; }
+                showToast('❌ Valor insuficiente para o pagamento!', 'error');
+                return;
+            }
+        }
+
+        if (CONFIG.fidelidadeAtiva && pendingStamps > 0) {
             for (let i = 0; i < pendingStamps; i++) {
-                const code = Utils.generateStampCode();
-                stampCodes.push(code);
+                const code = stampCodes[i];
                 
                 // Adicionar ao histórico
                 AppState.fidelityData.history.push({
@@ -11893,21 +12396,38 @@
         
         let mensagem = construirMensagemWhatsApp(endereco, stampCodes);
 
+        // CONTATOS: cria/atualiza o contato em segundo plano (com fila
+        // própria se falhar). Não espera aqui para não atrasar o WhatsApp.
+        registrarContatoPedidoAtual(contatoPedidoAtual);
+
+        // O botão trava ANTES da espera (o cliente não pode tocar
+        // duas vezes em "Enviar" enquanto a confirmação não chega).
+        var btnEnviar = document.getElementById('btnEnviarPedido');
+        if (btnEnviar) { btnEnviar.disabled = true; btnEnviar.style.opacity = '0.6'; }
+
         // INTEGRAÇÃO FIREBASE: grava o pedido no banco para o PDV
         // receber e imprimir sozinho, sem depender do WhatsApp.
-        // Tenta até 3 vezes e, se a internet falhar, guarda na fila
-        // do aparelho para tentar de novo no próximo pedido. O
-        // WhatsApp continua normal (código PDV1- e link ?pedido=).
-        gravarPedidoFirebase(endereco);
+        // Espera a confirmação (no máximo 5s) ANTES de abrir o
+        // WhatsApp: se o cliente sair da aba antes da gravação
+        // confirmar, o navegador congela a aba e o pedido se perde.
+        // A espera nunca bloqueia o WhatsApp — passado o limite, ele
+        // abre de qualquer jeito e o envio continua em segundo plano
+        // (3 tentativas e fila, como antes).
+        var confirmacaoFirebase = null;
+        try { confirmacaoFirebase = gravarPedidoFirebase(endereco, Math.max(0, 5000 - (Date.now() - inicioEnvioPedido))); } catch (e) { confirmacaoFirebase = null; }
+        if (confirmacaoFirebase && typeof confirmacaoFirebase.then === 'function') {
+            try { await confirmacaoFirebase; } catch (e) {}
+        }
         
+        // CONVIDE E GANHE: grava o resgate (com fila) — quem convidou
+        // ganha o crédito. Nunca bloqueia o WhatsApp.
+        try { registrarResgateConviteAtual(); } catch (e) {}
+
         const numeroLimpo = CONFIG.whatsappNumero.replace(/[^0-9]/g, '');
         const numeroCompleto = numeroLimpo.startsWith('55') ? numeroLimpo : `55${numeroLimpo}`;
         const url = `https://wa.me/${numeroCompleto}?text=${mensagem}`;
         
         salvarPedidoAnalytics();
-
-        var btnEnviar = document.getElementById('btnEnviarPedido');
-        if (btnEnviar) { btnEnviar.disabled = true; btnEnviar.style.opacity = '0.6'; }
 
         var abriu = false;
         try {
@@ -11925,12 +12445,17 @@
             return;
         }
 
+        try { registrarPedidoConcluidoEstatistica(); } catch (e) {}
+
         // Pedido fechado: se o cliente tinha ganhado o prêmio (Guaraná ou Pizza Grátis),
         // volta os jogos ao normal para ele poder comprar mais pizza e ganhar novos códigos/chances.
         if (typeof window.cronoResetAposFinalizarPedido === 'function') window.cronoResetAposFinalizarPedido();
         if (typeof window.pzResetAposFinalizarPedido === 'function') window.pzResetAposFinalizarPedido();
 
         AppState.cart = [];
+        seloClientePedidoAtual = '';
+        contatoPedidoEmAndamento = null;
+        try { limparConviteAposPedidoEnviado(); } catch (e) {}
         saveCart();
         renderCart();
         fecharConfirmacao();
@@ -11951,8 +12476,9 @@
     // Realtime Database (/pedidos) para o PDV imprimir a comanda
     // sozinho. Melhor esforço: qualquer falha aqui NÃO pode quebrar o
     // fluxo do WhatsApp — o pedido continua indo com o código PDV1-
-    // e o link ?pedido=. O agendamento NÃO grava aqui (ele usa outro
-    // fluxo, agdFinalizar, e gravar criaria a comanda na hora).
+    // e o link ?pedido=. O agendamento NÃO grava em /pedidos (criaria
+    // a comanda na hora): ele grava no nó `agendamentos`, pelo fluxo
+    // agdFinalizar, e aparece na área Agenda do PDV.
     // ==========================================
     var FIREBASE_CONFIG = {
         "apiKey": "AIzaSyC_IGcU_KXXOQcLo4neNIiYB6BwkswbTy8",
@@ -11969,6 +12495,250 @@
     // para não criar a mesma comanda duas vezes.
     var ultimoCodigoPedidoPDV = '';
 
+    // ==========================================
+    // CONTATOS DE CLIENTES (nuvem)
+    // Cada número que pede pelo site vira um contato em
+    // `contatos/<numeroNormalizado>` no Firebase, com o total de
+    // pizzas já pedidas (somando pedidos e dias). O selo CLIENTE
+    // NOVO/FIEL vai na mensagem de WhatsApp, no registro do pedido,
+    // no link ?pedido= e no código PDV1- (para imprimir na comanda).
+    // O total de pizzas NÃO vai na mensagem nem na impressão: ele
+    // aparece só na área de Contatos do PDV.
+    // ==========================================
+    var seloClientePedidoAtual = '';
+    var contatoPedidoEmAndamento = null;
+    var CHAVE_CONTATOS_PENDENTES = 'pp2027_contatos_pendentes_firebase';
+    var sincronizandoContatosFirebase = false;
+
+    // Só dígitos, com DDI 55: 10-11 dígitos ganham o 55; quem já vem
+    // com 55 (12-13 dígitos) fica como está. Outro formato: sem selo.
+    function normalizarNumeroContato(valor) {
+        var d = String(valor || '').replace(/\D/g, '');
+        if (d.length === 10 || d.length === 11) return '55' + d;
+        if ((d.length === 12 || d.length === 13) && d.indexOf('55') === 0) return d;
+        return '';
+    }
+
+    function textoSemAcentoContato(valor) {
+        return String(valor || '').toLowerCase()
+            .replace(/[áàãâä]/g, 'a').replace(/[éèêë]/g, 'e')
+            .replace(/[íìîï]/g, 'i').replace(/[óòõôö]/g, 'o')
+            .replace(/[úùûü]/g, 'u').replace(/[ç]/g, 'c');
+    }
+
+    // Regra única de contagem de pizzas (a mesma no PDV, no
+    // preenchimento inicial a partir do histórico):
+    // - item de pizza (categoria chef/pizzas/doces, ou com tamanho,
+    //   sabores ou montagem) conta a quantidade;
+    // - COMBO FAMÍLIA conta 1 pizza por combo (a pizza grande dele;
+    //   o refrigerante e a borda grátis não contam);
+    // - bebida e borda avulsa não contam.
+    // Nos pedidos antigos do histórico não há categoria: aí vale o
+    // tamanho (pizza) e, sem tamanho, o nome — bebida conhecida não
+    // conta; o resto é pizza simples do cardápio e conta.
+    function itemEhPizzaContato(item) {
+        if (!item || typeof item !== 'object') return false;
+        var nome = textoSemAcentoContato(item.nome || '');
+        if (item.isPromo || item.promo || nome.indexOf('combo familia') !== -1) return true;
+        if (item.categoria === 'bebidas' || item.isNcGuarana || item.isBordaUpsell) return false;
+        if (item.categoria === 'chef' || item.categoria === 'pizzas' || item.categoria === 'doces') return true;
+        if (item.tamanho || item.isMultiFlavors || item.isMontarPizza) return true;
+        if (Array.isArray(item.flavors) && item.flavors.length) return true;
+        if (/(coca-cola|coca cola|guarana|fanta|sprite|refrigerante|agua|suco|heineken|lata|600ml|1,5l|1.5l|2l)/.test(nome)) return false;
+        if (/^borda\b/.test(nome)) return false;
+        return !!nome;
+    }
+
+    function contarPizzasItensContato(itens) {
+        var total = 0;
+        (Array.isArray(itens) ? itens : []).forEach(function(item) {
+            if (!itemEhPizzaContato(item)) return;
+            var qtd = parseInt(item.qtd !== undefined ? item.qtd : item.qty, 10);
+            total += (isFinite(qtd) && qtd > 0) ? qtd : 1;
+        });
+        return total;
+    }
+
+    function firebaseDbSelo10() {
+        if (typeof firebase === 'undefined' || !firebase.database) return null;
+        if (!firebase.apps || firebase.apps.length === 0) firebase.initializeApp(FIREBASE_CONFIG);
+        return firebase.database();
+    }
+
+    function promessaComTimeoutContato(promessa, ms) {
+        return new Promise(function(res, rej) {
+            var feito = false;
+            var timer = setTimeout(function() {
+                if (feito) return;
+                feito = true;
+                rej(new Error('Firebase sem resposta (timeout)'));
+            }, ms);
+            Promise.resolve(promessa).then(function(v) {
+                if (feito) return;
+                feito = true;
+                clearTimeout(timer);
+                res(v);
+            }, function(err) {
+                if (feito) return;
+                feito = true;
+                clearTimeout(timer);
+                rej(err);
+            });
+        });
+    }
+
+    function assinaturaContatoPedidoAtual(numero) {
+        var itens = AppState.cart.map(function(item) {
+            return [item.nome || '', item.qty || 1, item.tamanho || '', item.categoria || '', item.isPromo ? 1 : 0].join('|');
+        }).join(';');
+        return numero + '::' + itens;
+    }
+
+    // Consulta o contato (timeout curto, dentro do orçamento de 5s do
+    // envio) e define o selo deste pedido. Nunca rejeita: qualquer
+    // falha devolve o pedido sem selo, e o WhatsApp abre mesmo assim.
+    // Se o cliente tentar de novo o MESMO pedido (ex.: o WhatsApp não
+    // abriu), o selo já descoberto é reaproveitado — não vira FIEL só
+    // porque a primeira tentativa já gravou o contato.
+    async function prepararContatoPedidoAtual() {
+        var numero = normalizarNumeroContato(obterWhatsappClienteDigitos());
+        var nome = obterNomeCliente();
+        var pizzas = contarPizzasItensContato(AppState.cart);
+        if (!numero) {
+            seloClientePedidoAtual = '';
+            contatoPedidoEmAndamento = null;
+            return null;
+        }
+        var assinatura = assinaturaContatoPedidoAtual(numero);
+        if (contatoPedidoEmAndamento && contatoPedidoEmAndamento.assinatura === assinatura) {
+            contatoPedidoEmAndamento.nome = nome;
+            seloClientePedidoAtual = contatoPedidoEmAndamento.selo || '';
+            return contatoPedidoEmAndamento;
+        }
+        var contato = {
+            numero: numero,
+            nome: nome,
+            pizzas: pizzas,
+            selo: '',
+            assinatura: assinatura,
+            registrado: false
+        };
+        contatoPedidoEmAndamento = contato;
+        seloClientePedidoAtual = '';
+        try {
+            var db = firebaseDbSelo10();
+            if (!db) return contato;
+            var snap = await promessaComTimeoutContato(db.ref('perfectpizzaria2027/contatos/' + numero).once('value'), 1800);
+            var existente = snap ? snap.val() : null;
+            contato.selo = existente ? 'CLIENTE FIEL' : 'CLIENTE NOVO';
+            seloClientePedidoAtual = contato.selo;
+        } catch (e) {
+            contato.selo = '';
+            seloClientePedidoAtual = '';
+            console.warn('[Contatos] Não consegui consultar o contato (o pedido segue sem selo):', e);
+        }
+        return contato;
+    }
+
+    // Cria/atualiza o contato numa transação (dois pedidos ao mesmo
+    // tempo somam certo). O `ultimoPedidoId` impede contar o mesmo
+    // pedido duas vezes se a gravação confirmar mas a resposta se
+    // perder e a fila tentar de novo.
+    function atualizarContatoFirebase(operacao) {
+        var db = firebaseDbSelo10();
+        if (!db) return Promise.reject(new Error('Firebase indisponível'));
+        return db.ref('perfectpizzaria2027/contatos/' + operacao.numero).transaction(function(atual) {
+            if (atual && operacao.pedidoId && atual.ultimoPedidoId === operacao.pedidoId) return atual;
+            var agora = operacao.agora || new Date().toISOString();
+            if (!atual || typeof atual !== 'object') {
+                return {
+                    nome: operacao.nome || '',
+                    pizzas: operacao.pizzas || 0,
+                    pedidos: 1,
+                    primeiroPedido: agora,
+                    ultimoPedido: agora,
+                    ultimoPedidoId: operacao.pedidoId || ''
+                };
+            }
+            return {
+                nome: operacao.nome || atual.nome || '',
+                pizzas: (parseInt(atual.pizzas, 10) || 0) + (operacao.pizzas || 0),
+                pedidos: (parseInt(atual.pedidos, 10) || 0) + 1,
+                primeiroPedido: atual.primeiroPedido || agora,
+                ultimoPedido: agora,
+                ultimoPedidoId: operacao.pedidoId || atual.ultimoPedidoId || ''
+            };
+        });
+    }
+
+    function carregarContatosPendentesFirebase() {
+        try { var l = JSON.parse(localStorage.getItem(CHAVE_CONTATOS_PENDENTES) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+    }
+    function salvarContatosPendentesFirebase(lista) {
+        try { localStorage.setItem(CHAVE_CONTATOS_PENDENTES, JSON.stringify(lista || [])); } catch (e) {}
+    }
+    function enfileirarContatoPendenteFirebase(operacao) {
+        var lista = carregarContatosPendentesFirebase();
+        var jaTem = lista.some(function(op) {
+            return op.numero === operacao.numero && op.pedidoId && op.pedidoId === operacao.pedidoId;
+        });
+        if (!jaTem) {
+            lista.push(operacao);
+            salvarContatosPendentesFirebase(lista);
+        }
+    }
+
+    // Mesmas 3 tentativas do pedido; se falharem, a atualização do
+    // contato fica na fila e é tentada de novo ao abrir o site,
+    // quando a internet volta, ao voltar do WhatsApp e a cada 60s.
+    function atualizarContatoFirebaseComRetry(operacao, tentativa) {
+        tentativa = tentativa || 1;
+        return promessaComTimeoutContato(atualizarContatoFirebase(operacao), 10000).catch(function(err) {
+            if (tentativa < 3) {
+                return new Promise(function(res) {
+                    setTimeout(function() { res(atualizarContatoFirebaseComRetry(operacao, tentativa + 1)); }, tentativa === 1 ? 1500 : 4000);
+                });
+            }
+            throw err;
+        });
+    }
+
+    function enviarContatosPendentesFirebase() {
+        if (sincronizandoContatosFirebase) return;
+        var lista = carregarContatosPendentesFirebase();
+        if (!lista.length) return;
+        sincronizandoContatosFirebase = true;
+        var proxima = lista[0];
+        atualizarContatoFirebaseComRetry(proxima).then(function() {
+            var atual = carregarContatosPendentesFirebase();
+            atual.shift();
+            salvarContatosPendentesFirebase(atual);
+            sincronizandoContatosFirebase = false;
+            enviarContatosPendentesFirebase();
+        }).catch(function() {
+            sincronizandoContatosFirebase = false; /* fica na fila para a próxima vez */
+        });
+    }
+
+    function registrarContatoPedidoAtual(contato) {
+        if (!contato || contato.registrado) return;
+        contato.registrado = true;
+        var operacao = {
+            numero: contato.numero,
+            nome: contato.nome || obterNomeCliente(),
+            pizzas: contato.pizzas || 0,
+            pedidoId: ultimoCodigoPedidoPDV || '',
+            agora: new Date().toISOString()
+        };
+        try { enviarContatosPendentesFirebase(); } catch (e) {}
+        atualizarContatoFirebaseComRetry(operacao).then(function() {
+            console.log('[Contatos] Contato atualizado na nuvem.');
+        }).catch(function(err) {
+            enfileirarContatoPendenteFirebase(operacao);
+            console.warn('[Contatos] Atualização do contato guardada na fila para tentar de novo:', err);
+        });
+    }
+
     // Monta o pedido no MESMO formato compacto do link ?pedido=
     // (gerarLinkPedidoPDV): o PDV reaproveita este payload para
     // montar a comanda — e o Firebase grava este mesmo payload.
@@ -11980,7 +12750,9 @@
             tamanho: item.tamanho || '',
             preco: item.preco || 0,
             borda: (item.borda && item.borda !== 'Sem Borda Recheada' && item.borda !== 'Sem Borda') ? item.borda : '',
-            ob: item.obs || ''
+            ob: item.obs || '',
+            categoria: item.categoria || '',
+            promo: !!item.isPromo
         }));
         const obsTexto = AppState.cart
             .filter(i => i.obs)
@@ -11999,14 +12771,28 @@
             taxa: (AppState.deliveryType === 'delivery' && AppState.taxaEntrega) ? AppState.taxaEntrega : 0,
             quadra: AppState.quadraEntrega || '',
             obs: obsTexto,
+            seloCliente: seloClientePedidoAtual || '',
+            convite: (convitePedidoAtual && convitePedidoAtual.resgate) ? {
+                codigo: convitePedidoAtual.resgate.codigo,
+                donoNumero: convitePedidoAtual.resgate.donoNumero,
+                donoNome: convitePedidoAtual.resgate.donoNome || ''
+            } : null,
+            descontoConvite: (convitePedidoAtual && convitePedidoAtual.desconto) ? {
+                percentual: convitePedidoAtual.desconto.percentual,
+                valor: convitePedidoAtual.desconto.valor,
+                creditoId: convitePedidoAtual.desconto.creditoId,
+                numero: convitePedidoAtual.desconto.numero
+            } : null,
             origem: 'selo10',
             data: new Date().toISOString()
         };
     }
 
     // Fila local de pedidos que não conseguiram chegar ao Firebase:
-    // tenta de novo quando o próximo pedido for enviado. Assim o pedido
-    // não se perde se a internet falhar justo na hora do envio.
+    // tenta de novo quando o site abre, quando a internet volta e a
+    // cada 60 segundos enquanto houver fila (antes só tentava no
+    // próximo pedido). Assim o pedido não se perde se a internet
+    // falhar justo na hora do envio.
     var CHAVE_PEDIDOS_PENDENTES = 'pp2027_pedidos_pendentes_firebase';
 
     function carregarPedidosPendentesFirebase() {
@@ -12085,10 +12871,43 @@
         return firebase.database().ref('perfectpizzaria2027/pedidos').push(registro);
     }
 
+    // Um push travado (sem resposta) não pode segurar a cadeia para
+    // sempre: depois de 10s ele vira erro, as novas tentativas rodam
+    // e, se falharem, o pedido cai na fila. Sem isso, um push
+    // pendurado nunca chegava à fila e o pedido se perdia em silêncio.
+    function pushComTimeoutFirebase(registro) {
+        return new Promise(function(res, rej) {
+            var resolvido = false;
+            var timer = setTimeout(function() {
+                if (resolvido) return;
+                resolvido = true;
+                rej(new Error('Firebase sem resposta (timeout)'));
+            }, 10000);
+            pushPedidoFirebase(registro).then(function(v) {
+                if (resolvido) return;
+                resolvido = true;
+                clearTimeout(timer);
+                res(v);
+            }, function(err) {
+                if (resolvido) return;
+                resolvido = true;
+                clearTimeout(timer);
+                rej(err);
+            });
+        });
+    }
+
     // Envia com até 3 tentativas (1,5s e 4s depois, se falhar).
-    function gravarPedidoFirebaseComRetry(registro, tentativa) {
+    // onPrimeiraTentativa, quando passado, é chamado uma única vez,
+    // quando a PRIMEIRA tentativa confirmar ou falhar — é o que
+    // permite esperar a confirmação antes de abrir o WhatsApp.
+    function gravarPedidoFirebaseComRetry(registro, tentativa, onPrimeiraTentativa) {
         tentativa = tentativa || 1;
-        return pushPedidoFirebase(registro).catch(function(err) {
+        var tentativaAtual = pushComTimeoutFirebase(registro);
+        if (tentativa === 1 && typeof onPrimeiraTentativa === 'function') {
+            tentativaAtual.then(function() { onPrimeiraTentativa(null); }, function(err) { onPrimeiraTentativa(err); });
+        }
+        return tentativaAtual.catch(function(err) {
             if (tentativa < 3) {
                 return new Promise(function(res) {
                     setTimeout(function() { res(gravarPedidoFirebaseComRetry(registro, tentativa + 1)); }, tentativa === 1 ? 1500 : 4000);
@@ -12098,21 +12917,81 @@
         });
     }
 
+    // Descarrega a fila quando a internet volta e tenta de novo a
+    // cada 60 segundos enquanto houver pedido preso. O intervalo é
+    // criado uma única vez, mesmo que a inicialização rode de novo.
+    var intervaloSincronizacaoFilaFirebase = null;
+    function iniciarSincronizacaoFilaFirebase() {
+        if (intervaloSincronizacaoFilaFirebase !== null) return;
+        window.addEventListener('online', function() {
+            try { enviarPedidosPendentesFirebase(); } catch (e) {}
+        });
+        // Quando a aba volta a aparecer (o cliente voltou do WhatsApp),
+        // tenta enviar o que ficou na fila — a aba em segundo plano
+        // fica congelada e o intervalo de 60s não roda nela.
+        document.addEventListener('visibilitychange', function() {
+            if (document.visibilityState === 'visible') {
+                try { enviarPedidosPendentesFirebase(); } catch (e) {}
+            }
+        });
+        intervaloSincronizacaoFilaFirebase = setInterval(function() {
+            try {
+                if (carregarPedidosPendentesFirebase().length || carregarContatosPendentesFirebase().length || carregarConvitesPendentesFirebase().length || carregarEstatisticasPendentes().length ||
+                    (typeof carregarAgendamentosPendentesFirebase === 'function' && carregarAgendamentosPendentesFirebase().length)) enviarPedidosPendentesFirebase();
+            } catch (e) {}
+        }, 60000);
+    }
+
     // Tenta enviar os pedidos que ficaram na fila, um por vez;
-    // só tira da fila quem foi enviado com sucesso.
+    // só tira da fila quem foi enviado com sucesso. A trava evita
+    // dois descarregamentos ao mesmo tempo (abrir o site, voltar do
+    // WhatsApp, intervalo de 60s e novo pedido podem disparar juntos)
+    // e empurrar o mesmo pedido duas vezes para o Firebase.
+    var sincronizandoFilaFirebase = false;
     function enviarPedidosPendentesFirebase() {
+        try { enviarEstatisticasPendentesFirebase(); } catch (e) {}
+        try { enviarContatosPendentesFirebase(); } catch (e) {}
+        try { enviarConvitesPendentesFirebase(); } catch (e) {}
+        // Agendamentos/eventos têm fila própria (fluxo agdFinalizar),
+        // mas descarregam nos mesmos gatilhos dos pedidos/contatos.
+        try { if (typeof enviarAgendamentosPendentesFirebase === 'function') enviarAgendamentosPendentesFirebase(); } catch (e) {}
+        if (sincronizandoFilaFirebase) return;
         var lista = carregarPedidosPendentesFirebase();
         if (!lista.length) return;
+        sincronizandoFilaFirebase = true;
         var proximo = lista[0];
         gravarPedidoFirebaseComRetry(proximo).then(function() {
             var atual = carregarPedidosPendentesFirebase();
             atual.shift();
             salvarPedidosPendentesFirebase(atual);
+            showToast('Pedido sincronizado com a pizzaria!');
+            sincronizandoFilaFirebase = false;
             enviarPedidosPendentesFirebase();
-        }).catch(function() { /* fica na fila para a próxima vez */ });
+        }).catch(function() {
+            sincronizandoFilaFirebase = false; /* fica na fila para a próxima vez */
+        });
     }
 
-    function gravarPedidoFirebase(endereco) {
+    // Devolve uma promessa que resolve quando a PRIMEIRA tentativa
+    // confirmar (ou falhar rápido) ou quando 5 segundos passarem — o
+    // que acontecer primeiro. A cadeia de novas tentativas (3x) e a
+    // fila continuam em segundo plano, sem depender desta espera.
+    // A promessa nunca rejeita: o WhatsApp nunca é bloqueado por ela.
+    function gravarPedidoFirebase(endereco, esperaMaximaMs) {
+        var resolverEspera = null;
+        var esperaPrimeiraTentativa = new Promise(function(res) { resolverEspera = res; });
+        var tempoEsgotado = false;
+        var limiteEspera = (typeof esperaMaximaMs === 'number' && isFinite(esperaMaximaMs))
+            ? Math.max(0, Math.min(5000, esperaMaximaMs)) : 5000;
+        var timerEspera = setTimeout(function() {
+            tempoEsgotado = true;
+            if (resolverEspera) resolverEspera();
+        }, limiteEspera);
+        function avisarPrimeiraTentativa() {
+            if (tempoEsgotado) return;
+            clearTimeout(timerEspera);
+            if (resolverEspera) resolverEspera();
+        }
         try {
             enviarPedidosPendentesFirebase();
             var payload = montarPayloadPedidoSelo10(endereco);
@@ -12131,17 +13010,23 @@
                 cliente: payload.cliente,
                 taxa: payload.taxa,
                 quadra: payload.quadra || '',
-                obs: payload.obs
+                obs: payload.obs,
+                seloCliente: payload.seloCliente || '',
+                convite: payload.convite || null,
+                descontoConvite: payload.descontoConvite || null
             };
-            gravarPedidoFirebaseComRetry(registro)
+            gravarPedidoFirebaseComRetry(registro, 1, avisarPrimeiraTentativa)
                 .then(function() { console.log('[Firebase] Pedido gravado para impressão automática.'); })
                 .catch(function(err) {
                     enfileirarPedidoPendenteFirebase(registro);
                     console.warn('[Firebase] Pedido guardado na fila para tentar de novo (o WhatsApp continua normal):', err);
+                    showToast('Pedido enviado pelo WhatsApp, mas não consegui sincronizar com a pizzaria agora — vou tentar de novo sozinho.', 'error');
                 });
         } catch (e) {
             console.warn('[Firebase] Falha ao gravar pedido (o WhatsApp continua normal):', e);
+            avisarPrimeiraTentativa();
         }
+        return esperaPrimeiraTentativa;
     }
 
     // ==========================================
@@ -12183,6 +13068,10 @@
     }
 
     function gerarCodigoPedidoPDV(endereco, stampCodes) {
+        if (codigoPedidoPreGeradoConvite) {
+            ultimoCodigoPedidoPDV = codigoPedidoPreGeradoConvite;
+            return ultimoCodigoPedidoPDV;
+        }
         const itens = [];
 
         AppState.cart.forEach(item => {
@@ -12226,7 +13115,19 @@
             qd: (AppState.deliveryType === 'delivery' && AppState.quadraEntrega) ? AppState.quadraEntrega : '',
             nm: obterNomeCliente(),
             tl: obterWhatsappClienteDigitos(),
+            sc: seloClientePedidoAtual || '',
             cup: (CONFIG.cupomAtivo && AppState.cupomAplicado) ? CONFIG.cupomCodigo : '',
+            cv: (convitePedidoAtual && convitePedidoAtual.resgate) ? {
+                c: convitePedidoAtual.resgate.codigo,
+                dn: convitePedidoAtual.resgate.donoNumero,
+                dm: convitePedidoAtual.resgate.donoNome || ''
+            } : null,
+            dc: (convitePedidoAtual && convitePedidoAtual.desconto) ? {
+                p: convitePedidoAtual.desconto.percentual,
+                v: convitePedidoAtual.desconto.valor,
+                id: convitePedidoAtual.desconto.creditoId,
+                n: convitePedidoAtual.desconto.numero
+            } : null,
             sel: stampCodes || [],
             itens: itens
         };
@@ -12263,7 +13164,8 @@
             const json = JSON.stringify(payload);
             const b64url = btoa(unescape(encodeURIComponent(json)))
                 .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-            return 'pdv.html?pedido=' + b64url;
+            var basePDV = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+            return basePDV + 'pdv.html?pedido=' + b64url;
         } catch (e) {
             console.error('Erro ao gerar link do pedido para o PDV:', e);
             return '';
@@ -12278,6 +13180,7 @@
         var nomeCliMsg = obterNomeCliente();
         var telCliMsg = formatarWhatsappBR(obterWhatsappClienteDigitos());
         if (nomeCliMsg) mensagem += `👤 *Cliente:* ${encodeURIComponent(nomeCliMsg)}%0A`;
+        if (seloClientePedidoAtual) mensagem += `🏷️ *${seloClientePedidoAtual}*%0A`;
         if (telCliMsg) mensagem += `📱 *WhatsApp:* ${encodeURIComponent(telCliMsg)}%0A`;
         
         if (AppState.deliveryType === 'pickup') {
@@ -12307,9 +13210,9 @@
                 // ==========================================
                 // FORMATAR MENSAGEM DO COMBO NO WHATSAPP - NOVO
                 // ==========================================
-                itemText = `🔥 *COMBO FAMÍLIA* 🔥%0A   ${item.nome.replace('🔥 COMBO FAMÍLIA - ', '')}`;
+                itemText = `🔥 *COMBO FAMÍLIA* 🔥\n   ${item.nome.replace('🔥 COMBO FAMÍLIA - ', '')}`;
                 if (item.promoItens) {
-                    itemText += `%0A   📦 Itens:%0A   ${item.promoItens.map(i => `• ${i}`).join('%0A   ')}`;
+                    itemText += `\n   📦 Itens:\n   ${item.promoItens.map(i => `• ${i}`).join('\n   ')}`;
                 }
             } else {
                 itemText = item.nome;
@@ -12324,7 +13227,7 @@
                     const unidade = a.tipo === 'kg' ? 'g' : (a.tipo === 'unidade' ? 'un' : 'x');
                     return `${a.nome} ${a.quantidade}${unidade}`;
                 }).join(', ');
-                itemText += `%0A   ➕ Adicionais: ${adicionaisTexto}`;
+                itemText += `\n   ➕ Adicionais: ${adicionaisTexto}`;
             }
             
             mensagem += `%0A*${index + 1}.* ${encodeURIComponent(itemText)}`;
@@ -12351,6 +13254,12 @@
         
         if (CONFIG.cupomAtivo && AppState.cupomAplicado) {
             mensagem += `*🎟️ Desconto aplicado:* ${CONFIG.cupomCodigo}%0A`;
+        }
+        if (convitePedidoAtual && convitePedidoAtual.desconto) {
+            mensagem += `*🎁 Desconto de convite:* ${percentualConviteTexto(convitePedidoAtual.desconto.percentual).replace('%','%25')} nas pizzas (-${Utils.formatCurrency(convitePedidoAtual.desconto.valor)})%0A`;
+        }
+        if (convitePedidoAtual && convitePedidoAtual.resgate) {
+            mensagem += `*🎁 Convite:* código ${convitePedidoAtual.resgate.codigo}${convitePedidoAtual.resgate.donoNome ? ' (indicado por ' + encodeURIComponent(convitePedidoAtual.resgate.donoNome) + ')' : ''}%0A`;
         }
         
         // Adicionar informações de fidelidade à mensagem
@@ -12564,6 +13473,679 @@
     }
 
     // ==========================================
+    // CONVIDE E GANHE
+    // Cliente convida um amigo com o código dele; o amigo (cliente
+    // novo) pede pizza com o código e quem convidou ganha um crédito
+    // de desconto nas pizzas. O amigo NÃO ganha desconto. Config no
+    // PDV (Config > Promoções) -> config.json (conviteAtivo /
+    // convitePercentual). Crédito já ganho continua usável mesmo se
+    // o programa for desligado depois.
+    // Firebase: convites/<codigo>, convitesPorCliente/<numero>,
+    // convitesUsados/<numeroAmigo>, creditosConvite/<numero>/<id>.
+    // ==========================================
+    // CONVITE_INICIO_FUNCOES
+    var CHAVE_CONVITE_RECEBIDO = 'pp2027_convite_codigo_recebido';
+    var CHAVE_CONVITE_PENDENTES = 'pp2027_convites_pendentes_firebase';
+    var creditosConviteCliente = [];
+    var numeroCreditosConvite = '';
+    var creditoConviteSelecionado = null;
+    var usarCreditoConvite = false;
+    var convitePedidoAtual = null;
+    var codigoPedidoPreGeradoConvite = '';
+    var meuCodigoConviteAtual = '';
+    var sincronizandoConvitesFirebase = false;
+    var timerBuscaCreditosConvite = null;
+    var timerValidacaoCodigoConvite = null;
+
+    function normalizarCodigoConvite(valor) {
+        return String(valor || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    }
+
+    function gerarCodigoConviteAleatorio() {
+        var alfabeto = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+        var codigo = '';
+        for (var i = 0; i < 6; i++) codigo += alfabeto.charAt(Math.floor(Math.random() * alfabeto.length));
+        return codigo;
+    }
+
+    function percentualConviteTexto(percentual) {
+        var p = (typeof percentual === 'number' && percentual > 0) ? percentual : CONFIG.convitePercentual;
+        return Math.round(p * 100) + '%';
+    }
+
+    // Subtotal só das pizzas: combo pelo preço cheio do combo; pizza
+    // comum sem o preço da borda; bebida e borda avulsa fora. A taxa
+    // de entrega nunca entra (ela nem está no carrinho).
+    function subtotalPizzasConvite(itens) {
+        var total = 0;
+        (Array.isArray(itens) ? itens : []).forEach(function(item) {
+            if (!itemEhPizzaContato(item)) return;
+            var preco = Number(item.preco) || 0;
+            if (!item.isPromo && !item.promo) preco -= (Number(item.bordaPreco) || 0);
+            var qtd = parseInt(item.qty !== undefined ? item.qty : item.qtd, 10);
+            total += Math.max(0, preco) * ((isFinite(qtd) && qtd > 0) ? qtd : 1);
+        });
+        return Math.round(total * 100) / 100;
+    }
+
+    function calcularDescontoConvite(itens, percentual) {
+        var p = Number(percentual);
+        if (!isFinite(p) || p <= 0 || p > 0.90) return 0;
+        return Math.round(subtotalPizzasConvite(itens) * p * 100) / 100;
+    }
+
+    // Regra do resgate (validação definitiva no envio): programa
+    // ativo, código existe, dono diferente do amigo, amigo CLIENTE
+    // NOVO (leitura do contato conhecida), pedido com pizza e amigo
+    // nunca resgatou antes (ou é o mesmo pedido tentando de novo).
+    function validarResgateConviteDados(dados) {
+        if (!dados || !dados.ativo) return { ok: false, motivo: 'desligado' };
+        if (!dados.codigoInfo || !dados.codigoInfo.donoNumero) return { ok: false, motivo: 'codigo-nao-encontrado' };
+        if (dados.codigoInfo.donoNumero === dados.numeroAmigo) return { ok: false, motivo: 'codigo-proprio' };
+        if (dados.selo !== 'CLIENTE NOVO') return { ok: false, motivo: 'amigo-nao-novo' };
+        if (!(dados.pizzas > 0)) return { ok: false, motivo: 'sem-pizza' };
+        if (dados.jaUsou && dados.jaUsou.pedidoId !== dados.pedidoId) return { ok: false, motivo: 'ja-resgatou' };
+        return { ok: true, motivo: '' };
+    }
+
+    function timeoutConviteMs(inicioEnvio, reservaMs) {
+        var restante = 5000 - (Date.now() - (inicioEnvio || Date.now())) - (reservaMs || 0);
+        return Math.max(250, Math.min(1500, restante));
+    }
+
+    // Um telefone = um código para sempre. Colisão de código gerado
+    // tenta outro; corrida de dois aparelhos no mesmo telefone
+    // devolve o código que venceu e apaga o órfão.
+    async function obterOuCriarCodigoConvite(db, numero, nome) {
+        var existenteSnap = await db.ref('perfectpizzaria2027/convitesPorCliente/' + numero).once('value');
+        var existente = existenteSnap ? existenteSnap.val() : null;
+        if (existente && existente.codigo) return normalizarCodigoConvite(existente.codigo);
+        for (var tentativa = 0; tentativa < 10; tentativa++) {
+            var codigo = gerarCodigoConviteAleatorio();
+            var criadoEm = new Date().toISOString();
+            var resCodigo = await db.ref('perfectpizzaria2027/convites/' + codigo).transaction(function(atual) {
+                if (atual) return; // colisão: aborta e tenta outro código
+                return { donoNumero: numero, donoNome: nome || '', criadoEm: criadoEm };
+            });
+            if (!resCodigo.committed) continue;
+            var resCliente = await db.ref('perfectpizzaria2027/convitesPorCliente/' + numero).transaction(function(atual) {
+                if (atual && atual.codigo) return; // outro aparelho venceu
+                return { codigo: codigo, criadoEm: criadoEm };
+            });
+            if (resCliente.committed) return codigo;
+            var vencedor = resCliente.snapshot ? resCliente.snapshot.val() : null;
+            // Apaga o código órfão que acabamos de criar.
+            try {
+                await db.ref('perfectpizzaria2027/convites/' + codigo).transaction(function(atual) {
+                    if (atual && atual.donoNumero === numero) return null;
+                    return atual;
+                });
+            } catch (e) {}
+            if (vencedor && vencedor.codigo) return normalizarCodigoConvite(vencedor.codigo);
+        }
+        throw new Error('Não consegui gerar um código agora');
+    }
+
+    // Grava o resgate + crédito com idempotência: o id do crédito é
+    // derivado do amigo (um resgate por amigo, para sempre), então
+    // retry/reenvio do mesmo pedido nunca duplica.
+    async function registrarResgateConviteFirebase(db, operacao) {
+        var creditoId = 'conv_' + operacao.amigoNumero;
+        var resUso = await db.ref('perfectpizzaria2027/convitesUsados/' + operacao.amigoNumero).transaction(function(atual) {
+            if (atual) return; // já resgatou (mesmo pedido ou outro)
+            return {
+                codigo: operacao.codigo,
+                donoNumero: operacao.donoNumero,
+                pedidoId: operacao.pedidoId,
+                criadoEm: operacao.criadoEm || new Date().toISOString()
+            };
+        });
+        var uso = resUso.snapshot ? resUso.snapshot.val() : null;
+        if (!resUso.committed && (!uso || uso.pedidoId !== operacao.pedidoId)) {
+            return { creditou: false, motivo: 'ja-resgatou' };
+        }
+        var resCredito = await db.ref('perfectpizzaria2027/creditosConvite/' + operacao.donoNumero + '/' + creditoId).transaction(function(atual) {
+            if (atual) return; // crédito já existe (retry)
+            return {
+                percentual: operacao.percentual,
+                status: 'disponivel',
+                donoNome: operacao.donoNome || '',
+                amigoNumero: operacao.amigoNumero,
+                amigoNome: operacao.amigoNome || '',
+                pedidoIdOrigem: operacao.pedidoId,
+                criadoEm: operacao.criadoEm || new Date().toISOString()
+            };
+        });
+        return { creditou: true, creditoId: creditoId, jaExistia: !resCredito.committed };
+    }
+
+    // Consome o crédito (disponivel -> usado). Mesmo pedido tentando
+    // de novo = ok. Usado por outro pedido = 'ja-usado' (o envio
+    // aborta para rever o total; nunca desconto duplicado).
+    async function consumirCreditoConviteFirebase(db, numero, creditoId, pedidoId) {
+        var res = await db.ref('perfectpizzaria2027/creditosConvite/' + numero + '/' + creditoId).transaction(function(atual) {
+            if (!atual) return;
+            if (atual.status === 'usado') return; // decide pelo snapshot
+            if (atual.status !== 'disponivel') return;
+            var novo = Object.assign({}, atual);
+            novo.status = 'usado';
+            novo.pedidoIdUso = pedidoId;
+            novo.usadoEm = new Date().toISOString();
+            return novo;
+        });
+        var v = res.snapshot ? res.snapshot.val() : null;
+        if (v && v.status === 'usado' && v.pedidoIdUso === pedidoId) return { ok: true };
+        if (v && v.status === 'usado') return { ok: false, motivo: 'ja-usado' };
+        return { ok: false, motivo: 'indisponivel' };
+    }
+
+    function devolverCreditoConviteSelo10(db, numero, creditoId, pedidoId) {
+        if (!db || !numero || !creditoId || !pedidoId) return Promise.resolve(false);
+        return db.ref('perfectpizzaria2027/creditosConvite/' + numero + '/' + creditoId).transaction(function(atual) {
+            if (!atual || atual.status !== 'usado' || atual.pedidoIdUso !== pedidoId) return atual;
+            var novo = Object.assign({}, atual);
+            novo.status = 'disponivel';
+            novo.pedidoIdUso = '';
+            novo.usadoEm = '';
+            novo.devolvidoEm = new Date().toISOString();
+            return novo;
+        }).then(function() { return true; }).catch(function() { return false; });
+    }
+    // CONVITE_FIM_FUNCOES
+
+    function carregarConvitesPendentesFirebase() {
+        try { var l = JSON.parse(localStorage.getItem(CHAVE_CONVITE_PENDENTES) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+    }
+    function salvarConvitesPendentesFirebase(lista) {
+        try { localStorage.setItem(CHAVE_CONVITE_PENDENTES, JSON.stringify(lista || [])); } catch (e) {}
+    }
+    function enfileirarConvitePendenteFirebase(operacao) {
+        var lista = carregarConvitesPendentesFirebase();
+        var jaTem = lista.some(function(op) { return op.amigoNumero === operacao.amigoNumero && op.pedidoId === operacao.pedidoId; });
+        if (!jaTem) { lista.push(operacao); salvarConvitesPendentesFirebase(lista); }
+    }
+    function enviarConvitesPendentesFirebase() {
+        if (sincronizandoConvitesFirebase) return;
+        var lista = carregarConvitesPendentesFirebase();
+        if (!lista.length) return;
+        var db = firebaseDbSelo10();
+        if (!db) return;
+        sincronizandoConvitesFirebase = true;
+        var operacao = lista[0];
+        promessaComTimeoutContato(registrarResgateConviteFirebase(db, operacao), 10000).then(function() {
+            var atual = carregarConvitesPendentesFirebase().filter(function(op) {
+                return !(op.amigoNumero === operacao.amigoNumero && op.pedidoId === operacao.pedidoId);
+            });
+            salvarConvitesPendentesFirebase(atual);
+            sincronizandoConvitesFirebase = false;
+            enviarConvitesPendentesFirebase();
+        }).catch(function() {
+            sincronizandoConvitesFirebase = false; /* fica na fila */
+        });
+    }
+
+    function codigoConviteRecebido() {
+        var input = document.getElementById('codigoConviteCheckout');
+        if (input && input.value.trim()) return normalizarCodigoConvite(input.value);
+        try { return normalizarCodigoConvite(localStorage.getItem(CHAVE_CONVITE_RECEBIDO) || ''); } catch (e) { return ''; }
+    }
+
+    function linkConviteCliente(codigo) {
+        var base = '';
+        try { base = window.location.origin + window.location.pathname; } catch (e) {}
+        if (!base || base.indexOf('null') === 0) base = String(window.location.href || '').split(/[?#]/)[0];
+        return base + '?convite=' + encodeURIComponent(codigo);
+    }
+
+    function atualizarConviteUI() {
+        var pct = percentualConviteTexto(CONFIG.convitePercentual);
+        document.querySelectorAll('.convite-percentual-texto').forEach(function(el) { el.textContent = pct; });
+        var banner = document.getElementById('conviteBannerHome');
+        if (banner) banner.style.display = CONFIG.conviteAtivo ? 'block' : 'none';
+        var box = document.getElementById('conviteCheckoutBox');
+        var codigoBox = document.getElementById('conviteCodigoBox');
+        var creditoBox = document.getElementById('creditoConviteBox');
+        var temCredito = creditosConviteCliente.length > 0;
+        if (box) box.style.display = (CONFIG.conviteAtivo || temCredito) ? 'block' : 'none';
+        if (codigoBox) codigoBox.style.display = CONFIG.conviteAtivo ? 'block' : 'none';
+        if (creditoBox) creditoBox.style.display = temCredito ? 'block' : 'none';
+        var input = document.getElementById('codigoConviteCheckout');
+        if (input && !input.value) {
+            var salvo = '';
+            try { salvo = localStorage.getItem(CHAVE_CONVITE_RECEBIDO) || ''; } catch (e) {}
+            if (salvo) input.value = normalizarCodigoConvite(salvo);
+        }
+        atualizarBannerCreditoConvite();
+        atualizarCaixaCreditoConvite();
+    }
+
+    function atualizarBannerCreditoConvite() {
+        var banner = document.getElementById('creditoConviteBannerHome');
+        var texto = document.getElementById('creditoConviteBannerTexto');
+        if (!banner) return;
+        if (!creditosConviteCliente.length) { banner.style.display = 'none'; return; }
+        var primeiro = creditosConviteCliente[0];
+        if (texto) texto.textContent = '🎁 Você ganhou ' + percentualConviteTexto(primeiro.percentual) + ' de desconto! Use no seu próximo pedido.';
+        banner.style.display = 'block';
+    }
+
+    function atualizarCaixaCreditoConvite() {
+        var texto = document.getElementById('creditoConviteTexto');
+        var btn = document.getElementById('btnUsarCreditoConvite');
+        if (!texto || !btn) return;
+        if (!creditosConviteCliente.length) { texto.textContent = ''; return; }
+        var credito = creditoConviteSelecionado || creditosConviteCliente[0];
+        var valor = calcularDescontoConvite(AppState.cart, credito.percentual);
+        texto.textContent = 'Desconto de ' + percentualConviteTexto(credito.percentual) + ' nas pizzas' +
+            (valor > 0 ? ' (-' + Utils.formatCurrency(valor) + ' neste pedido)' : '') +
+            (creditosConviteCliente.length > 1 ? '. Você tem ' + creditosConviteCliente.length + ' créditos; usa um por pedido.' : '.');
+        btn.textContent = usarCreditoConvite ? '✅ Desconto aplicado — tocar para tirar' : 'Usar neste pedido';
+        btn.style.background = usarCreditoConvite ? '#1E8449' : '#27AE60';
+    }
+
+    // Recalcula o total do checkout: crédito de convite OU cupom,
+    // nunca os dois. Sem nenhum dos dois, total = subtotal (igual
+    // a antes desta função existir).
+    function recalcularTotalPedidoConvite() {
+        _descontoCupomHtml = '';
+        _descontoConviteHtml = '';
+        var subtotal = _subtotalItensPedido || 0;
+        if (usarCreditoConvite && creditoConviteSelecionado) {
+            var desconto = calcularDescontoConvite(AppState.cart, creditoConviteSelecionado.percentual);
+            AppState.totalPedido = Math.round((subtotal - desconto) * 100) / 100;
+            if (desconto > 0) {
+                _descontoConviteHtml = '<div style="color: var(--success); font-size: 14px; margin-top: 10px;">🎁 Desconto de convite (' +
+                    percentualConviteTexto(creditoConviteSelecionado.percentual) + ' nas pizzas): -' + Utils.formatCurrency(desconto) + '</div>';
+            }
+        } else if (CONFIG.cupomAtivo && AppState.cupomAplicado) {
+            var descontoCupom = subtotal * CONFIG.cupomDesconto;
+            AppState.totalPedido = subtotal - descontoCupom;
+            _descontoCupomHtml = '<div style="color: var(--success); font-size: 14px; margin-top: 10px;"><i class="fas fa-ticket-alt"></i> Cupom ' +
+                CONFIG.cupomCodigo + ': -' + Utils.formatCurrency(descontoCupom) + '</div>';
+        } else {
+            AppState.totalPedido = subtotal;
+        }
+        atualizarCaixaCreditoConvite();
+    }
+
+    function alternarUsoCreditoConvite() {
+        if (!creditosConviteCliente.length) return;
+        if (!usarCreditoConvite) {
+            if (subtotalPizzasConvite(AppState.cart) <= 0) {
+                showToast('O desconto de convite vale só nas pizzas — adicione uma pizza para usar.', 'error');
+                return;
+            }
+            creditoConviteSelecionado = creditosConviteCliente[0];
+            usarCreditoConvite = true;
+            if (AppState.cupomAplicado) {
+                AppState.cupomAplicado = null;
+                try { localStorage.removeItem('pizzaria_cupom'); } catch (e) {}
+                showToast('Cupom removido: o desconto de convite não acumula com cupom.');
+            }
+        } else {
+            usarCreditoConvite = false;
+        }
+        recalcularTotalPedidoConvite();
+        renderResumoTotais();
+    }
+
+    async function buscarCreditosConviteCliente(forcar, numeroOverride) {
+        var numero = normalizarNumeroContato(numeroOverride || obterWhatsappClienteDigitos() ||
+            (function() { try { return localStorage.getItem('pizzaria_whatsapp_cliente') || ''; } catch (e) { return ''; } })());
+        if (!numero) {
+            creditosConviteCliente = [];
+            numeroCreditosConvite = '';
+            creditoConviteSelecionado = null;
+            usarCreditoConvite = false;
+            atualizarConviteUI();
+            return [];
+        }
+        if (!forcar && numero === numeroCreditosConvite && creditosConviteCliente.length) {
+            atualizarConviteUI();
+            return creditosConviteCliente;
+        }
+        var db = firebaseDbSelo10();
+        if (!db) return creditosConviteCliente;
+        try {
+            var snap = await promessaComTimeoutContato(db.ref('perfectpizzaria2027/creditosConvite/' + numero).once('value'), 2500);
+            var dados = (snap && snap.val()) || {};
+            var lista = Object.keys(dados).map(function(id) {
+                var c = dados[id] || {};
+                return { creditoId: id, percentual: Number(c.percentual) || 0, status: c.status || '', criadoEm: c.criadoEm || '' };
+            }).filter(function(c) { return c.status === 'disponivel' && c.percentual > 0; });
+            lista.sort(function(a, b) { return String(a.criadoEm).localeCompare(String(b.criadoEm)); });
+            numeroCreditosConvite = numero;
+            creditosConviteCliente = lista;
+            if (creditoConviteSelecionado && !lista.some(function(c) { return c.creditoId === creditoConviteSelecionado.creditoId; })) {
+                creditoConviteSelecionado = null;
+                usarCreditoConvite = false;
+                recalcularTotalPedidoConvite();
+                renderResumoTotais();
+            }
+            atualizarConviteUI();
+            return lista;
+        } catch (e) {
+            console.warn('[Convite] Não consegui buscar créditos (segue sem bloquear):', e);
+            return creditosConviteCliente;
+        }
+    }
+
+    function conviteAoDigitarTelefoneCheckout() {
+        if (timerBuscaCreditosConvite) clearTimeout(timerBuscaCreditosConvite);
+        timerBuscaCreditosConvite = setTimeout(function() {
+            buscarCreditosConviteCliente(true);
+            validarCodigoConviteDigitado(false);
+        }, 700);
+    }
+
+    function aoDigitarCodigoConvite(input) {
+        var codigo = normalizarCodigoConvite(input ? input.value : '');
+        if (input) input.value = codigo;
+        try {
+            if (codigo) localStorage.setItem(CHAVE_CONVITE_RECEBIDO, codigo);
+            else localStorage.removeItem(CHAVE_CONVITE_RECEBIDO);
+        } catch (e) {}
+        var status = document.getElementById('codigoConviteStatus');
+        if (status) status.textContent = '';
+        if (timerValidacaoCodigoConvite) clearTimeout(timerValidacaoCodigoConvite);
+        if (codigo.length >= 6) {
+            timerValidacaoCodigoConvite = setTimeout(function() { validarCodigoConviteDigitado(true); }, 600);
+        }
+    }
+
+    async function validarCodigoConviteDigitado(avisar) {
+        var status = document.getElementById('codigoConviteStatus');
+        var codigo = codigoConviteRecebido();
+        if (!codigo || !CONFIG.conviteAtivo) { if (status) status.textContent = ''; return null; }
+        var numero = normalizarNumeroContato(obterWhatsappClienteDigitos());
+        var db = firebaseDbSelo10();
+        if (!db) return null;
+        try {
+            var snap = await promessaComTimeoutContato(db.ref('perfectpizzaria2027/convites/' + codigo).once('value'), 2500);
+            var info = snap ? snap.val() : null;
+            if (!info || !info.donoNumero) {
+                if (status) { status.textContent = '⚠️ Código de convite não encontrado. Confira as letras.'; status.style.color = 'var(--danger)'; }
+                if (avisar) showToast('Código de convite não encontrado.', 'error');
+                return null;
+            }
+            if (numero && info.donoNumero === numero) {
+                if (status) { status.textContent = '⚠️ Esse código é seu — mande para um amigo usar.'; status.style.color = 'var(--danger)'; }
+                return info;
+            }
+            if (status) {
+                status.textContent = '✅ Convite de ' + (info.donoNome || 'um cliente') + ' reconhecido. Ele ganha o desconto depois do seu pedido com pizza.';
+                status.style.color = '#1E8449';
+            }
+            return info;
+        } catch (e) {
+            if (status) status.textContent = '';
+            return null;
+        }
+    }
+
+    function abrirPainelConvite() {
+        if (!CONFIG.conviteAtivo) return;
+        var nomeEl = document.getElementById('conviteNome');
+        var telEl = document.getElementById('conviteTelefone');
+        try {
+            if (nomeEl && !nomeEl.value) nomeEl.value = obterNomeCliente() || localStorage.getItem('pizzaria_nome_cliente') || '';
+            if (telEl && !telEl.value) telEl.value = formatarWhatsappBR(obterWhatsappClienteDigitos()) || localStorage.getItem('pizzaria_whatsapp_cliente') || '';
+        } catch (e) {}
+        atualizarConviteUI();
+        var modal = document.getElementById('conviteModal');
+        if (modal) modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function fecharPainelConvite() {
+        var modal = document.getElementById('conviteModal');
+        if (modal) modal.classList.remove('active');
+        if (!document.getElementById('confirmacaoOverlay').classList.contains('active')) document.body.style.overflow = '';
+    }
+
+    async function gerarOuMostrarMeuCodigoConvite() {
+        if (!CONFIG.conviteAtivo) { showToast('O Convide e ganhe está desligado no momento.', 'error'); return; }
+        var nome = (document.getElementById('conviteNome').value || '').trim();
+        var numero = normalizarNumeroContato(document.getElementById('conviteTelefone').value);
+        if (nome.length < 2) { showToast('Digite seu nome para gerar o código.', 'error'); return; }
+        if (!numero) { showToast('Digite seu WhatsApp com DDD.', 'error'); return; }
+        var btn = document.getElementById('btnGerarCodigoConvite');
+        if (btn) { btn.disabled = true; btn.textContent = 'Buscando seu código...'; }
+        try {
+            var db = firebaseDbSelo10();
+            if (!db) throw new Error('Firebase indisponível');
+            var codigo = await promessaComTimeoutContato(obterOuCriarCodigoConvite(db, numero, nome), 10000);
+            meuCodigoConviteAtual = codigo;
+            try {
+                localStorage.setItem('pizzaria_nome_cliente', nome);
+                localStorage.setItem('pizzaria_whatsapp_cliente', formatarWhatsappBR(numero.slice(2)));
+            } catch (e) {}
+            document.getElementById('meuCodigoConvite').textContent = codigo;
+            document.getElementById('meuCodigoConviteBox').style.display = 'block';
+            var creditos = await buscarCreditosConviteCliente(true, numero);
+            var texto = document.getElementById('meusCreditosConviteTexto');
+            if (texto) texto.textContent = creditos.length
+                ? '🎁 Você tem ' + creditos.length + ' desconto(s) de convite disponível(is) para usar no próximo pedido com pizza!'
+                : 'Quando um amigo pedir pizza com esse código, seu desconto aparece aqui e no checkout.';
+        } catch (e) {
+            console.warn('[Convite] Falha ao gerar código:', e);
+            showToast('Não consegui gerar seu código agora — confira a internet e tente de novo.', 'error');
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = 'Ver meu código'; }
+        }
+    }
+
+    function copiarTextoConvite(texto, mensagem) {
+        function fallback() {
+            var a = document.createElement('textarea');
+            a.value = texto; document.body.appendChild(a); a.select();
+            try { document.execCommand('copy'); showToast(mensagem); } catch (e) {}
+            document.body.removeChild(a);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(texto).then(function() { showToast(mensagem); }, fallback);
+        } else fallback();
+    }
+
+    function copiarMeuCodigoConvite() {
+        if (meuCodigoConviteAtual) copiarTextoConvite(meuCodigoConviteAtual, 'Código copiado!');
+    }
+    function copiarLinkConvite() {
+        if (meuCodigoConviteAtual) copiarTextoConvite(linkConviteCliente(meuCodigoConviteAtual), 'Link do convite copiado!');
+    }
+    function compartilharConviteWhatsApp() {
+        if (!meuCodigoConviteAtual) return;
+        var texto = 'Oi! Peça sua pizza na Perfect Pizzaria com o meu código de convite ' + meuCodigoConviteAtual +
+            ': ' + linkConviteCliente(meuCodigoConviteAtual);
+        window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+    }
+
+    function inicializarConvite() {
+        try {
+            var params = new URLSearchParams(window.location.search);
+            var codigoUrl = normalizarCodigoConvite(params.get('convite') || '');
+            if (codigoUrl) {
+                localStorage.setItem(CHAVE_CONVITE_RECEBIDO, codigoUrl);
+                params.delete('convite');
+                var novaUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+                history.replaceState({}, '', novaUrl);
+                setTimeout(function() { showToast('🎁 Código de convite guardado! Ele entra no seu pedido com pizza.'); }, 800);
+            }
+        } catch (e) {}
+        atualizarConviteUI();
+        buscarCreditosConviteCliente(false);
+        try { enviarConvitesPendentesFirebase(); } catch (e) {}
+    }
+
+    // Prepara convite + crédito deste pedido dentro do orçamento de
+    // 5s do envio. Devolve { abortar: true } só quando o crédito já
+    // foi usado em outro aparelho (rever o total). Falha de rede no
+    // convite nunca trava o pedido: segue sem crédito/desconto.
+    async function prepararConvitePedidoAtual(contato, endereco, stampCodes, inicioEnvio) {
+        var numero = normalizarNumeroContato(obterWhatsappClienteDigitos());
+        var nome = obterNomeCliente();
+        var pizzas = contarPizzasItensContato(AppState.cart);
+        var codigoDigitado = CONFIG.conviteAtivo ? codigoConviteRecebido() : '';
+        var creditoId = (usarCreditoConvite && creditoConviteSelecionado) ? creditoConviteSelecionado.creditoId : '';
+        var assinatura = assinaturaContatoPedidoAtual(numero) + '::' + codigoDigitado + '::' + creditoId + '::' + subtotalPizzasConvite(AppState.cart);
+        if (convitePedidoAtual && convitePedidoAtual.assinatura === assinatura && convitePedidoAtual.codigoPedido) {
+            codigoPedidoPreGeradoConvite = convitePedidoAtual.codigoPedido;
+            ultimoCodigoPedidoPDV = convitePedidoAtual.codigoPedido;
+            if (!convitePedidoAtual.descontoFalhouRede) return convitePedidoAtual;
+            // Rede falhou antes: tenta consumir de novo nesta tentativa.
+        } else {
+            if (convitePedidoAtual && convitePedidoAtual.desconto && convitePedidoAtual.numero) {
+                var dbAntigo = firebaseDbSelo10();
+                if (dbAntigo) {
+                    try { await promessaComTimeoutContato(devolverCreditoConviteSelo10(dbAntigo, convitePedidoAtual.numero, convitePedidoAtual.desconto.creditoId, convitePedidoAtual.codigoPedido), timeoutConviteMs(inicioEnvio, 2200)); } catch (e) {}
+                }
+            }
+            convitePedidoAtual = null;
+            codigoPedidoPreGeradoConvite = '';
+        }
+        var codigoPedido = (convitePedidoAtual && convitePedidoAtual.codigoPedido) || gerarCodigoPedidoPDV(endereco, stampCodes);
+        codigoPedidoPreGeradoConvite = codigoPedido;
+        var atual = {
+            assinatura: assinatura,
+            codigoPedido: codigoPedido,
+            numero: numero,
+            resgate: null,
+            desconto: null,
+            descontoFalhouRede: false,
+            abortar: false
+        };
+        convitePedidoAtual = atual;
+        var db = firebaseDbSelo10();
+        if (!db || !numero) return atual;
+
+        // --- Resgate do amigo (quem convidou ganha) ---
+        if (codigoDigitado && pizzas > 0 && contato && contato.selo === 'CLIENTE NOVO') {
+            try {
+                var timeout = timeoutConviteMs(inicioEnvio, 2200);
+                var leituras = await promessaComTimeoutContato(Promise.all([
+                    db.ref('perfectpizzaria2027/convites/' + codigoDigitado).once('value'),
+                    db.ref('perfectpizzaria2027/convitesUsados/' + numero).once('value')
+                ]), timeout);
+                var info = leituras[0] ? leituras[0].val() : null;
+                var jaUsou = leituras[1] ? leituras[1].val() : null;
+                var validacao = validarResgateConviteDados({
+                    ativo: CONFIG.conviteAtivo,
+                    codigoInfo: info,
+                    numeroAmigo: numero,
+                    selo: contato.selo,
+                    pizzas: pizzas,
+                    jaUsou: jaUsou,
+                    pedidoId: codigoPedido
+                });
+                if (validacao.ok) {
+                    atual.resgate = {
+                        codigo: codigoDigitado,
+                        donoNumero: info.donoNumero,
+                        donoNome: info.donoNome || '',
+                        amigoNumero: numero,
+                        amigoNome: nome,
+                        pedidoId: codigoPedido,
+                        percentual: CONFIG.convitePercentual,
+                        criadoEm: new Date().toISOString()
+                    };
+                }
+            } catch (e) {
+                console.warn('[Convite] Validação do código falhou (pedido segue sem crédito):', e);
+                atual.resgate = null;
+            }
+        }
+
+        // --- Uso do crédito de quem convidou ---
+        if (usarCreditoConvite && (!creditoConviteSelecionado || numeroCreditosConvite !== numero ||
+                calcularDescontoConvite(AppState.cart, creditoConviteSelecionado.percentual) <= 0)) {
+            // Telefone trocado ou carrinho sem pizza: tira o desconto
+            // do total em vez de vender com desconto não consumido.
+            usarCreditoConvite = false;
+            recalcularTotalPedidoConvite();
+            renderResumoTotais();
+            codigoPedidoPreGeradoConvite = '';
+            atual.codigoPedido = gerarCodigoPedidoPDV(endereco, stampCodes);
+            codigoPedidoPreGeradoConvite = atual.codigoPedido;
+            if (atual.resgate) atual.resgate.pedidoId = atual.codigoPedido;
+        }
+        if (usarCreditoConvite && creditoConviteSelecionado && numeroCreditosConvite === numero) {
+            var valorDesconto = calcularDescontoConvite(AppState.cart, creditoConviteSelecionado.percentual);
+            if (valorDesconto > 0) {
+                var creditoIdConsumo = creditoConviteSelecionado.creditoId;
+                try {
+                    var resultado = await promessaComTimeoutContato(
+                        consumirCreditoConviteFirebase(db, numero, creditoIdConsumo, codigoPedido),
+                        timeoutConviteMs(inicioEnvio, 1200)
+                    );
+                    if (resultado.ok) {
+                        atual.desconto = {
+                            percentual: creditoConviteSelecionado.percentual,
+                            valor: valorDesconto,
+                            creditoId: creditoIdConsumo,
+                            numero: numero
+                        };
+                        atual.descontoFalhouRede = false;
+                    } else if (resultado.motivo === 'ja-usado') {
+                        atual.abortar = true;
+                        usarCreditoConvite = false;
+                        creditoConviteSelecionado = null;
+                        recalcularTotalPedidoConvite();
+                        renderResumoTotais();
+                        try { buscarCreditosConviteCliente(true); } catch (e2) {}
+                    } else {
+                        atual.descontoFalhouRede = true;
+                    }
+                } catch (e) {
+                    console.warn('[Convite] Consumo do crédito falhou (pedido segue sem desconto):', e);
+                    atual.descontoFalhouRede = true;
+                    // Se a transação confirmar depois do timeout, devolve.
+                    devolverCreditoConviteSelo10(db, numero, creditoIdConsumo, codigoPedido);
+                }
+                if (atual.descontoFalhouRede && !atual.abortar) {
+                    usarCreditoConvite = false;
+                    recalcularTotalPedidoConvite();
+                    renderResumoTotais();
+                    // Total mudou: gera código novo do pedido com o
+                    // total certo (o resgate acompanha o id novo).
+                    codigoPedidoPreGeradoConvite = '';
+                    atual.codigoPedido = gerarCodigoPedidoPDV(endereco, stampCodes);
+                    codigoPedidoPreGeradoConvite = atual.codigoPedido;
+                    if (atual.resgate) atual.resgate.pedidoId = atual.codigoPedido;
+                    showToast('Não consegui confirmar seu desconto de convite agora — o pedido segue sem ele e o crédito continua seu.', 'error');
+                }
+            }
+        }
+        return atual;
+    }
+
+    // Grava o resgate (fila primeiro: se a aba congelar ao abrir o
+    // WhatsApp, a operação já está guardada para tentar de novo).
+    function registrarResgateConviteAtual() {
+        if (!convitePedidoAtual || !convitePedidoAtual.resgate) return;
+        enfileirarConvitePendenteFirebase(convitePedidoAtual.resgate);
+        try { enviarConvitesPendentesFirebase(); } catch (e) {}
+    }
+
+    function limparConviteAposPedidoEnviado() {
+        if (convitePedidoAtual && convitePedidoAtual.resgate) {
+            try { localStorage.removeItem(CHAVE_CONVITE_RECEBIDO); } catch (e) {}
+            var input = document.getElementById('codigoConviteCheckout');
+            if (input) input.value = '';
+            var status = document.getElementById('codigoConviteStatus');
+            if (status) status.textContent = '';
+        }
+        if (convitePedidoAtual && convitePedidoAtual.desconto) {
+            var usadoId = convitePedidoAtual.desconto.creditoId;
+            creditosConviteCliente = creditosConviteCliente.filter(function(c) { return c.creditoId !== usadoId; });
+            creditoConviteSelecionado = null;
+            usarCreditoConvite = false;
+        }
+        convitePedidoAtual = null;
+        codigoPedidoPreGeradoConvite = '';
+        atualizarConviteUI();
+    }
+
+    // ==========================================
     // CUPOM
     // ==========================================
     function aplicarCupom(codigo) {
@@ -12573,7 +14155,13 @@
         }
         
         if (codigo.toUpperCase() === CONFIG.cupomCodigo) {
+            if (usarCreditoConvite) {
+                usarCreditoConvite = false;
+                showToast('Desconto de convite removido: ele não acumula com cupom.');
+            }
             AppState.cupomAplicado = true;
+            recalcularTotalPedidoConvite();
+            renderResumoTotais();
             localStorage.setItem('pizzaria_cupom', JSON.stringify({ codigo, data: new Date().toISOString() }));
             showToast(`🎉 Cupom ${codigo} aplicado! ${(CONFIG.cupomDesconto * 100)}% de desconto`);
             return true;
@@ -13790,6 +15378,7 @@ function closeLastOrdersModal() {
         var nomeCliMsg = obterNomeCliente();
         var telCliMsg = formatarWhatsappBR(obterWhatsappClienteDigitos());
         if (nomeCliMsg) mensagem += `👤 *Cliente:* ${encodeURIComponent(nomeCliMsg)}%0A`;
+        if (seloClientePedidoAtual) mensagem += `🏷️ *${seloClientePedidoAtual}*%0A`;
         if (telCliMsg) mensagem += `📱 *WhatsApp:* ${encodeURIComponent(telCliMsg)}%0A`;
 
         if (AppState.deliveryType === 'pickup') {
@@ -13816,9 +15405,9 @@ function closeLastOrdersModal() {
                 const separator = item.isThreeFlavors ? ' ➕ ' : ' / ';
                 itemText = `🍕 ${item.flavors.join(separator)}`;
             } else if (item.isPromo) {
-                itemText = `🔥 *COMBO FAMÍLIA* 🔥%0A   ${item.nome.replace('🔥 COMBO FAMÍLIA - ', '')}`;
+                itemText = `🔥 *COMBO FAMÍLIA* 🔥\n   ${item.nome.replace('🔥 COMBO FAMÍLIA - ', '')}`;
                 if (item.promoItens) {
-                    itemText += `%0A   📦 Itens:%0A   ${item.promoItens.map(i => `• ${i}`).join('%0A   ')}`;
+                    itemText += `\n   📦 Itens:\n   ${item.promoItens.map(i => `• ${i}`).join('\n   ')}`;
                 }
             } else {
                 itemText = item.nome;
@@ -13863,6 +15452,12 @@ function closeLastOrdersModal() {
 
         if (CONFIG.cupomAtivo && AppState.cupomAplicado) {
             mensagem += `*🎟️ Desconto aplicado:* ${CONFIG.cupomCodigo}%0A`;
+        }
+        if (convitePedidoAtual && convitePedidoAtual.desconto) {
+            mensagem += `*🎁 Desconto de convite:* ${percentualConviteTexto(convitePedidoAtual.desconto.percentual).replace('%','%25')} nas pizzas (-${Utils.formatCurrency(convitePedidoAtual.desconto.valor)})%0A`;
+        }
+        if (convitePedidoAtual && convitePedidoAtual.resgate) {
+            mensagem += `*🎁 Convite:* código ${convitePedidoAtual.resgate.codigo}${convitePedidoAtual.resgate.donoNome ? ' (indicado por ' + encodeURIComponent(convitePedidoAtual.resgate.donoNome) + ')' : ''}%0A`;
         }
 
         // Fidelidade
@@ -17459,7 +19054,7 @@ function closeLastOrdersModal() {
 
 <script>
 (function(){
-  var MIN=20;var S={modo:'agenda',evt:'',passo:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:'',tel:'',tipo:'retirada',end:'',obs:'',pago:false,cod:''};
+  var MIN=20;var S={modo:'agenda',evt:'',passo:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:'',tel:'',tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:''};
   var CATS={pizzas:'🍕 Pizzas Tradicionais',chef:'👨‍🍳 Especiais do Chef',doces:'🍫 Pizzas Doces'};
   var DIAS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
   var MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -17538,11 +19133,84 @@ function closeLastOrdersModal() {
   }
   function msg(){
     var l=itens().map(function(i){return '• '+i.txt+' - '+R(i.sub);}).join('\n');
-    return (S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':'*📅 AGENDAMENTO DE PIZZA*')+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+'\n\n*Total pago no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME+' - '+PIX_BANCO+' ('+PIX_CHAVE+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.';
+    return (S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':'*📅 AGENDAMENTO DE PIZZA*')+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+(S.selo?'\n🏷️ *'+S.selo+'*':'')+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+'\n\n*Total pago no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME+' - '+PIX_BANCO+' ('+PIX_CHAVE+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.';
   }
   function wa(){return 'https://wa.me/55'+String(CONFIG.whatsappNumero||'61999969637').replace(/\D/g,'').replace(/^55/,'')+'?text='+encodeURIComponent(msg());}
+  // ---- nuvem: agendamento/evento na fila do PDV (área Agenda) ----
+  // Além do WhatsApp, o agendamento é gravado no Firebase em
+  // `agendamentos/<chave>` com status "aguardando comprovante": ele
+  // fica esperando na nuvem e aparece na área Agenda do PDV quando o
+  // Bruno abrir (igual aos pedidos). A gravação é em segundo plano,
+  // com retry e fila própria — falha aqui NUNCA atrasa nem bloqueia
+  // o WhatsApp. A chave é gerada uma vez e reutilizada nas
+  // tentativas; a transação só grava se ainda não existir, para um
+  // retry atrasado não desfazer a confirmação feita no PDV.
+  var CHAVE_AGD_PENDENTES='pp2027_agendamentos_pendentes_firebase';
+  var sincronizandoAgd=false;
+  function carregarAgdPendentes(){try{var l=JSON.parse(localStorage.getItem(CHAVE_AGD_PENDENTES)||'[]');return Array.isArray(l)?l:[];}catch(e){return[];}}
+  function salvarAgdPendentes(l){try{localStorage.setItem(CHAVE_AGD_PENDENTES,JSON.stringify(l||[]));}catch(e){}}
+  function enfileirarAgd(chave,registro){var l=carregarAgdPendentes();if(!l.some(function(x){return x.chave===chave;})){l.push({chave:chave,registro:registro});salvarAgdPendentes(l);}}
+  function gravarAgendamentoFirebase(chave,registro){
+    var db=(typeof firebaseDbSelo10==='function')?firebaseDbSelo10():null;
+    if(!db)return Promise.reject(new Error('Firebase indisponível'));
+    return db.ref('perfectpizzaria2027/agendamentos/'+chave).transaction(function(atual){return atual||registro;});
+  }
+  function gravarAgendamentoComRetry(chave,registro,tentativa){
+    tentativa=tentativa||1;
+    var p=gravarAgendamentoFirebase(chave,registro);
+    if(typeof promessaComTimeoutContato==='function')p=promessaComTimeoutContato(p,10000);
+    return p.catch(function(err){
+      if(tentativa<3)return new Promise(function(res){setTimeout(function(){res(gravarAgendamentoComRetry(chave,registro,tentativa+1));},tentativa===1?1500:4000);});
+      throw err;
+    });
+  }
+  function enviarAgendamentoComFila(chave,registro){
+    gravarAgendamentoComRetry(chave,registro).then(function(){
+      console.log('[Agendamento] Gravado na nuvem (área Agenda do PDV).');
+    }).catch(function(err){
+      enfileirarAgd(chave,registro);
+      console.warn('[Agendamento] Guardado na fila para tentar de novo (o WhatsApp continua normal):',err);
+    });
+  }
+  // A fila descarrega nos mesmos gatilhos dos pedidos/contatos (site
+  // abre, internet volta, aba volta a ficar visível, a cada 60s): o
+  // script principal chama esta função dentro de
+  // enviarPedidosPendentesFirebase.
+  window.carregarAgendamentosPendentesFirebase=carregarAgdPendentes;
+  window.enviarAgendamentosPendentesFirebase=function(){
+    if(sincronizandoAgd)return;
+    var lista=carregarAgdPendentes();
+    if(!lista.length)return;
+    sincronizandoAgd=true;
+    var prox=lista[0];
+    gravarAgendamentoComRetry(prox.chave,prox.registro).then(function(){
+      var atual=carregarAgdPendentes();atual.shift();salvarAgdPendentes(atual);
+      sincronizandoAgd=false;
+      window.enviarAgendamentosPendentesFirebase();
+    }).catch(function(){sincronizandoAgd=false;/* fica na fila para a próxima vez */});
+  };
+  // Contato, igual aos pedidos: cria/atualiza somando as pizzas do
+  // agendamento/evento. O código (AG-/EV-) é o id da operação, para
+  // retry/fila não contar o mesmo agendamento duas vezes.
+  function registrarContatoAgendamento(numero){
+    if(!numero||typeof atualizarContatoFirebaseComRetry!=='function')return;
+    var operacao={numero:numero,nome:S.nome,pizzas:npz(),pedidoId:S.cod,agora:new Date().toISOString()};
+    try{enviarContatosPendentesFirebase();}catch(e){}
+    atualizarContatoFirebaseComRetry(operacao).then(function(){
+      console.log('[Agendamento] Contato atualizado na nuvem.');
+    }).catch(function(err){
+      try{enfileirarContatoPendenteFirebase(operacao);}catch(e){}
+      console.warn('[Agendamento] Atualização do contato guardada na fila:',err);
+    });
+  }
+  function registrarAgendamentoNuvem(numero){
+    var registro={modo:S.modo,cod:S.cod,nome:S.nome,tel:S.tel,dia:S.dia,hora:S.hora,tipo:S.tipo,end:S.end,evt:S.evt,obs:S.obs,itens:itens(),total:total(),status:'aguardando comprovante',seloCliente:S.selo||'',criadoEm:new Date().toISOString()};
+    var chave='agd_'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+    enviarAgendamentoComFila(chave,registro);
+    registrarContatoAgendamento(numero);
+  }
   // ---- ações globais ----
-  window.agdAbrir=function(m){m=m||'agenda';if(S.modo!==m){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:m==='evento'?10:1};S={modo:m,evt:'',passo:1,pizzas:S.pizzas,bebidas:S.bebidas,dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',obs:'',pago:false,cod:''};S.pizzas=S.pizzas.filter(function(z){return m==='evento'||!(z.sab.length===3&&z.sab.map(String).indexOf('0')>-1);});S.pizzas.forEach(function(z){z.unit=unit(z.tam,z.sab,z.borda);});}S.passo=1;$('agdTitulo').textContent=m==='evento'?'Pizza para Eventos':'Agendar Pizza';$('agdHead').className='agd-head'+(m==='evento'?' evt':'');$('agdOv').classList.add('on');document.body.style.overflow='hidden';render();};
+  window.agdAbrir=function(m){m=m||'agenda';if(S.modo!==m){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:m==='evento'?10:1};S={modo:m,evt:'',passo:1,pizzas:S.pizzas,bebidas:S.bebidas,dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:''};S.pizzas=S.pizzas.filter(function(z){return m==='evento'||!(z.sab.length===3&&z.sab.map(String).indexOf('0')>-1);});S.pizzas.forEach(function(z){z.unit=unit(z.tam,z.sab,z.borda);});}S.passo=1;$('agdTitulo').textContent=m==='evento'?'Pizza para Eventos':'Agendar Pizza';$('agdHead').className='agd-head'+(m==='evento'?' evt':'');$('agdOv').classList.add('on');document.body.style.overflow='hidden';render();};
   window.agdFechar=function(){$('agdOv').classList.remove('on');document.body.style.overflow='';};
   window.agdB=function(k,v){var mx=S.modo==='evento'?9999:20;if(k==='qtd')B.qtd=Math.max(1,Math.min(mx,B.qtd+v));else if(k==='qtdSet')B.qtd=Math.max(1,Math.min(mx,parseInt(v,10)||1));else{B[k]=v;}
     if(k==='tam'&&B.tam==='media'&&B.n===3)B.n=2;
@@ -17567,17 +19235,41 @@ function closeLastOrdersModal() {
   window.agdPagoCk=function(v){S.pago=v;$('agdNext').disabled=!v;};
   window.agdCopiaPix=function(){copiar(pixPayload(total()),'Pix Copia e Cola copiado! Cole no app do seu banco.');};
   window.agdCopiaChave=function(){copiar(PIX_CHAVE,'Chave Pix copiada!');};
-  window.agdFinalizar=function(){
+  window.agdFinalizar=async function(){
     if(!S.pago)return;
+    // Trava o botão já aqui: a consulta do contato leva um instante
+    // e um toque duplo não pode gerar dois agendamentos.
+    var btn=$('agdNext');if(btn)btn.disabled=true;
     S.cod=(S.modo==='evento'?'EV-':'AG-')+Math.random().toString(36).slice(2,6).toUpperCase();
+    // Selo CLIENTE NOVO/FIEL, igual aos pedidos: consulta o contato
+    // pelo número com timeout curto ANTES de montar a mensagem (o
+    // selo entra nela, logo depois do nome). Falhando, o agendamento
+    // segue sem selo e o WhatsApp abre igual.
+    S.selo='';
+    var numero=(typeof normalizarNumeroContato==='function')?normalizarNumeroContato(S.tel):'';
+    if(numero&&typeof firebaseDbSelo10==='function'){
+      try{
+        var db=firebaseDbSelo10();
+        if(db){
+          var snap=await promessaComTimeoutContato(db.ref('perfectpizzaria2027/contatos/'+numero).once('value'),1800);
+          S.selo=(snap&&snap.val())?'CLIENTE FIEL':'CLIENTE NOVO';
+        }
+      }catch(e){S.selo='';console.warn('[Agendamento] Não consegui consultar o contato (segue sem selo):',e);}
+    }
     try{var a=JSON.parse(localStorage.getItem('pizzaria_agendamentos')||'[]');a.push({modo:S.modo,evento:S.evt,cod:S.cod,dia:S.dia,hora:S.hora,nome:S.nome,tel:S.tel,tipo:S.tipo,end:S.end,itens:itens(),total:total(),criado:new Date().toISOString()});localStorage.setItem('pizzaria_agendamentos',JSON.stringify(a));}catch(e){}
+    // Nuvem (área Agenda do PDV) + contato, em segundo plano: não
+    // atrasa nem bloqueia a abertura do WhatsApp abaixo.
+    try{registrarAgendamentoNuvem(numero);}catch(e){}
     S.passo=5;barra();
     $('agdBody').innerHTML='<div class="agd-ok"><div class="big">📲</div><h3>Falta só um passo!</h3><div class="agd-sub">Código do agendamento: <b>'+S.cod+'</b></div></div><div class="agd-aviso"><b>Envie o comprovante do Pix no WhatsApp.</b><br>Anexe a foto ou o PDF do comprovante na conversa que abriu e envie. Assim que recebermos, seu agendamento fica <b>registrado para '+fmtDia(S.dia)+' às '+S.hora+'</b>.<br><br>Sem o comprovante, o dia e a hora <b>não são reservados</b>.</div><button class="agd-btn g" onclick="window.open(agdLink(),\'_blank\')"><i class="fab fa-whatsapp"></i> Abrir WhatsApp e enviar comprovante</button>';
     $('agdFoot').innerHTML='<button class="agd-btn l" style="margin:0" onclick="agdNovo()">Fazer outro agendamento</button>';
     window.open(wa(),'_blank');
   };
   window.agdLink=wa;
-  window.agdNovo=function(){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:dq()};S={modo:S.modo,evt:'',passo:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',obs:'',pago:false,cod:''};render();};
+  window.agdNovo=function(){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:dq()};S={modo:S.modo,evt:'',passo:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:''};render();};
+  // Fila de agendamentos de uma visita anterior: tenta enviar já na
+  // abertura (os gatilhos do script principal continuam valendo).
+  try{window.enviarAgendamentosPendentesFirebase();}catch(e){}
 })();
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" async></script>
