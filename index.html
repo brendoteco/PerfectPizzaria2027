@@ -20805,38 +20805,39 @@ function closeLastOrdersModal() {
      (vozAtivo / vozTexto na config publicada).
      ========================================== -->
 <style>
+    /* Bolinha flutuante do microfone: mesmo tamanho da bola do
+       WhatsApp (60px), empilhada na coluna esquerda acima das
+       bolas dos jogos (Guaraná 68px/bottom 30, Pizza 68px/bottom
+       112), sem tampar carrinho, WhatsApp nem as outras bolas. */
     #vozBotaoFlutuante {
         position: fixed;
-        left: calc(16px + var(--safe-left, 0px));
-        bottom: calc(24px + var(--safe-bottom, 0px));
+        left: calc(24px + var(--safe-left, 0px));
+        bottom: calc(194px + var(--safe-bottom, 0px));
         z-index: 1001;
         display: flex;
         align-items: center;
-        gap: 10px;
-        max-width: min(78vw, 340px);
-        padding: 12px 18px 12px 12px;
+        justify-content: center;
+        width: 60px;
+        height: 60px;
+        padding: 0;
         border: 3px solid #fff;
-        border-radius: 999px;
+        border-radius: 50%;
         background: linear-gradient(135deg, #FF6B35 0%, #E85A04 60%, #FF1493 130%);
         color: #fff;
         font-family: inherit;
-        font-size: 16px;
-        font-weight: 800;
-        line-height: 1.2;
-        text-align: left;
         cursor: pointer;
         box-shadow: 0 8px 30px rgba(232, 90, 4, 0.55), 0 0 0 4px rgba(255, 107, 53, 0.2);
         touch-action: manipulation;
         animation: vozPulso 2.2s ease-in-out infinite;
     }
     #vozBotaoFlutuante .voz-mic {
-        flex: 0 0 auto;
-        width: 54px; height: 54px;
-        border-radius: 50%;
-        background: rgba(255,255,255,0.22);
         display: flex; align-items: center; justify-content: center;
-        font-size: 30px;
+        font-size: 28px;
+        line-height: 1;
     }
+    /* Texto de chamada configurável não ocupa espaço na bolinha:
+       vira title/aria-label do botão (vozAtualizarBotao). */
+    #vozBotaoTexto { display: none; }
     @keyframes vozPulso {
         0%, 100% { transform: scale(1); }
         50% { transform: scale(1.045); }
@@ -21838,6 +21839,8 @@ function closeLastOrdersModal() {
         var texto = (typeof CONFIG !== 'undefined' && CONFIG.vozTexto) || VOZ_TEXTO_PADRAO;
         var el = document.getElementById('vozBotaoTexto');
         if (el) el.textContent = texto;
+        btn.title = texto;
+        btn.setAttribute('aria-label', texto);
         if (!ativo && voz.aberto) vozFechar();
     }
     window.vozAtualizarBotao = vozAtualizarBotao;
