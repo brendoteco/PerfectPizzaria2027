@@ -8830,6 +8830,9 @@
                 try { iniciarPresencaPDV(); } catch (e) {}
                 try { iniciarJogosPDV(); } catch (e) {}
                 try { iniciarVisitasPessoasPDV(); } catch (e) {}
+                // Relatórios de Fechar Caixa: escuta a nuvem desde
+                // a abertura (lista pronta e migração dos antigos).
+                try { iniciarRelatoriosCaixaPDV(); } catch (e) {}
             } catch (e) {
                 console.warn('[Firebase] Falha ao ligar o ouvinte:', e);
                 atualizarBadgeFirebase('erro');
@@ -11614,15 +11617,312 @@
             loadPedidos();
             showToast('Pedido excluído do histórico');
         }
-        // Excluir um relatório salvo.
-        function deleteSavedReport(index) {
-            var lista = JSON.parse(localStorage.getItem('pp2027_reports') || '[]');
-            if (!lista[index]) return;
-            if (!confirm('Excluir este relatório?')) return;
-            lista.splice(index, 1);
-            localStorage.setItem('pp2027_reports', JSON.stringify(lista));
+        // ==========================================
+        // RELATÓRIOS DE FECHAR CAIXA NA NUVEM
+        // O relatório do fechamento continua salvo no
+        // aparelho (cache local, últimos 30) e também vai
+        // para o Firebase (nó RELATORIOS_CAIXA_NODE), para
+        // aparecer nos dois celulares e sobreviver à troca
+        // de aparelho/limpeza do navegador. A lista mescla
+        // nuvem + aparelho sem duplicar (mesmo id = um só).
+        // Excluir grava uma lápide {excluido:true} no lugar
+        // do relatório na nuvem: some dos dois celulares e
+        // a migração dos antigos não ressuscita o excluído.
+        // Sem rede, gravar/excluir entra numa fila local e
+        // sobe depois (abertura, volta da internet, 60 s);
+        // nunca trava o fechamento nem a impressão.
+        // ==========================================
+        var RELATORIOS_CAIXA_NODE = 'perfectpizzaria2027/relatoriosCaixa';
+        var RELATORIOS_CAIXA_KEY = 'pp2027_reports';
+        var RELATORIOS_CAIXA_PENDENTES_KEY = 'pp2027_relatorios_caixa_pendentes';
+        var RELATORIOS_CAIXA_EXCLUIDOS_KEY = 'pp2027_relatorios_caixa_excluidos';
+        var RELATORIOS_CAIXA_SINCRONIZADOS_KEY = 'pp2027_relatorios_caixa_sincronizados';
+        var relatoriosCaixaNuvem = null; // null = ainda não carregou
+        var relatoriosCaixaEscutando = false;
+        var relatoriosCaixaLimite = 10;
+        var relatoriosCaixaEnviando = false;
+
+        function carregarJsonRelatoriosCaixaPDV(chave, padrao) {
+            try {
+                var v = JSON.parse(localStorage.getItem(chave) || 'null');
+                return (v === null || v === undefined) ? padrao : v;
+            } catch (e) { return padrao; }
+        }
+        function salvarJsonRelatoriosCaixaPDV(chave, valor) {
+            try { localStorage.setItem(chave, JSON.stringify(valor)); } catch (e) {}
+        }
+        function carregarRelatoriosLocaisPDV() {
+            var lista = carregarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_KEY, []);
+            return Array.isArray(lista) ? lista : [];
+        }
+        function carregarMapaRelatoriosCaixaPDV(chave) {
+            var mapa = carregarJsonRelatoriosCaixaPDV(chave, {});
+            return (mapa && typeof mapa === 'object' && !Array.isArray(mapa)) ? mapa : {};
+        }
+
+        // Hash estável (FNV-1a duplo) para o id dos relatórios
+        // antigos, que não têm id: o mesmo relatório nos dois
+        // celulares gera o mesmo id e a migração não duplica.
+        function hashRelatorioCaixaPDV(texto) {
+            var h1 = 0x811c9dc5, h2 = 0x1000193;
+            var s = String(texto || '');
+            for (var i = 0; i < s.length; i++) {
+                var c = s.charCodeAt(i);
+                h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+                h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+            }
+            return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8);
+        }
+        function idLegadoRelatorioCaixaPDV(r) {
+            r = r || {};
+            var pedidos = Array.isArray(r.pedidos) ? r.pedidos : [];
+            var soma = pedidos.reduce(function(s, p) { return s + (Number(p && p.total) || 0); }, 0);
+            var base = [
+                r.timestamp || '',
+                (r.period && r.period.start) || '',
+                (r.period && r.period.end) || '',
+                r.totalPedidos || 0,
+                r.faturamento || 0,
+                pedidos.length,
+                pedidos.length ? (pedidos[0].id || '') : '',
+                pedidos.length ? (pedidos[pedidos.length - 1].id || '') : '',
+                soma.toFixed(2)
+            ].join('|');
+            return 'rc_leg_' + hashRelatorioCaixaPDV(base);
+        }
+        function idRelatorioCaixaPDV(r) {
+            return (r && r.id) ? String(r.id) : idLegadoRelatorioCaixaPDV(r);
+        }
+        function gerarIdRelatorioCaixaPDV(agoraMs, aparelho, aleatorio) {
+            return 'rc_' + Number(agoraMs || Date.now()).toString(36) + '_' +
+                String(aparelho || 'C').replace(/[^A-Za-z0-9]/g, '') + '_' +
+                String(aleatorio || Math.random().toString(36).slice(2, 8)).replace(/[^A-Za-z0-9]/g, '');
+        }
+        function tempoRelatorioCaixaPDV(r) {
+            var t = new Date(r && r.timestamp).getTime();
+            return isFinite(t) ? t : 0;
+        }
+
+        // Mescla nuvem + aparelho sem duplicar, mais recente
+        // primeiro. Lápide na nuvem ou id excluído neste
+        // aparelho esconde o relatório dos dois lados.
+        function mesclarRelatoriosCaixaPDV(locais, nuvem, excluidos) {
+            var mapa = {};
+            var excl = excluidos || {};
+            Object.keys(nuvem || {}).forEach(function(id) {
+                var r = (nuvem || {})[id];
+                if (!r || typeof r !== 'object' || r.excluido || excl[id]) return;
+                var copia = Object.assign({}, r);
+                copia.id = id;
+                mapa[id] = copia;
+            });
+            (Array.isArray(locais) ? locais : []).forEach(function(r) {
+                if (!r || typeof r !== 'object') return;
+                var id = idRelatorioCaixaPDV(r);
+                if (excl[id]) return;
+                var naNuvem = (nuvem || {})[id];
+                if (naNuvem && naNuvem.excluido) return;
+                if (!mapa[id]) {
+                    var copia = Object.assign({}, r);
+                    copia.id = id;
+                    mapa[id] = copia;
+                }
+            });
+            return Object.keys(mapa).map(function(id) { return mapa[id]; }).sort(function(a, b) {
+                var d = tempoRelatorioCaixaPDV(b) - tempoRelatorioCaixaPDV(a);
+                return d !== 0 ? d : String(b.id).localeCompare(String(a.id));
+            });
+        }
+
+        // Relatórios do aparelho que ainda não estão na nuvem
+        // (migração dos antigos): id presente na nuvem — mesmo
+        // como lápide — ou excluído aqui não sobe de novo.
+        function relatoriosParaMigrarPDV(locais, nuvem, excluidos) {
+            var excl = excluidos || {};
+            return (Array.isArray(locais) ? locais : []).filter(function(r) {
+                if (!r || typeof r !== 'object') return false;
+                var id = idRelatorioCaixaPDV(r);
+                if (excl[id]) return false;
+                return !((nuvem || {})[id]);
+            }).map(function(r) {
+                var copia = Object.assign({}, r);
+                copia.id = idRelatorioCaixaPDV(r);
+                return copia;
+            });
+        }
+
+        // Remove do aparelho o que foi excluído: lápide na
+        // nuvem, ou relatório já sincronizado que sumiu da
+        // nuvem (excluído no outro celular). Relatório só
+        // local ainda não sincronizado nunca é podado.
+        function podarRelatoriosLocaisPDV(locais, nuvem, sincronizados) {
+            if (!nuvem || typeof nuvem !== 'object') return { mantidos: (locais || []).slice(), removidos: [] };
+            var sinc = sincronizados || {};
+            var mantidos = [], removidos = [];
+            (Array.isArray(locais) ? locais : []).forEach(function(r) {
+                var id = idRelatorioCaixaPDV(r);
+                var naNuvem = nuvem[id];
+                if ((naNuvem && naNuvem.excluido) || (sinc[id] && !naNuvem)) removidos.push(id);
+                else mantidos.push(r);
+            });
+            return { mantidos: mantidos, removidos: removidos };
+        }
+
+        function carregarPendentesRelatoriosCaixaPDV() {
+            var lista = carregarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_PENDENTES_KEY, []);
+            return Array.isArray(lista) ? lista : [];
+        }
+        // Fila local de gravar/excluir. Excluir cancela um
+        // gravar pendente do mesmo id (e vice-versa não:
+        // gravar depois de excluir só acontece em relatório
+        // novo, com id novo).
+        function enfileirarAcaoRelatorioCaixaPDV(acao) {
+            var pend = carregarPendentesRelatoriosCaixaPDV().filter(function(a) {
+                return !(a && String(a.id) === String(acao.id));
+            });
+            pend.push(acao);
+            salvarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_PENDENTES_KEY, pend);
+        }
+        function tentarEnviarRelatoriosCaixaPendentesPDV() {
+            if (relatoriosCaixaEnviando) return;
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (!db) return;
+            var pend = carregarPendentesRelatoriosCaixaPDV();
+            if (!pend.length) return;
+            relatoriosCaixaEnviando = true;
+            var restantes = pend.slice();
+            var proximo = function() {
+                if (!restantes.length) { relatoriosCaixaEnviando = false; return; }
+                var acao = restantes.shift();
+                var valor = (acao.acao === 'excluir')
+                    ? { excluido: true, excluidoEm: acao.excluidoEm || new Date().toISOString(), timestamp: acao.timestamp || null }
+                    : acao.relatorio;
+                db.ref(RELATORIOS_CAIXA_NODE + '/' + acao.id).set(valor).then(function() {
+                    if (acao.acao === 'gravar') {
+                        var sinc = carregarMapaRelatoriosCaixaPDV(RELATORIOS_CAIXA_SINCRONIZADOS_KEY);
+                        sinc[acao.id] = 1;
+                        salvarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_SINCRONIZADOS_KEY, sinc);
+                    }
+                    var atual = carregarPendentesRelatoriosCaixaPDV().filter(function(a) {
+                        return !(a && String(a.id) === String(acao.id) && a.acao === acao.acao);
+                    });
+                    salvarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_PENDENTES_KEY, atual);
+                    proximo();
+                }).catch(function() {
+                    // Sem rede: continua na fila para a próxima tentativa.
+                    relatoriosCaixaEnviando = false;
+                });
+            };
+            proximo();
+        }
+        function gravarRelatorioCaixaNuvemPDV(relatorio) {
+            try {
+                if (!relatorio) return;
+                var copia = Object.assign({}, relatorio);
+                copia.id = idRelatorioCaixaPDV(relatorio);
+                enfileirarAcaoRelatorioCaixaPDV({ acao: 'gravar', id: copia.id, relatorio: copia });
+                tentarEnviarRelatoriosCaixaPendentesPDV();
+            } catch (e) { console.warn('[Relatórios] Falha ao enfileirar relatório:', e); }
+        }
+        function excluirRelatorioCaixaPDV(id) {
+            try {
+                var excl = carregarMapaRelatoriosCaixaPDV(RELATORIOS_CAIXA_EXCLUIDOS_KEY);
+                excl[id] = 1;
+                salvarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_EXCLUIDOS_KEY, excl);
+                var locais = carregarRelatoriosLocaisPDV().filter(function(r) {
+                    return idRelatorioCaixaPDV(r) !== id;
+                });
+                salvarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_KEY, locais);
+                var conhecido = (relatoriosCaixaNuvem || {})[id] || {};
+                enfileirarAcaoRelatorioCaixaPDV({
+                    acao: 'excluir', id: id,
+                    excluidoEm: new Date().toISOString(),
+                    timestamp: conhecido.timestamp || null
+                });
+                tentarEnviarRelatoriosCaixaPendentesPDV();
+            } catch (e) { console.warn('[Relatórios] Falha ao excluir relatório:', e); }
             renderSavedReports();
-            showToast('Relatório excluído');
+        }
+
+        // A cada foto da nuvem: dá id aos antigos, marca os
+        // sincronizados, poda os excluídos, sobe os que só
+        // estão neste aparelho (migração, uma vez por
+        // relatório) e renova o cache local com os 30 mais
+        // recentes da mescla. A nuvem nunca é podada por
+        // quantidade: o limite de 30 é só do aparelho.
+        function sincronizarRelatoriosCaixaComNuvemPDV() {
+            try {
+                var nuvem = relatoriosCaixaNuvem || {};
+                var excl = carregarMapaRelatoriosCaixaPDV(RELATORIOS_CAIXA_EXCLUIDOS_KEY);
+                var sinc = carregarMapaRelatoriosCaixaPDV(RELATORIOS_CAIXA_SINCRONIZADOS_KEY);
+                Object.keys(nuvem).forEach(function(id) {
+                    if (nuvem[id] && !nuvem[id].excluido) sinc[id] = 1;
+                });
+                salvarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_SINCRONIZADOS_KEY, sinc);
+
+                var locais = carregarRelatoriosLocaisPDV().map(function(r) {
+                    if (r && typeof r === 'object' && !r.id) {
+                        var copia = Object.assign({}, r);
+                        copia.id = idLegadoRelatorioCaixaPDV(r);
+                        return copia;
+                    }
+                    return r;
+                });
+                var poda = podarRelatoriosLocaisPDV(locais, nuvem, sinc);
+                if (poda.removidos.length) {
+                    poda.removidos.forEach(function(id) { excl[id] = 1; });
+                    salvarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_EXCLUIDOS_KEY, excl);
+                }
+                relatoriosParaMigrarPDV(poda.mantidos, nuvem, excl).forEach(function(r) {
+                    enfileirarAcaoRelatorioCaixaPDV({ acao: 'gravar', id: r.id, relatorio: r });
+                });
+                var mesclados = mesclarRelatoriosCaixaPDV(poda.mantidos, nuvem, excl);
+                salvarJsonRelatoriosCaixaPDV(RELATORIOS_CAIXA_KEY, mesclados.slice(0, 30));
+                tentarEnviarRelatoriosCaixaPendentesPDV();
+            } catch (e) { console.warn('[Relatórios] Falha ao sincronizar relatórios:', e); }
+        }
+        function iniciarRelatoriosCaixaPDV() {
+            try {
+                if (relatoriosCaixaEscutando) return;
+                var db = firebaseAppPDV();
+                if (!db) return;
+                relatoriosCaixaEscutando = true;
+                db.ref(RELATORIOS_CAIXA_NODE).on('value', function(snap) {
+                    relatoriosCaixaNuvem = (snap && snap.val()) || {};
+                    sincronizarRelatoriosCaixaComNuvemPDV();
+                    renderSavedReports();
+                }, function() {
+                    if (relatoriosCaixaNuvem === null) relatoriosCaixaNuvem = {};
+                });
+                tentarEnviarRelatoriosCaixaPendentesPDV();
+                setInterval(function() { tentarEnviarRelatoriosCaixaPendentesPDV(); }, 60000);
+                try {
+                    window.addEventListener('online', function() { tentarEnviarRelatoriosCaixaPendentesPDV(); });
+                } catch (e) {}
+            } catch (e) {}
+        }
+        function mostrarMaisRelatoriosCaixaPDV() {
+            relatoriosCaixaLimite += 10;
+            renderSavedReports();
+        }
+
+        // Excluir um relatório salvo: some do aparelho e da
+        // nuvem (do outro celular também), com confirmação
+        // embutida do próprio site.
+        function deleteSavedReport(id) {
+            var lista = mesclarRelatoriosCaixaPDV(
+                carregarRelatoriosLocaisPDV(), relatoriosCaixaNuvem || {},
+                carregarMapaRelatoriosCaixaPDV(RELATORIOS_CAIXA_EXCLUIDOS_KEY));
+            var relatorio = lista.filter(function(r) { return String(r.id) === String(id); })[0];
+            if (!relatorio) return;
+            showConfirm('Excluir relatório?',
+                'Excluir o relatório de ' + new Date(relatorio.timestamp).toLocaleDateString('pt-BR') +
+                ' (' + formatMoney(relatorio.faturamento) + ')? Ele some deste aparelho e da nuvem, do outro celular também.',
+                function() {
+                    excluirRelatorioCaixaPDV(String(id));
+                    showToast('Relatório excluído');
+                }, 'Excluir');
         }        function desmarcarItemExcluido(nome) {
             if (!nome) return;
             try { var m = carregarItensExcluidos(); var k = normalizarNome(nome); if (m[k]) { delete m[k]; localStorage.setItem(ITENS_EXCLUIDOS_KEY, JSON.stringify(m)); } } catch(e){}
@@ -11630,14 +11930,18 @@
         function desmarcarTaxaExcluida(area) {
             if (!area) return;
             try { var m = carregarTaxasExcluidas(); var k = String(area).toLowerCase().trim(); if (m[k]) { delete m[k]; localStorage.setItem(TAXAS_EXCLUIDAS_KEY, JSON.stringify(m)); } } catch(e){}
-        }        // Excluir todos os relatórios salvos.
+        }        // Excluir todos os relatórios salvos (aparelho + nuvem).
         function deleteAllSavedReports() {
-            var lista = JSON.parse(localStorage.getItem('pp2027_reports') || '[]');
+            var lista = mesclarRelatoriosCaixaPDV(
+                carregarRelatoriosLocaisPDV(), relatoriosCaixaNuvem || {},
+                carregarMapaRelatoriosCaixaPDV(RELATORIOS_CAIXA_EXCLUIDOS_KEY));
             if (lista.length === 0) return;
-            if (!confirm('Excluir todos os ' + lista.length + ' relatórios salvos?')) return;
-            localStorage.setItem('pp2027_reports', JSON.stringify([]));
-            renderSavedReports();
-            showToast('Relatórios excluídos');
+            showConfirm('Excluir todos os relatórios?',
+                'Excluir todos os ' + lista.length + ' relatórios salvos? Eles somem deste aparelho e da nuvem, do outro celular também.',
+                function() {
+                    lista.forEach(function(r) { excluirRelatorioCaixaPDV(String(r.id)); });
+                    showToast('Relatórios excluídos');
+                }, 'Excluir todos');
         }        // Excluir as vendas do período selecionado no Relatório (histórico
         // + comandas dentro do período). As comandas do site também são
         // canceladas no Firebase, para não voltarem.
@@ -13255,6 +13559,7 @@
             const lucroUnificado = calcularLucroPeriodo(allPedidos, diasFechamento);
 
             const report = {
+                id: gerarIdRelatorioCaixaPDV(Date.now(), obterAparelhoIdPDV()),
                 period: { start: start.toISOString(), end: end.toISOString() },
                 totalPedidos: allPedidos.length,
                 faturamento: lucroUnificado.receita,
@@ -13268,6 +13573,9 @@
             savedReports.unshift(report);
             if (savedReports.length > 30) savedReports.pop();
             localStorage.setItem('pp2027_reports', JSON.stringify(savedReports));
+            // Nuvem: grava (ou enfileira, se estiver sem rede)
+            // sem travar o fechamento nem a impressão.
+            gravarRelatorioCaixaNuvemPDV(report);
 
             printReportOnly();
 
@@ -13291,30 +13599,40 @@
         }
 
         function renderSavedReports() {
-            const savedReports = JSON.parse(localStorage.getItem('pp2027_reports') || '[]');
             const container = document.getElementById('savedReports');
+            if (!container) return;
+            try { iniciarRelatoriosCaixaPDV(); } catch (e) {}
+            // Nuvem + aparelho mesclados, sem duplicar.
+            const savedReports = mesclarRelatoriosCaixaPDV(
+                carregarRelatoriosLocaisPDV(), relatoriosCaixaNuvem || {},
+                carregarMapaRelatoriosCaixaPDV(RELATORIOS_CAIXA_EXCLUIDOS_KEY));
 
             if (savedReports.length === 0) {
                 container.innerHTML = '<p style="color: var(--text-muted); text-align: center; padding: 20px;">Nenhum relatorio salvo</p>';
                 return;
             }
 
-            container.innerHTML = '<div style="text-align: right; margin-bottom: 10px;"><button class="btn-action-sm btn-delete" style="width: auto; height: auto; padding: 8px 12px;" onclick="deleteAllSavedReports()"><i class="fas fa-trash"></i> Excluir todos</button></div>' + savedReports.slice(0, 10).map((r, i) => `
-                <div class="report-details" style="margin-bottom: 10px; cursor: pointer;" onclick="loadReport(${i})">
+            const restantes = savedReports.length - relatoriosCaixaLimite;
+            container.innerHTML = '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;"><span style="font-size: 11px; color: var(--text-muted);">' + savedReports.length + ' relatório(s) — salvos no aparelho e na nuvem</span><button class="btn-action-sm btn-delete" style="width: auto; height: auto; padding: 8px 12px;" onclick="deleteAllSavedReports()"><i class="fas fa-trash"></i> Excluir todos</button></div>' + savedReports.slice(0, relatoriosCaixaLimite).map((r) => `
+                <div class="report-details" style="margin-bottom: 10px; cursor: pointer;" onclick="loadReport('${r.id}')">
                     <div class="report-item">
                         <span class="label">${new Date(r.timestamp).toLocaleDateString('pt-BR')}</span>
-                        <span class="value">${formatMoney(r.faturamento)}</span><button class="btn-action-sm btn-delete" style="margin-left: 8px;" onclick="event.stopPropagation(); deleteSavedReport(${i})" title="Excluir relatório"><i class="fas fa-trash"></i></button>
+                        <span class="value">${formatMoney(r.faturamento)}</span><button class="btn-action-sm btn-delete" style="margin-left: 8px;" onclick="event.stopPropagation(); deleteSavedReport('${r.id}')" title="Excluir relatório"><i class="fas fa-trash"></i></button>
                     </div>
                     <div style="font-size: 11px; color: var(--text-muted);">
                         ${r.totalPedidos} pedidos - ${new Date(r.period.start).toLocaleDateString('pt-BR')} a ${new Date(r.period.end).toLocaleDateString('pt-BR')}
                     </div>
                 </div>
-            `).join('');
+            `).join('') + (restantes > 0
+                ? '<div style="text-align: center; margin-top: 6px;"><button class="btn-action-sm" style="width: auto; height: auto; padding: 8px 14px;" onclick="mostrarMaisRelatoriosCaixaPDV()">Mostrar mais (' + restantes + ' restante(s))</button></div>'
+                : '');
         }
 
-        function loadReport(index) {
-            const savedReports = JSON.parse(localStorage.getItem('pp2027_reports') || '[]');
-            const report = savedReports[index];
+        function loadReport(id) {
+            const savedReports = mesclarRelatoriosCaixaPDV(
+                carregarRelatoriosLocaisPDV(), relatoriosCaixaNuvem || {},
+                carregarMapaRelatoriosCaixaPDV(RELATORIOS_CAIXA_EXCLUIDOS_KEY));
+            const report = savedReports.filter(function(r) { return String(r.id) === String(id); })[0];
             if (!report) return;
 
             showToast(`${new Date(report.timestamp).toLocaleDateString('pt-BR')}: ${report.totalPedidos} pedidos - ${formatMoney(report.faturamento)}`);
