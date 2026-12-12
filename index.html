@@ -7297,7 +7297,7 @@
             <div class="crono-view" id="cronoViewJogo">
                 <div class="crono-icon">⏱️</div>
                 <h2>Jogo do Cronômetro</h2>
-                <p>Aperte <strong>Iniciar</strong> e depois <strong>Parar</strong> bem em cima dos <strong id="cronoAlvoTexto">10.00</strong> segundos e ganhe um <strong>Guaraná 1,5L</strong> grátis!</p>
+                <p>Aperte <strong>Iniciar</strong> e depois <strong>Parar</strong> bem em cima dos <strong id="cronoAlvoTexto">10.00</strong> segundos e ganhe <strong id="cronoPremioIntro">Guaraná 1,5L</strong> grátis!</p>
                 <div class="crono-display" id="cronoDisplay">00.00</div>
                 <p class="crono-chances">Chances restantes: <strong id="cronoChancesTexto">1</strong></p>
                 <button class="crono-btn crono-btn-iniciar" id="cronoBtnIniciar" onclick="cronoIniciar()">
@@ -7312,8 +7312,8 @@
             <div class="crono-view" id="cronoViewAvaliar" style="display:none;">
                 <div class="crono-icon">😅</div>
                 <h2>Quase!</h2>
-                <p>Você não parou certinho nos 10 segundos e suas chances acabaram.</p>
-                <p>Dê <strong>5 estrelas</strong> para a gente no Google Maps e ganhe <strong>+2 chances</strong> para tentar de novo!</p>
+                <p>Você não parou certinho nos <span id="cronoAlvoAvaliar">10</span> segundos e suas chances acabaram.</p>
+                <p>Dê <strong>5 estrelas</strong> para a gente no Google Maps e ganhe <strong class="crono-chances-avaliacao">+2 chances</strong> para tentar de novo!</p>
                 <a href="#" id="cronoLinkMaps" target="_blank" rel="noopener noreferrer" class="crono-btn crono-btn-maps">
                     <i class="fab fa-google"></i> 1. Avaliar no Google Maps
                 </a>
@@ -7323,7 +7323,7 @@
                 <div class="crono-codigo-wrap">
                     <input type="text" id="cronoInputCodigo" class="crono-input-codigo" placeholder="Digite o código aqui" maxlength="20" autocomplete="off">
                     <button class="crono-btn crono-btn-confirmar" onclick="cronoConfirmarCodigo()">
-                        <i class="fas fa-unlock"></i> 3. Liberar 2 chances
+                        <i class="fas fa-unlock"></i> <span class="crono-chances-avaliacao-btn">3. Liberar 2 chances</span>
                     </button>
                     <p class="crono-nota" id="cronoCodigoErro" style="display:none; color: var(--danger);">Código inválido. Confira com o atendente e tente de novo.</p>
                 </div>
@@ -7334,8 +7334,8 @@
             <div class="crono-view" id="cronoViewPostou" style="display:none;">
                 <div class="crono-icon">📸</div>
                 <h2>Mais uma chance!</h2>
-                <p>Suas chances acabaram de novo, mas você ainda pode ganhar <strong>+2 chances</strong> participando da promoção <strong>Postou, Marcou, Ganhou</strong>!</p>
-                <p>Poste uma foto no Instagram marcando <strong>@pizzariaperfect</strong>:</p>
+                <p>Suas chances acabaram de novo, mas você ainda pode ganhar <strong class="crono-chances-postou">+2 chances</strong> participando da promoção <strong>Postou, Marcou, Ganhou</strong>!</p>
+                <p>Poste uma foto no Instagram marcando <strong class="instagram-arroba-site">@pizzariaperfect</strong>:</p>
                 <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="crono-btn crono-btn-maps">
                     <i class="fab fa-instagram"></i> 1. Abrir Instagram
                 </a>
@@ -7345,7 +7345,7 @@
                 <div class="crono-codigo-wrap">
                     <input type="text" id="cronoInputCodigoPostou" class="crono-input-codigo" placeholder="Digite o código aqui" maxlength="20" autocomplete="off">
                     <button class="crono-btn crono-btn-confirmar" onclick="cronoConfirmarCodigoPostou()">
-                        <i class="fas fa-unlock"></i> 3. Liberar 2 chances
+                        <i class="fas fa-unlock"></i> <span class="crono-chances-postou-btn">3. Liberar 2 chances</span>
                     </button>
                     <p class="crono-nota" id="cronoCodigoPostouErro" style="display:none; color: var(--danger);">Código inválido. Confira com o atendente e tente de novo.</p>
                 </div>
@@ -7364,9 +7364,9 @@
             <div class="crono-view" id="cronoViewGanhou" style="display:none;">
                 <div class="crono-icon">🎉</div>
                 <h2>Parabéns!</h2>
-                <p>Você acaba de ganhar um <strong>Guaraná 1,5L</strong>!</p>
+                <p>Você acaba de ganhar <strong id="cronoPremioGanhou">Guaraná 1,5L</strong>!</p>
                 <p class="crono-nota">A taxa de entrega não está inclusa no prêmio.</p>
-                <p>Escolha sua pizza que vai junto com o Guaraná 1,5L:</p>
+                <p id="cronoPremioEscolhaTexto">Escolha sua pizza que vai junto com o prêmio (Guaraná 1,5L):</p>
                 <p class="crono-nota" id="cronoPremioCodigo"></p>
                 <button class="crono-btn crono-btn-montar" onclick="cronoIrParaMontarPizza()">
                     <i class="fas fa-pizza-slice"></i> Montar minha pizza
@@ -7386,8 +7386,8 @@
             <!-- Estado: pronto para jogar -->
             <div class="crono-view" id="pzViewJogo">
                 <div class="crono-icon">🍕⏱️</div>
-                <h2>Desafio dos 10 Segundos</h2>
-                <p>Aperte <strong>Iniciar</strong> e depois <strong>Parar</strong> bem em cima dos <strong id="pzAlvoTexto">10.00</strong> segundos e ganhe uma <strong>Pizza Grande Tradicional GRÁTIS</strong>!</p>
+                <h2 id="pzTituloDesafio">Desafio dos 10 Segundos</h2>
+                <p>Aperte <strong>Iniciar</strong> e depois <strong>Parar</strong> bem em cima dos <strong id="pzAlvoTexto">10.00</strong> segundos e ganhe <strong id="pzPremioIntro">Pizza Grande Tradicional GRÁTIS</strong>!</p>
                 <div class="crono-display" id="pzDisplay">00.00</div>
                 <p class="crono-chances">Chances restantes: <strong id="pzChancesTexto">0</strong></p>
                 <button class="crono-btn crono-btn-iniciar" id="pzBtnIniciar" onclick="pzIniciar()">
@@ -7417,10 +7417,10 @@
                 <p class="crono-nota">Já tem um Código da Sorte? Digite acima para liberar sua chance.</p>
 
                 <div id="pzPostouBloco" style="margin-top: 18px; padding-top: 16px; border-top: 1px dashed rgba(0,0,0,0.15); display:none;">
-                    <p>Quer mais chances? Ganhe <strong>+3 chances</strong> repostando uma foto nossa!</p>
-                    <p>1. Vá até o nosso Instagram e entre no feed da <strong>@pizzariaperfect</strong>.</p>
+                    <p>Quer mais chances? Ganhe <strong class="pz-chances-postou">+3 chances</strong> repostando uma foto nossa!</p>
+                    <p>1. Vá até o nosso Instagram e entre no feed da <strong class="instagram-arroba-site">@pizzariaperfect</strong>.</p>
                     <p>❤️ 2. Escolha qualquer foto que você gostar.</p>
-                    <p>📤 3. Compartilhe essa foto no seu Story e marque <strong>@pizzariaperfect</strong>.</p>
+                    <p>📤 3. Compartilhe essa foto no seu Story e marque <strong class="instagram-arroba-site">@pizzariaperfect</strong>.</p>
                     <a href="https://www.instagram.com/pizzariaperfect/" target="_blank" rel="noopener noreferrer" class="crono-btn crono-btn-maps">
                         <i class="fab fa-instagram"></i> Abrir Instagram
                     </a>
@@ -7430,7 +7430,7 @@
                     <div class="crono-codigo-wrap">
                         <input type="text" id="pzInputCodigoPostou" class="crono-input-codigo" placeholder="Digite o código aqui" maxlength="20" autocomplete="off">
                         <button class="crono-btn crono-btn-confirmar" onclick="pzConfirmarCodigoPostou()">
-                            <i class="fas fa-unlock"></i> 5. Liberar +3 chances
+                            <i class="fas fa-unlock"></i> <span class="pz-chances-postou-btn">5. Liberar +3 chances</span>
                         </button>
                         <p class="crono-nota" id="pzCodigoPostouErro" style="display:none; color: var(--danger);">Código inválido. Confira com o atendente e tente de novo.</p>
                     </div>
@@ -7442,7 +7442,7 @@
             <div class="crono-view" id="pzViewGanhou" style="display:none;">
                 <div class="crono-icon">🎉🍕</div>
                 <h2>Parabéns!</h2>
-                <p>Você acaba de ganhar uma <strong>Pizza Grande Tradicional GRÁTIS</strong>!</p>
+                <p>Você acaba de ganhar <strong id="pzPremioGanhou">Pizza Grande Tradicional GRÁTIS</strong>!</p>
                 <p class="crono-nota">A taxa de entrega não está inclusa no prêmio.</p>
                 <p>Escolha sua pizza entre os sabores tradicionais grandes:</p>
                 <p class="crono-nota" id="pzPremioCodigo"></p>
@@ -7493,13 +7493,13 @@
     <!-- Botão Flutuante - Jogo do Cronômetro -->
     <div class="crono-float-btn" id="cronoFloatBtn" onclick="cronoAbrirModal()" role="button" aria-label="Jogo do Cronômetro - Ganhe um Guaraná">
         <i class="fas fa-stopwatch"></i>
-        <span>GANHE UM<br>GUARANÁ</span>
+        <span id="cronoFloatTexto">GANHE: GUARANÁ 1,5L</span>
     </div>
 
     <!-- Botão Flutuante - Jogo da Pizza Grátis -->
     <div class="pz-float-btn" id="pzFloatBtn" onclick="pzAbrirModal()" role="button" aria-label="Jogo da Pizza Grátis - Compre pizza e ganhe chances">
         <i class="fas fa-pizza-slice"></i>
-        <span>GANHE UMA<br>PIZZA GRÁTIS</span>
+        <span id="pzFloatTexto">GANHE: PIZZA GRANDE TRADICIONAL</span>
     </div>
 
     <header class="header">
@@ -7551,7 +7551,7 @@
             <span class="pz-banner-emoji">🍕🎯</span>
             <div class="pz-banner-text">
                 <strong>Comprou pizza, ganhou a chance de ganhar outra GRÁTIS!</strong>
-                <span>A cada Pizza Grande pedida, ganhe um Código da Sorte e tente cravar 10.00s no cronômetro.</span>
+                <span>A cada Pizza Grande pedida, ganhe um Código da Sorte e tente cravar <span id="pzBannerAlvo">10.00s</span> no cronômetro.</span>
             </div>
             <button class="pz-banner-btn" onclick="pzAbrirModal()">Jogar agora</button>
             <button class="pz-banner-close" onclick="pzFecharBanner()" aria-label="Fechar"><i class="fas fa-times"></i></button>
@@ -7697,7 +7697,7 @@
                 <div class="selfie-timer-display" id="selfieTimerBanner">--:--</div>
             </div>
             <div class="selfie-banner-title">📸 POSTOU, MARCOU, GANHOU!</div>
-            <div class="selfie-banner-sub">Sua selfie com nossa pizza vale um <strong style="color:#e9d5ff;">Guaraná Antarctica 1,5L GRÁTIS</strong></div>
+            <div class="selfie-banner-sub">Sua selfie com nossa pizza vale <strong style="color:#e9d5ff;" id="selfiePremioBanner">Guaraná Antarctica 1,5L GRÁTIS</strong></div>
             <div class="selfie-banner-cta">
                 <i class="fas fa-arrow-right"></i>
                 Ver como participar &amp; montar minha pizza
@@ -7720,13 +7720,13 @@
             <div class="selfie-modal-timer-wrap">
                 <div class="selfie-modal-timer-label">⏱️ Promoção encerra em</div>
                 <div class="selfie-modal-countdown" id="selfieTimerModal">--:--</div>
-                <div class="selfie-modal-timer-info">Válida hoje das 18h às 19h</div>
+                <div class="selfie-modal-timer-info" id="selfieHorarioInfo">Válida hoje das 7h às 22h</div>
             </div>
 
             <div class="selfie-modal-body">
                 <div class="selfie-premio-box">
                     <div class="premio-title">🎁 Seu prêmio</div>
-                    <div class="premio-item">🥤 Guaraná Antarctica 1,5L GRÁTIS</div>
+                    <div class="premio-item" id="selfiePremioModal">🥤 Guaraná Antarctica 1,5L GRÁTIS</div>
                 </div>
 
                 <div class="selfie-steps">
@@ -7747,7 +7747,7 @@
                     <div class="selfie-step">
                         <span class="selfie-step-icon">📍</span>
                         <div class="selfie-step-text">
-                            <strong>3. Marque @pizzariaperfect + localização</strong>
+                            <strong>3. Marque <span class="instagram-arroba-site">@pizzariaperfect</span> + localização</strong>
                             <span>E mantenha seu perfil aberto!</span>
                         </div>
                     </div>
@@ -8461,7 +8461,8 @@
         // CONFIGURAÇÃO DA PROMOÇÃO COM CRONÔMETRO - NOVO
         // ==========================================
         promoCronometroAtiva: true, // << ALTERE PARA false PARA DESATIVAR A BOLA DE PROMOÇÃO
-        promoTempoSegundos: 120, // Tempo do cronômetro em segundos (padrão: 59)
+        promoTempoSegundos: 120, // Tempo do cronômetro em segundos (configurável no PDV)
+        promoCronometroTexto: "⚡ Corra! Essa oferta está acabando!",
         promoIntervaloHoras: 0, // Intervalo em horas entre promoções (padrão: 1)
 
         // ==========================================
@@ -8469,7 +8470,11 @@
         // ==========================================
         selfiePromoAtiva: true,         // << ALTERE PARA false PARA DESATIVAR
         selfiePromoHoraInicio: 7,      // Hora de início (18 = 18:00)
-        selfiePromoHoraFim: 22,         // Hora de fim (19 = 19:00)
+        selfiePromoHoraFim: 22,         // Hora de fim (configurável no PDV, HH:MM)
+        selfiePromoInicioMinutos: 420,  // 07:00
+        selfiePromoFimMinutos: 1320,    // 22:00
+        selfiePremio: "Guaraná Antarctica 1,5L",
+        selfieInstagram: "@pizzariaperfect",
         selfiePromoLink: "https://brendoteco.github.io/PerfectPizzaria2027/", // Link para Monte sua pizza
 
         // ==========================================
@@ -8477,7 +8482,10 @@
         // ==========================================
         cronometroJogoAtivo: true,        // << ALTERE PARA false PARA DESATIVAR O JOGO
         cronometroTempoAlvo: 10,          // Tempo alvo em segundos que o cliente precisa acertar
-        cronometroTolerancia: 0,          // Margem de acerto em segundos. 0 = tem que parar EXATO em 10.00s (nem menos, nem mais) pra ganhar. Aumente (ex: 0.1) se quiser dar uma folga.
+        cronometroTolerancia: 0,
+        cronometroPremio: "Guaraná 1,5L",
+        cronometroChancesAvaliacao: 2,
+        cronometroChancesPostou: 2,          // Margem de acerto em segundos. 0 = tem que parar EXATO em 10.00s (nem menos, nem mais) pra ganhar. Aumente (ex: 0.1) se quiser dar uma folga.
         cronometroLinkAvaliacao: "https://goo.gl/maps/DmZjPg73uYK8EA52A", // << TROQUE pelo link de "Avaliar" do Google Maps da pizzaria (idealmente o link direto de escrever avaliação)
         cronometroCodigoLiberacaoHash: 'dfa8c2942b3e2923c5b886441943a17e4a674fea94e2871d23955382d2225b0a', // hash do código de liberação (o código em si não fica no site)
         cronometroMensagemWhatsApp: "Olá! Avaliei a pizzaria com 5 estrelas no Google Maps 🌟 e quero o código para ganhar mais 2 chances no Jogo do Cronômetro 🎯", // Mensagem pré-preenchida ao clicar em "Pedir código ao atendente"
@@ -8500,7 +8508,9 @@
         // ==========================================
         pizzaGameAtivo: true,              // << ALTERE PARA false PARA DESATIVAR O JOGO DA PIZZA GRÁTIS
         pizzaGameTempoAlvo: 10,             // Tempo alvo em segundos que o cliente precisa acertar
-        pizzaGameTolerancia: 0,             // Margem de acerto em segundos. 0 = tem que parar EXATO em 10.00s pra ganhar.
+        pizzaGameTolerancia: 0,
+        pizzaGamePremio: "Pizza Grande Tradicional",
+        pizzaGameChancesPostou: 3,             // Margem de acerto em segundos. 0 = tem que parar EXATO em 10.00s pra ganhar.
         // (Removido o bônus de "avaliação 5 estrelas" deste jogo: aqui a chance só pode vir de
         // comprar Pizza Grande e resgatar o Código da Sorte. O bônus de avaliação continua existindo
         // só no Jogo do Cronômetro/Guaraná, que é outro jogo separado.)
@@ -8666,7 +8676,17 @@
                     bancoPix: dados.bancoPix, promocaoAtiva: dados.promocaoAtiva, promocaoTexto: dados.promocaoTexto,
                     precoTresSaboresGrande: dados.precoTresSaboresGrande, cupomAtivo: dados.cupomAtivo,
                     cupomCodigo: dados.cupomCodigo, cupomDesconto: dados.cupomDesconto,
-                    conviteAtivo: dados.conviteAtivo, convitePercentual: dados.convitePercentual
+                    conviteAtivo: dados.conviteAtivo, convitePercentual: dados.convitePercentual,
+                    jogoGuaranaAtivo: dados.jogoGuaranaAtivo, jogoGuaranaTempoAlvo: dados.jogoGuaranaTempoAlvo,
+                    jogoGuaranaTolerancia: dados.jogoGuaranaTolerancia, jogoGuaranaPremio: dados.jogoGuaranaPremio,
+                    jogoGuaranaChancesAvaliacao: dados.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: dados.jogoGuaranaChancesPostou,
+                    jogoPizzaAtivo: dados.jogoPizzaAtivo, jogoPizzaTempoAlvo: dados.jogoPizzaTempoAlvo,
+                    jogoPizzaTolerancia: dados.jogoPizzaTolerancia, jogoPizzaPremio: dados.jogoPizzaPremio,
+                    jogoPizzaChancesPostou: dados.jogoPizzaChancesPostou,
+                    comboCronometroAtivo: dados.comboCronometroAtivo, comboCronometroSegundos: dados.comboCronometroSegundos,
+                    comboCronometroTexto: dados.comboCronometroTexto,
+                    selfieAtiva: dados.selfieAtiva, selfieHoraInicio: dados.selfieHoraInicio, selfieHoraFim: dados.selfieHoraFim,
+                    selfiePremio: dados.selfiePremio, selfieInstagram: dados.selfieInstagram
                 });
                 if (chave !== configBordasVersao || chaveLoja !== configLojaVersao) {
                     if (chave !== configBordasVersao) {
@@ -8788,6 +8808,209 @@
         // Firebase). Se o fetch falhar, valem os valores embutidos em
         // CONFIG. Depois de aplicar, os textos da promoção são
         // atualizados de novo.
+
+        // ---- Jogos e cronômetros do site (config.json / Firebase) ----
+        // Campos publicados pelo PDV (Config > Promoções). Campo
+        // ausente ou inválido mantém o padrão atual do código.
+        // A configuração nova vale ao vivo, sem recarregar e sem
+        // tocar no carrinho; jogada já iniciada termina com a regra
+        // (alvo/tolerância/prêmio) com que começou.
+        function padroesCronometrosSite() {
+            return {
+                jogoGuaranaAtivo: true, jogoGuaranaTempoAlvo: 10, jogoGuaranaTolerancia: 0,
+                jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
+                jogoPizzaAtivo: true, jogoPizzaTempoAlvo: 10, jogoPizzaTolerancia: 0,
+                jogoPizzaPremio: 'Pizza Grande Tradicional', jogoPizzaChancesPostou: 3,
+                comboCronometroAtivo: true, comboCronometroSegundos: 120,
+                comboCronometroTexto: '⚡ Corra! Essa oferta está acabando!',
+                selfieAtiva: true, selfieHoraInicio: '07:00', selfieHoraFim: '22:00',
+                selfiePremio: 'Guaraná Antarctica 1,5L', selfieInstagram: '@pizzariaperfect'
+            };
+        }
+        function numeroCronometroSite(v, min, max) {
+            if (typeof v === 'string') v = parseFloat(v.replace(',', '.'));
+            return (typeof v === 'number' && isFinite(v) && v >= min && v <= max) ? v : null;
+        }
+        function inteiroCronometroSite(v, min, max) {
+            var n = numeroCronometroSite(v, min, max);
+            return (n != null && Math.floor(n) === n) ? n : null;
+        }
+        function textoCronometroSite(v, max) {
+            if (typeof v !== 'string') return null;
+            var t = v.trim().replace(/\s+/g, ' ');
+            return (t.length >= 2 && t.length <= (max || 80)) ? t : null;
+        }
+        function parseHoraCronometroSite(v) {
+            if (typeof v === 'number' && isFinite(v) && v >= 0 && v <= 24) {
+                var totalNum = Math.round(v * 60);
+                return totalNum <= 1440 ? totalNum : null;
+            }
+            if (typeof v !== 'string') return null;
+            var m = v.trim().match(/^(\d{1,2})(?::(\d{2}))?$/);
+            if (!m) return null;
+            var h = parseInt(m[1], 10), min = m[2] ? parseInt(m[2], 10) : 0;
+            if (h > 24 || min > 59 || (h === 24 && min !== 0)) return null;
+            return h * 60 + min;
+        }
+        function formatarHoraCronometroSite(minutos) {
+            var h = Math.floor(minutos / 60), m = minutos % 60;
+            return m ? (h + 'h' + String(m).padStart(2, '0')) : (h + 'h');
+        }
+        function formatarDuracaoSelfieSite(secs) {
+            secs = Math.max(0, Math.floor(Number(secs) || 0));
+            var h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
+            if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+            return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        }
+        function selfieSegundosRestantesSite(inicioMin, fimMin, agoraSeg) {
+            var ini = inicioMin * 60, fim = fimMin * 60;
+            return (agoraSeg >= ini && agoraSeg < fim) ? (fim - agoraSeg) : 0;
+        }
+        function aplicarConfigCronometrosDados(cfg, dados) {
+            if (!cfg || !dados || typeof dados !== 'object') return cfg;
+            var n, t, ini, fim;
+            if (typeof dados.jogoGuaranaAtivo === 'boolean') cfg.cronometroJogoAtivo = dados.jogoGuaranaAtivo;
+            n = numeroCronometroSite(dados.jogoGuaranaTempoAlvo, 1, 60); if (n != null) cfg.cronometroTempoAlvo = n;
+            n = numeroCronometroSite(dados.jogoGuaranaTolerancia, 0, 2); if (n != null) cfg.cronometroTolerancia = n;
+            t = textoCronometroSite(dados.jogoGuaranaPremio); if (t) cfg.cronometroPremio = t;
+            n = inteiroCronometroSite(dados.jogoGuaranaChancesAvaliacao, 1, 20); if (n != null) cfg.cronometroChancesAvaliacao = n;
+            n = inteiroCronometroSite(dados.jogoGuaranaChancesPostou, 1, 20); if (n != null) cfg.cronometroChancesPostou = n;
+            if (typeof dados.jogoPizzaAtivo === 'boolean') cfg.pizzaGameAtivo = dados.jogoPizzaAtivo;
+            n = numeroCronometroSite(dados.jogoPizzaTempoAlvo, 1, 60); if (n != null) cfg.pizzaGameTempoAlvo = n;
+            n = numeroCronometroSite(dados.jogoPizzaTolerancia, 0, 2); if (n != null) cfg.pizzaGameTolerancia = n;
+            t = textoCronometroSite(dados.jogoPizzaPremio); if (t) cfg.pizzaGamePremio = t;
+            n = inteiroCronometroSite(dados.jogoPizzaChancesPostou, 1, 20); if (n != null) cfg.pizzaGameChancesPostou = n;
+            if (typeof dados.comboCronometroAtivo === 'boolean') cfg.promoCronometroAtiva = dados.comboCronometroAtivo;
+            n = inteiroCronometroSite(dados.comboCronometroSegundos, 10, 86400); if (n != null) cfg.promoTempoSegundos = n;
+            t = textoCronometroSite(dados.comboCronometroTexto, 120); if (t) cfg.promoCronometroTexto = t;
+            if (typeof dados.selfieAtiva === 'boolean') cfg.selfiePromoAtiva = dados.selfieAtiva;
+            ini = parseHoraCronometroSite(dados.selfieHoraInicio);
+            fim = parseHoraCronometroSite(dados.selfieHoraFim);
+            // Horário só muda em par válido (fim depois do início, no
+            // mesmo dia): um campo inválido não quebra a promoção.
+            if (ini != null && fim != null && fim > ini) {
+                cfg.selfiePromoInicioMinutos = ini;
+                cfg.selfiePromoFimMinutos = fim;
+                cfg.selfiePromoHoraInicio = Math.floor(ini / 60);
+                cfg.selfiePromoHoraFim = Math.floor(fim / 60);
+            }
+            t = textoCronometroSite(dados.selfiePremio); if (t) cfg.selfiePremio = t;
+            if (typeof dados.selfieInstagram === 'string') {
+                var ig = dados.selfieInstagram.trim().replace(/^@+/, '');
+                if (/^[A-Za-z0-9._]{1,30}$/.test(ig)) cfg.selfieInstagram = '@' + ig;
+            }
+            return cfg;
+        }
+        var _comboCronometroAtivoAnterior = null;
+        function atualizarCronometrosSite() {
+            try {
+                var setTxt = function(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; };
+                var setCls = function(cls, txt) { document.querySelectorAll('.' + cls).forEach(function(el) { el.textContent = txt; }); };
+                var alvoG = Number(CONFIG.cronometroTempoAlvo) || 10;
+                var alvoP = Number(CONFIG.pizzaGameTempoAlvo) || 10;
+                var premioG = CONFIG.cronometroPremio || 'Guaraná 1,5L';
+                var premioP = CONFIG.pizzaGamePremio || 'Pizza Grande Tradicional';
+                var chancesAval = CONFIG.cronometroChancesAvaliacao || 2;
+                var chancesPostG = CONFIG.cronometroChancesPostou || 2;
+                var chancesPostP = CONFIG.pizzaGameChancesPostou || 3;
+                var ig = CONFIG.selfieInstagram || '@pizzariaperfect';
+                // Jogo do Guaraná (não mexe nos textos durante a jogada)
+                var btnG = document.getElementById('cronoFloatBtn');
+                if (btnG) btnG.style.display = CONFIG.cronometroJogoAtivo ? '' : 'none';
+                if (!CONFIG.cronometroJogoAtivo && !window._cronoJogadaRodando) {
+                    var ovG = document.getElementById('cronoModalOverlay');
+                    if (ovG) ovG.classList.remove('crono-open');
+                }
+                if (!window._cronoJogadaRodando) {
+                    setTxt('cronoAlvoTexto', alvoG.toFixed(2));
+                    setTxt('cronoAlvoAvaliar', String(alvoG).replace('.', ','));
+                    setTxt('cronoPremioIntro', premioG);
+                    setTxt('cronoPremioGanhou', premioG);
+                    setTxt('cronoPremioEscolhaTexto', 'Escolha sua pizza que vai junto com o prêmio (' + premioG + '):');
+                    setTxt('cronoFloatTexto', 'GANHE: ' + premioG.toUpperCase());
+                    setCls('crono-chances-avaliacao', '+' + chancesAval + (chancesAval === 1 ? ' chance' : ' chances'));
+                    setCls('crono-chances-avaliacao-btn', '3. Liberar ' + chancesAval + (chancesAval === 1 ? ' chance' : ' chances'));
+                    setCls('crono-chances-postou', '+' + chancesPostG + (chancesPostG === 1 ? ' chance' : ' chances'));
+                    setCls('crono-chances-postou-btn', '3. Liberar ' + chancesPostG + (chancesPostG === 1 ? ' chance' : ' chances'));
+                }
+                // Jogo da Pizza
+                var btnP = document.getElementById('pzFloatBtn');
+                if (btnP) btnP.style.display = CONFIG.pizzaGameAtivo ? '' : 'none';
+                var bannerP = document.getElementById('pzBanner');
+                if (bannerP) {
+                    if (!CONFIG.pizzaGameAtivo) { bannerP.style.display = 'none'; bannerP.classList.remove('pz-banner-show'); }
+                    else {
+                        bannerP.style.display = '';
+                        var fechou = false;
+                        try { fechou = sessionStorage.getItem('__pz_banner_fechado_v1__') === '1'; } catch (e) {}
+                        if (!fechou) bannerP.classList.add('pz-banner-show');
+                    }
+                }
+                if (!CONFIG.pizzaGameAtivo && !window._pzJogadaRodando) {
+                    var ovP = document.getElementById('pzModalOverlay');
+                    if (ovP) ovP.classList.remove('crono-open');
+                }
+                if (!window._pzJogadaRodando) {
+                    setTxt('pzAlvoTexto', alvoP.toFixed(2));
+                    setTxt('pzBannerAlvo', alvoP.toFixed(2) + 's');
+                    setTxt('pzTituloDesafio', 'Desafio dos ' + String(alvoP).replace('.', ',') + ' Segundos');
+                    setTxt('pzPremioIntro', premioP + ' GRÁTIS');
+                    setTxt('pzPremioGanhou', premioP + ' GRÁTIS');
+                    setTxt('pzFloatTexto', 'GANHE: ' + premioP.toUpperCase());
+                    setCls('pz-chances-postou', '+' + chancesPostP + (chancesPostP === 1 ? ' chance' : ' chances'));
+                    setCls('pz-chances-postou-btn', '5. Liberar +' + chancesPostP + (chancesPostP === 1 ? ' chance' : ' chances'));
+                }
+                setCls('instagram-arroba-site', ig);
+                // Foto selfie: textos sempre da configuração atual
+                var iniMin = (CONFIG.selfiePromoInicioMinutos != null) ? CONFIG.selfiePromoInicioMinutos : ((CONFIG.selfiePromoHoraInicio || 7) * 60);
+                var fimMin = (CONFIG.selfiePromoFimMinutos != null) ? CONFIG.selfiePromoFimMinutos : ((CONFIG.selfiePromoHoraFim || 22) * 60);
+                setTxt('selfiePremioBanner', (CONFIG.selfiePremio || 'Guaraná Antarctica 1,5L') + ' GRÁTIS');
+                setTxt('selfiePremioModal', '🥤 ' + (CONFIG.selfiePremio || 'Guaraná Antarctica 1,5L') + ' GRÁTIS');
+                setTxt('selfieHorarioInfo', 'Válida hoje das ' + formatarHoraCronometroSite(iniMin) + ' às ' + formatarHoraCronometroSite(fimMin));
+                if (typeof window._atualizarSelfiePromo === 'function') window._atualizarSelfiePromo();
+                else if (!CONFIG.selfiePromoAtiva) {
+                    var bS = document.getElementById('selfieBanner');
+                    if (bS) bS.classList.remove('visible');
+                }
+                // Combo Família: desligar esconde só a contagem e a
+                // bola; o combo continua vendendo pelo banner/modal.
+                setTxt('promoUrgencyText', CONFIG.promoCronometroTexto || '⚡ Corra! Essa oferta está acabando!');
+                var secao = document.getElementById('promoTimerSection');
+                var bola = document.getElementById('promoFloatBall');
+                var corpo = document.getElementById('promoBody');
+                var expirado = document.getElementById('promoExpired');
+                if (!CONFIG.promoCronometroAtiva) {
+                    try {
+                        if (typeof AppState !== 'undefined' && AppState.promoTimer) {
+                            if (AppState.promoTimer.intervalId) clearInterval(AppState.promoTimer.intervalId);
+                            AppState.promoTimer.isRunning = false;
+                        }
+                    } catch (e) {}
+                    if (secao) secao.style.display = 'none';
+                    if (bola) bola.style.display = 'none';
+                    if (corpo) corpo.style.display = '';
+                    if (expirado) expirado.classList.remove('show');
+                } else {
+                    var religou = (_comboCronometroAtivoAnterior === false);
+                    if (secao && !(typeof AppState !== 'undefined' && AppState.promoTimer && AppState.promoTimer.isExpired)) secao.style.display = '';
+                    if (religou) {
+                        var fimSalvo = 0;
+                        try { fimSalvo = parseInt(localStorage.getItem('promo_end_time') || '0', 10) || 0; } catch (e) {}
+                        if (fimSalvo > Date.now() && typeof initPromoTimer === 'function') initPromoTimer();
+                        else if (typeof startNewPromoTimer === 'function') startNewPromoTimer();
+                    }
+                }
+                _comboCronometroAtivoAnterior = !!CONFIG.promoCronometroAtiva;
+            } catch (e) { console.warn('[Cronômetros] Atualização falhou:', e); }
+        }
+        window._testeCronometrosSite = {
+            padroes: padroesCronometrosSite,
+            aplicar: aplicarConfigCronometrosDados,
+            parseHora: parseHoraCronometroSite,
+            formatarHora: formatarHoraCronometroSite,
+            formatarDuracaoSelfie: formatarDuracaoSelfieSite,
+            selfieSegundosRestantes: selfieSegundosRestantesSite
+        };
         var _configLojaAplicada = false;
         function aplicarConfigLoja(dados) {
             if (!dados || typeof dados !== 'object') return;
@@ -8819,6 +9042,8 @@
                 banner.classList.remove('show');
             }
             _configLojaAplicada = true;
+            aplicarConfigCronometrosDados(CONFIG, dados);
+            atualizarCronometrosSite();
             if (typeof atualizarConviteUI === 'function') atualizarConviteUI();
             if (typeof atualizarCupomUI === 'function') atualizarCupomUI();
         }
@@ -9045,6 +9270,7 @@
         applyConfig();
         initFidelity(); // Inicializar fidelidade
         initPromoTimer(); // Inicializar cronômetro de promoção - NOVO
+        atualizarCronometrosSite();
         syncOrderHistoryPrices(); // Sincronizar preços do histórico com cardápio atual - NOVO
         checkOpeningHours();
         loadSavedData();
@@ -9235,7 +9461,15 @@
     // SISTEMA DE PROMOÇÃO COM CRONÔMETRO PERSISTENTE - NOVO
     // ==========================================
     function initPromoTimer() {
-        if (!CONFIG.promoCronometroAtiva) return;
+        if (!CONFIG.promoCronometroAtiva) {
+            var bolaOff = document.getElementById('promoFloatBall');
+            if (bolaOff) bolaOff.style.display = 'none';
+            var secaoOff = document.getElementById('promoTimerSection');
+            if (secaoOff) secaoOff.style.display = 'none';
+            return;
+        }
+        var secaoOn = document.getElementById('promoTimerSection');
+        if (secaoOn) secaoOn.style.display = '';
         
         // Verificar se já existe um cronômetro ativo no localStorage
         const savedEndTime = localStorage.getItem('promo_end_time');
@@ -9280,7 +9514,12 @@
         
         // Salvar no localStorage
         localStorage.setItem('promo_end_time', endTime.toString());
-        
+        var secaoNova = document.getElementById('promoTimerSection');
+        if (secaoNova) secaoNova.style.display = '';
+        var corpoNovo = document.getElementById('promoBody');
+        if (corpoNovo) corpoNovo.style.display = '';
+        var expNovo = document.getElementById('promoExpired');
+        if (expNovo) expNovo.classList.remove('show');
         showPromoFloatBall();
     }
     
@@ -9309,6 +9548,17 @@
     }
     
     function openPromoModal() {
+        if (!CONFIG.promoCronometroAtiva) {
+            // Cronômetro desligado: sem contagem nem expiração,
+            // mas o Combo Família continua vendendo normalmente.
+            document.getElementById('promoTimerSection').style.display = 'none';
+            document.getElementById('promoBody').style.display = '';
+            document.getElementById('promoExpired').classList.remove('show');
+            document.getElementById('promoModalOverlay').classList.add('active');
+            document.body.style.overflow = 'hidden';
+            return;
+        }
+        document.getElementById('promoTimerSection').style.display = '';
         if (AppState.promoTimer.isExpired) {
             showToast('⏰ Essa oferta expirou! Aguarde a próxima.', 'error');
             return;
@@ -9397,8 +9647,8 @@
         // NÃO parar o cronômetro - ele continua rodando em background!
         // Apenas pausar a atualização visual se necessário
         
-        // Salvar timestamp de quando fechou (para intervalo de 1 hora entre promoções)
-        localStorage.setItem('promo_last_closed', Date.now().toString());
+        // Salvar timestamp de quando fechou (para intervalo entre promoções)
+        if (CONFIG.promoCronometroAtiva) localStorage.setItem('promo_last_closed', Date.now().toString());
     }
     
     function waitForNextPromo() {
@@ -15967,8 +16217,13 @@ function closeLastOrdersModal() {
             const m = now.getMinutes();
             const s = now.getSeconds();
             const curSec = h * 3600 + m * 60 + s;
-            const startSec = CONFIG.selfiePromoHoraInicio * 3600;
-            const endSec   = CONFIG.selfiePromoHoraFim   * 3600;
+            const iniMin = (CONFIG.selfiePromoInicioMinutos != null) ? CONFIG.selfiePromoInicioMinutos : (CONFIG.selfiePromoHoraInicio * 60);
+            const fimMin = (CONFIG.selfiePromoFimMinutos != null) ? CONFIG.selfiePromoFimMinutos : (CONFIG.selfiePromoHoraFim * 60);
+            if (typeof selfieSegundosRestantesSite === 'function') {
+                return selfieSegundosRestantesSite(iniMin, fimMin, curSec);
+            }
+            const startSec = iniMin * 60;
+            const endSec   = fimMin * 60;
             if (curSec >= startSec && curSec < endSec) {
                 return endSec - curSec;
             }
@@ -15976,13 +16231,21 @@ function closeLastOrdersModal() {
         }
 
         function formatSelfieTime(secs) {
-            const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+            if (typeof formatarDuracaoSelfieSite === 'function') return formatarDuracaoSelfieSite(secs);
+            const h = Math.floor(secs / 3600);
+            const mm = String(Math.floor((secs % 3600) / 60)).padStart(2, '0');
             const ss = String(secs % 60).padStart(2, '0');
-            return `${mm}:${ss}`;
+            return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
         }
 
         function updateSelfieBanner() {
-            if (!CONFIG.selfiePromoAtiva) return;
+            if (!CONFIG.selfiePromoAtiva) {
+                const bannerOff = document.getElementById('selfieBanner');
+                if (bannerOff) bannerOff.classList.remove('visible');
+                const overlayOff = document.getElementById('selfiePromoModal');
+                if (overlayOff && overlayOff.classList.contains('active')) closeSelfiePromoModal();
+                return;
+            }
             const secsLeft = getSelfieSecondsLeft();
             const banner   = document.getElementById('selfieBanner');
             const bannerTimer = document.getElementById('selfieTimerBanner');
@@ -16009,6 +16272,7 @@ function closeLastOrdersModal() {
         }
 
         window.openSelfiePromoModal = function() {
+            if (!CONFIG.selfiePromoAtiva || getSelfieSecondsLeft() <= 0) { updateSelfieBanner(); return; }
             const overlay = document.getElementById('selfiePromoModal');
             if (!overlay) return;
             overlay.style.display = 'flex';
@@ -16037,10 +16301,12 @@ function closeLastOrdersModal() {
 
         // Inicializar
         function initSelfiePromo() {
-            if (!CONFIG.selfiePromoAtiva) return;
+            // Intervalo sempre ligado: se o dono ligar/desligar ou
+            // mudar o horário no PDV, o site acompanha ao vivo.
             updateSelfieBanner();
-            selfieIntervalId = setInterval(updateSelfieBanner, 1000);
+            if (!selfieIntervalId) selfieIntervalId = setInterval(updateSelfieBanner, 1000);
         }
+        window._atualizarSelfiePromo = updateSelfieBanner;
 
         initSelfiePromo();
         window.openSelfiePromoModal  = window.openSelfiePromoModal;
@@ -17279,7 +17545,7 @@ function closeLastOrdersModal() {
             return {
                 guarana: {
                     ciclo: String(g.ciclo || ''), chances: Math.max(0, parseInt(g.chances, 10) || 0),
-                    premioGanho: !!g.premioGanho, premioCodigo: g.premioCodigo || null,
+                    premioGanho: !!g.premioGanho, premioCodigo: g.premioCodigo || null, premioTexto: g.premioTexto || null,
                     rodada: parseInt(g.rodada, 10) || 0, versao: parseInt(g.versao, 10) || 0,
                     avaliacaoUsada: (function() { try { return localStorage.getItem('__crono_avaliacao_vitalicia__') === '1'; } catch (e) { return false; } })(),
                     postouUsado: (function() { try { return localStorage.getItem('__crono_postou_vitalicio__') === '1'; } catch (e) { return false; } })(),
@@ -17287,7 +17553,7 @@ function closeLastOrdersModal() {
                 },
                 pizza: {
                     ciclo: String(p.ciclo || ''), chances: Math.max(0, parseInt(p.chances, 10) || 0),
-                    premioGanho: !!p.premioGanho, premioCodigo: p.premioCodigo || null,
+                    premioGanho: !!p.premioGanho, premioCodigo: p.premioCodigo || null, premioTexto: p.premioTexto || null,
                     rodada: parseInt(p.rodada, 10) || 0, versao: parseInt(p.versao, 10) || 0,
                     sorteUsados: hashesUsadosLocais('__pz_codigos_sorte_usados__'),
                     postouUsados: hashesUsadosLocais('__pz_codigos_postou_usados__'),
@@ -17322,6 +17588,7 @@ function closeLastOrdersModal() {
                         (b.chances == null ? padraoChances : Math.max(0, parseInt(b.chances,10)||0))),
                     premioGanho: !!(a.premioGanho || b.premioGanho),
                     premioCodigo: a.premioCodigo || b.premioCodigo || null,
+                    premioTexto: a.premioTexto || b.premioTexto || null,
                     rodada: parseInt(a.rodada,10)||0, versao: parseInt(a.versao,10)||0
                 };
             }
@@ -17330,6 +17597,7 @@ function closeLastOrdersModal() {
                 chances: Math.max(0, parseInt(vencedor.chances, 10) || 0),
                 premioGanho: !!vencedor.premioGanho,
                 premioCodigo: vencedor.premioGanho ? (vencedor.premioCodigo || null) : null,
+                premioTexto: vencedor.premioGanho ? (vencedor.premioTexto || null) : null,
                 rodada: Math.max(parseInt(a.rodada,10)||0, parseInt(b.rodada,10)||0),
                 versao: Math.max(parseInt(a.versao,10)||0, parseInt(b.versao,10)||0)
             };
@@ -17352,7 +17620,7 @@ function closeLastOrdersModal() {
             try {
                 localStorage.setItem('__crono_state_v1__', JSON.stringify({
                     chances: s.guarana.chances, premioGanho: s.guarana.premioGanho,
-                    premioCodigo: s.guarana.premioCodigo || null, ciclo: s.guarana.ciclo,
+                    premioCodigo: s.guarana.premioCodigo || null, premioTexto: s.guarana.premioTexto || null, ciclo: s.guarana.ciclo,
                     rodada: s.guarana.rodada || 0, versao: s.guarana.versao || 0
                 }));
                 if (s.guarana.avaliacaoUsada) localStorage.setItem('__crono_avaliacao_vitalicia__', '1');
@@ -17360,7 +17628,7 @@ function closeLastOrdersModal() {
                 localStorage.setItem('__crono_codigos_postou_usados__', JSON.stringify(s.guarana.postouUsados || []));
                 localStorage.setItem('__pz_state_v1__', JSON.stringify({
                     chances: s.pizza.chances, premioGanho: s.pizza.premioGanho,
-                    premioCodigo: s.pizza.premioCodigo || null, ciclo: s.pizza.ciclo,
+                    premioCodigo: s.pizza.premioCodigo || null, premioTexto: s.pizza.premioTexto || null, ciclo: s.pizza.ciclo,
                     rodada: s.pizza.rodada || 0, versao: s.pizza.versao || 0
                 }));
                 localStorage.setItem('__pz_codigos_sorte_usados__', JSON.stringify(s.pizza.sorteUsados || []));
@@ -17521,11 +17789,11 @@ function closeLastOrdersModal() {
             enfileirarJogo({ tipo: 'evento', id: id, dados: dados });
             return { resultado: r, eventoId: id };
         }
-        function criarPremio(jogo, tempo, play, resultadoId, codigo) {
+        function criarPremio(jogo, tempo, play, resultadoId, codigo, premioTexto) {
             codigo = codigo || gerarCodigoPremioJogo();
             var dados = {
                 jogo: jogo,
-                premio: jogo === 'pizza' ? 'Pizza Grande Tradicional' : 'Guaraná 1,5L',
+                premio: premioTexto || (jogo === 'pizza' ? (CONFIG.pizzaGamePremio || 'Pizza Grande Tradicional') : (CONFIG.cronometroPremio || 'Guaraná 1,5L')),
                 tempo: Math.round((Number(tempo) || 0) * 100) / 100,
                 status: 'aguardando',
                 sessao: play ? play.sessao : idAleatorioJogo(16)
@@ -17724,12 +17992,16 @@ function closeLastOrdersModal() {
 
         var cronoState = cronoLerEstado();
         var cronoJogadaAtual = null;
+        var cronoRegraJogada = null;
         var cronoRodando = false;
         var cronoInicioTs = null;
         var cronoFrame = null;
 
         function cronoAlvo() { return (CONFIG.cronometroTempoAlvo || 10); }
-        function cronoTolerancia() { return (CONFIG.cronometroTolerancia != null ? CONFIG.cronometroTolerancia : 0.15); }
+        function cronoTolerancia() { return (CONFIG.cronometroTolerancia != null ? CONFIG.cronometroTolerancia : 0); }
+        function cronoPremioTexto() { return CONFIG.cronometroPremio || 'Guaraná 1,5L'; }
+        function cronoChancesAvaliacao() { return CONFIG.cronometroChancesAvaliacao || 2; }
+        function cronoChancesPostou() { return CONFIG.cronometroChancesPostou || 2; }
 
         function cronoMostrarView(id) {
             ['cronoViewJogo', 'cronoViewAvaliar', 'cronoViewPostou', 'cronoViewFim', 'cronoViewGanhou'].forEach(function(v) {
@@ -17751,6 +18023,9 @@ function closeLastOrdersModal() {
 
             if (cronoState.premioGanho) {
                 window._cronoPremioCodigo = cronoState.premioCodigo || window._cronoPremioCodigo || null;
+                window._cronoPremioTexto = cronoState.premioTexto || window._cronoPremioTexto || cronoPremioTexto();
+                var premioGanhouEl = document.getElementById('cronoPremioGanhou');
+                if (premioGanhouEl) premioGanhouEl.textContent = window._cronoPremioTexto;
                 var codEl = document.getElementById('cronoPremioCodigo');
                 if (codEl) codEl.innerHTML = window._cronoPremioCodigo
                     ? '🏆 Código do prêmio: <strong>' + window._cronoPremioCodigo + '</strong><br>Mostre este código ao atendente para conferir. Se ele não aparecer para o atendente, mostre esta tela.'
@@ -17774,7 +18049,7 @@ function closeLastOrdersModal() {
                 if (a) a.href = link;
 
                 var numero = (CONFIG.whatsappNumero || '').replace(/\D/g, '');
-                var msg = encodeURIComponent(CONFIG.cronometroMensagemWhatsApp || 'Quero o código para ganhar mais 2 chances no Jogo do Cronômetro');
+                var msg = encodeURIComponent('Olá! Avaliei a pizzaria com 5 estrelas no Google Maps 🌟 e quero o código para ganhar mais ' + cronoChancesAvaliacao() + ' chances no Jogo do Cronômetro 🎯');
                 var wa = document.getElementById('cronoLinkWhats');
                 if (wa) wa.href = numero ? ('https://wa.me/' + numero + '?text=' + msg) : '#';
 
@@ -17786,7 +18061,7 @@ function closeLastOrdersModal() {
                 cronoMostrarView('cronoViewAvaliar');
             } else if (!cronoPostouJaUsadoAlgumDia()) {
                 var numeroP = (CONFIG.whatsappNumero || '').replace(/\D/g, '');
-                var msgP = encodeURIComponent(CONFIG.cronometroMensagemWhatsAppPostou || 'Quero o código para ganhar mais 2 chances no Jogo do Cronômetro');
+                var msgP = encodeURIComponent('Olá! Postei no Instagram e marquei ' + (CONFIG.selfieInstagram || '@pizzariaperfect') + ' 📸 e quero o código para ganhar mais ' + cronoChancesPostou() + ' chances no Jogo do Cronômetro 🎯');
                 var waP = document.getElementById('cronoLinkWhatsPostou');
                 if (waP) waP.href = numeroP ? ('https://wa.me/' + numeroP + '?text=' + msgP) : '#';
 
@@ -17828,6 +18103,8 @@ function closeLastOrdersModal() {
         window.cronoIniciar = function() {
             if (cronoRodando || cronoState.chances <= 0 || cronoState.premioGanho) return;
             try { cronoJogadaAtual = JogosAntiBurla.registrarJogando('guarana'); } catch (e) { cronoJogadaAtual = null; }
+            cronoRegraJogada = { alvo: cronoAlvo(), tolerancia: cronoTolerancia(), premio: cronoPremioTexto() };
+            window._cronoJogadaRodando = true;
             cronoRodando = true;
             cronoInicioTs = performance.now();
             var btnIniciar = document.getElementById('cronoBtnIniciar');
@@ -17847,6 +18124,7 @@ function closeLastOrdersModal() {
 
         function cronoPararLoop() {
             cronoRodando = false;
+            window._cronoJogadaRodando = false;
             if (cronoFrame) cancelAnimationFrame(cronoFrame);
         }
 
@@ -17860,23 +18138,26 @@ function closeLastOrdersModal() {
             // Compara pelo valor exibido (2 casas decimais), que é o que o cliente vê no cronômetro.
             // Com tolerância 0, só ganha quem parar exatamente em cima do alvo (ex: 10.00s).
             var elapsedArredondado = parseFloat(elapsed.toFixed(2));
-            var alvoArredondado = parseFloat(cronoAlvo().toFixed(2));
+            var regra = cronoRegraJogada || { alvo: cronoAlvo(), tolerancia: cronoTolerancia(), premio: cronoPremioTexto() };
+            var alvoArredondado = parseFloat(regra.alvo.toFixed(2));
             var diff = Math.abs(elapsedArredondado - alvoArredondado);
-            if (diff <= cronoTolerancia() + 0.0001) {
+            if (diff <= regra.tolerancia + 0.0001) {
                 cronoState.premioGanho = true;
+                cronoState.premioTexto = regra.premio;
+                window._cronoPremioTexto = regra.premio;
                 cronoState.premioCodigo = JogosAntiBurla.gerarCodigoPremio();
                 window._cronoPremioCodigo = cronoState.premioCodigo;
                 cronoSalvarEstado(cronoState);
                 window._cronoGanhouPremio = true;
-                var regCrono = JogosAntiBurla.registrarResultado('guarana', cronoJogadaAtual, elapsedArredondado, cronoAlvo(), cronoTolerancia(), cronoState.premioCodigo);
-                JogosAntiBurla.criarPremio('guarana', elapsedArredondado, cronoJogadaAtual, regCrono.eventoId, cronoState.premioCodigo);
+                var regCrono = JogosAntiBurla.registrarResultado('guarana', cronoJogadaAtual, elapsedArredondado, regra.alvo, regra.tolerancia, cronoState.premioCodigo);
+                JogosAntiBurla.criarPremio('guarana', elapsedArredondado, cronoJogadaAtual, regCrono.eventoId, cronoState.premioCodigo, regra.premio);
                 cronoJogadaAtual = null;
                 cronoDispararConfetes();
                 setTimeout(function() { cronoAtualizarTela(); }, 250);
             } else {
                 cronoState.chances = Math.max(0, cronoState.chances - 1);
                 cronoSalvarEstado(cronoState);
-                try { JogosAntiBurla.registrarResultado('guarana', cronoJogadaAtual, elapsedArredondado, cronoAlvo(), cronoTolerancia(), null); } catch (e) {}
+                try { JogosAntiBurla.registrarResultado('guarana', cronoJogadaAtual, elapsedArredondado, regra.alvo, regra.tolerancia, null); } catch (e) {}
                 cronoJogadaAtual = null;
                 setTimeout(function() { cronoAtualizarTela(); }, 600);
             }
@@ -17885,12 +18166,14 @@ function closeLastOrdersModal() {
         // Vitória pelo código mestre de teste (conferido por hash).
         function cronoTestarVitoria() {
             cronoState.premioGanho = true;
+            cronoState.premioTexto = cronoPremioTexto();
+            window._cronoPremioTexto = cronoState.premioTexto;
             cronoState.premioCodigo = JogosAntiBurla.gerarCodigoPremio();
             window._cronoPremioCodigo = cronoState.premioCodigo;
             cronoSalvarEstado(cronoState);
             window._cronoGanhouPremio = true;
             var regTeste = JogosAntiBurla.registrarResultado('guarana', null, cronoAlvo(), cronoAlvo(), cronoTolerancia(), cronoState.premioCodigo, true);
-            JogosAntiBurla.criarPremio('guarana', cronoAlvo(), null, regTeste.eventoId, cronoState.premioCodigo);
+            JogosAntiBurla.criarPremio('guarana', cronoAlvo(), null, regTeste.eventoId, cronoState.premioCodigo, cronoState.premioTexto);
             cronoDispararConfetes();
             setTimeout(function() { cronoAtualizarTela(); }, 250);
         }
@@ -17931,7 +18214,7 @@ function closeLastOrdersModal() {
                 }
                 if (erro) erro.style.display = 'none';
                 cronoMarcarAvaliacaoUsadaParaSempre();
-                cronoState.chances = 2;
+                cronoState.chances = cronoChancesAvaliacao();
                 cronoSalvarEstado(cronoState);
                 cronoResetDisplay();
                 cronoAtualizarTela();
@@ -17968,7 +18251,7 @@ function closeLastOrdersModal() {
                 if (erro) erro.style.display = 'none';
                 cronoMarcarCodigoPostouUsado(res.hash);
                 cronoMarcarPostouUsadoParaSempre();
-                cronoState.chances = 2;
+                cronoState.chances = cronoChancesPostou();
                 cronoSalvarEstado(cronoState);
                 cronoResetDisplay();
                 cronoAtualizarTela();
@@ -17982,6 +18265,7 @@ function closeLastOrdersModal() {
             if (cronoState.premioGanho) {
                 cronoState.premioGanho = false;
                 cronoState.premioCodigo = null;
+                cronoState.premioTexto = null;
                 cronoState.chances = 0;
                 cronoState.rodada = (parseInt(cronoState.rodada, 10) || 0) + 1;
                 cronoSalvarEstado(cronoState);
@@ -18061,18 +18345,14 @@ function closeLastOrdersModal() {
                     if (e.target === overlay) cronoFecharModal();
                 });
             }
-            // Esconde o botão flutuante se o jogo estiver desativado no CONFIG
-            if (!CONFIG.cronometroJogoAtivo) {
-                var btn = document.getElementById('cronoFloatBtn');
-                if (btn) btn.style.display = 'none';
-            }
+            if (typeof atualizarCronometrosSite === 'function') atualizarCronometrosSite();
             // Patch na mensagem do WhatsApp para avisar sobre o brinde ganho no jogo
             if (typeof construirMensagemWhatsApp === 'function') {
                 var _orig = construirMensagemWhatsApp;
                 window.construirMensagemWhatsApp = function() {
                     var msg = _orig.apply(this, arguments);
                     if (window._cronoGanhouPremio) {
-                        msg += encodeURIComponent('\n\n🏆 *Prêmio do jogo: Guaraná 1,5L*' + (window._cronoPremioCodigo ? ' — código ' + window._cronoPremioCodigo : ' — conferir a tela do cliente') + ' (cliente acertou os 10 segundos)!');
+                        msg += encodeURIComponent('\n\n🏆 *Prêmio do jogo: ' + (window._cronoPremioTexto || cronoPremioTexto()) + '*' + (window._cronoPremioCodigo ? ' — código ' + window._cronoPremioCodigo : ' — conferir a tela do cliente') + ' (cliente acertou o cronômetro)!');
                     }
                     return msg;
                 };
@@ -18217,12 +18497,15 @@ function closeLastOrdersModal() {
 
         var pzState = pzLerEstado();
         var pzJogadaAtual = null;
+        var pzRegraJogada = null;
         var pzRodando = false;
         var pzInicioTs = null;
         var pzFrame = null;
 
         function pzAlvo() { return (CONFIG.pizzaGameTempoAlvo || 10); }
         function pzTolerancia() { return (CONFIG.pizzaGameTolerancia != null ? CONFIG.pizzaGameTolerancia : 0); }
+        function pzPremioTexto() { return CONFIG.pizzaGamePremio || 'Pizza Grande Tradicional'; }
+        function pzChancesPostou() { return CONFIG.pizzaGameChancesPostou || 3; }
 
         function pzMostrarView(id) {
             ['pzViewJogo', 'pzViewSemChance', 'pzViewGanhou'].forEach(function(v) {
@@ -18242,6 +18525,9 @@ function closeLastOrdersModal() {
 
             if (pzState.premioGanho) {
                 window._pzPremioCodigo = pzState.premioCodigo || window._pzPremioCodigo || null;
+                window._pzPremioTexto = pzState.premioTexto || window._pzPremioTexto || pzPremioTexto();
+                var premioGanhouPzEl = document.getElementById('pzPremioGanhou');
+                if (premioGanhouPzEl) premioGanhouPzEl.textContent = window._pzPremioTexto + ' GRÁTIS';
                 var codElPz = document.getElementById('pzPremioCodigo');
                 if (codElPz) codElPz.innerHTML = window._pzPremioCodigo
                     ? '🏆 Código do prêmio: <strong>' + window._pzPremioCodigo + '</strong><br>Mostre este código ao atendente para conferir. Se ele não aparecer para o atendente, mostre esta tela.'
@@ -18273,7 +18559,7 @@ function closeLastOrdersModal() {
                 var blocoPostou = document.getElementById('pzPostouBloco');
                 if (blocoPostou) blocoPostou.style.display = 'block';
                 var numeroP = (CONFIG.whatsappNumero || '').replace(/\D/g, '');
-                var msgP = encodeURIComponent(CONFIG.pizzaGameMensagemWhatsAppPostou || 'Quero o código para ganhar mais 3 chances no Jogo da Pizza Grátis');
+                var msgP = encodeURIComponent('Olá! Compartilhei uma foto de vocês no meu Story e marquei ' + (CONFIG.selfieInstagram || '@pizzariaperfect') + ' 📸 e quero o código para ganhar mais ' + pzChancesPostou() + ' chances no Jogo da Pizza Grátis 🍕');
                 var waP = document.getElementById('pzLinkWhatsPostou');
                 if (waP) waP.href = numeroP ? ('https://wa.me/' + numeroP + '?text=' + msgP) : '#';
 
@@ -18313,6 +18599,8 @@ function closeLastOrdersModal() {
         window.pzIniciar = function() {
             if (pzRodando || pzState.chances <= 0 || pzState.premioGanho) return;
             try { pzJogadaAtual = JogosAntiBurla.registrarJogando('pizza'); } catch (e) { pzJogadaAtual = null; }
+            pzRegraJogada = { alvo: pzAlvo(), tolerancia: pzTolerancia(), premio: pzPremioTexto() };
+            window._pzJogadaRodando = true;
             pzRodando = true;
             pzInicioTs = performance.now();
             var btnIniciar = document.getElementById('pzBtnIniciar');
@@ -18332,6 +18620,7 @@ function closeLastOrdersModal() {
 
         function pzPararLoop() {
             pzRodando = false;
+            window._pzJogadaRodando = false;
             if (pzFrame) cancelAnimationFrame(pzFrame);
         }
 
@@ -18344,25 +18633,28 @@ function closeLastOrdersModal() {
 
             // Compara pelo valor exibido (2 casas decimais). Com tolerância 0, só ganha quem cravar exatamente o alvo (ex: 10.00s).
             var elapsedArredondado = parseFloat(elapsed.toFixed(2));
-            var alvoArredondado = parseFloat(pzAlvo().toFixed(2));
+            var regra = pzRegraJogada || { alvo: pzAlvo(), tolerancia: pzTolerancia(), premio: pzPremioTexto() };
+            var alvoArredondado = parseFloat(regra.alvo.toFixed(2));
             var diff = Math.abs(elapsedArredondado - alvoArredondado);
-            if (diff <= pzTolerancia() + 0.0001) {
+            if (diff <= regra.tolerancia + 0.0001) {
                 // Ganhou: encerra as outras chances do dia (mesmo se ele tinha mais pizzas/códigos acumulados).
                 pzState.premioGanho = true;
+                pzState.premioTexto = regra.premio;
+                window._pzPremioTexto = regra.premio;
                 pzState.chances = 0;
                 pzState.premioCodigo = JogosAntiBurla.gerarCodigoPremio();
                 window._pzPremioCodigo = pzState.premioCodigo;
                 pzSalvarEstado(pzState);
                 window._pzGanhouPremio = true;
-                var regPz = JogosAntiBurla.registrarResultado('pizza', pzJogadaAtual, elapsedArredondado, pzAlvo(), pzTolerancia(), pzState.premioCodigo);
-                JogosAntiBurla.criarPremio('pizza', elapsedArredondado, pzJogadaAtual, regPz.eventoId, pzState.premioCodigo);
+                var regPz = JogosAntiBurla.registrarResultado('pizza', pzJogadaAtual, elapsedArredondado, regra.alvo, regra.tolerancia, pzState.premioCodigo);
+                JogosAntiBurla.criarPremio('pizza', elapsedArredondado, pzJogadaAtual, regPz.eventoId, pzState.premioCodigo, regra.premio);
                 pzJogadaAtual = null;
                 pzDispararConfetes();
                 setTimeout(function() { pzAtualizarTela(); }, 250);
             } else {
                 pzState.chances = Math.max(0, pzState.chances - 1);
                 pzSalvarEstado(pzState);
-                try { JogosAntiBurla.registrarResultado('pizza', pzJogadaAtual, elapsedArredondado, pzAlvo(), pzTolerancia(), null); } catch (e) {}
+                try { JogosAntiBurla.registrarResultado('pizza', pzJogadaAtual, elapsedArredondado, regra.alvo, regra.tolerancia, null); } catch (e) {}
                 pzJogadaAtual = null;
                 setTimeout(function() { pzAtualizarTela(); }, 600);
             }
@@ -18371,13 +18663,15 @@ function closeLastOrdersModal() {
         // Vitória pelo código mestre de teste (conferido por hash).
         function pzTestarVitoria() {
             pzState.premioGanho = true;
+            pzState.premioTexto = pzPremioTexto();
+            window._pzPremioTexto = pzState.premioTexto;
             pzState.chances = 0;
             pzState.premioCodigo = JogosAntiBurla.gerarCodigoPremio();
             window._pzPremioCodigo = pzState.premioCodigo;
             pzSalvarEstado(pzState);
             window._pzGanhouPremio = true;
             var regTestePz = JogosAntiBurla.registrarResultado('pizza', null, pzAlvo(), pzAlvo(), pzTolerancia(), pzState.premioCodigo, true);
-            JogosAntiBurla.criarPremio('pizza', pzAlvo(), null, regTestePz.eventoId, pzState.premioCodigo);
+            JogosAntiBurla.criarPremio('pizza', pzAlvo(), null, regTestePz.eventoId, pzState.premioCodigo, pzState.premioTexto);
             pzDispararConfetes();
             setTimeout(function() { pzAtualizarTela(); }, 250);
         }
@@ -18448,7 +18742,7 @@ function closeLastOrdersModal() {
                 }
                 if (erro) erro.style.display = 'none';
                 pzMarcarCodigoPostouUsado(res.hash);
-                pzState.chances = (pzState.chances || 0) + 3;
+                pzState.chances = (pzState.chances || 0) + pzChancesPostou();
                 pzSalvarEstado(pzState);
                 pzResetDisplay();
                 pzAtualizarTela();
@@ -18462,6 +18756,7 @@ function closeLastOrdersModal() {
             if (pzState.premioGanho) {
                 pzState.premioGanho = false;
                 pzState.premioCodigo = null;
+                pzState.premioTexto = null;
                 pzState.chances = 0;
                 pzState.rodada = (parseInt(pzState.rodada, 10) || 0) + 1;
                 pzSalvarEstado(pzState);
@@ -18621,23 +18916,7 @@ function closeLastOrdersModal() {
                     if (e.target === overlay) pzFecharModal();
                 });
             }
-            // Esconde botão flutuante e banner se o jogo estiver desativado no CONFIG
-            if (!CONFIG.pizzaGameAtivo) {
-                var btn = document.getElementById('pzFloatBtn');
-                if (btn) btn.style.display = 'none';
-                var banner = document.getElementById('pzBanner');
-                if (banner) banner.style.display = 'none';
-                return;
-            }
-            // Mostra o banner (uma vez por sessão do navegador, fecha e não volta até recarregar depois de um tempo)
-            var jaFechou = false;
-            try { jaFechou = sessionStorage.getItem(PZ_BANNER_FECHADO_KEY) === '1'; } catch (e) {}
-            if (!jaFechou) {
-                var bannerEl = document.getElementById('pzBanner');
-                if (bannerEl) {
-                    setTimeout(function() { bannerEl.classList.add('pz-banner-show'); }, 400);
-                }
-            }
+            if (typeof atualizarCronometrosSite === 'function') atualizarCronometrosSite();
             // Patch na mensagem do WhatsApp: avisa sobre o prêmio ganho no jogo da pizza, e avisa quantos
             // Códigos da Sorte o cliente ganhou (1 por Pizza Grande) — a atendente manda o(s) código(s)
             // manualmente pelo WhatsApp, riscando da lista de códigos, igual já é feito no Jogo do Guaraná.
@@ -18647,9 +18926,9 @@ function closeLastOrdersModal() {
                     var qtdGrandes = pzContarPizzasGrandesNoCarrinho();
                     var msg = _origPz.apply(this, arguments);
                     if (window._pzGanhouPremio) {
-                        msg += encodeURIComponent('\n\n🏆 *Prêmio do jogo: Pizza Grande Tradicional*' + (window._pzPremioCodigo ? ' — código ' + window._pzPremioCodigo : ' — conferir a tela do cliente') + ' (cliente acertou os 10 segundos)!');
+                        msg += encodeURIComponent('\n\n🏆 *Prêmio do jogo: ' + (window._pzPremioTexto || pzPremioTexto()) + '*' + (window._pzPremioCodigo ? ' — código ' + window._pzPremioCodigo : ' — conferir a tela do cliente') + ' (cliente acertou o cronômetro)!');
                     }
-                    if (qtdGrandes > 0) {
+                    if (qtdGrandes > 0 && CONFIG.pizzaGameAtivo) {
                         // O(s) Código(s) da Sorte já vão na mensagem, numerados por TENTATIVA; cada código novo é único e registrado por hash na nuvem.
                         // A contagem é espelhada na nuvem pelo telefone/aparelho.
                         var info = pzGerarTentativas(qtdGrandes);
