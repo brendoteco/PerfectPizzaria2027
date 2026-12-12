@@ -8307,6 +8307,22 @@
                 </div>
             </div>
 
+            <div id="cupomCheckoutBox" style="display:none;border:2px solid #E67E22;border-radius:12px;padding:14px;margin:14px 0;background:rgba(230,126,34,.06);text-align:left;">
+                <div id="cupomFormBox">
+                    <label for="codigoCupomCheckout" style="font-weight:700;display:block;margin-bottom:6px;">🎟️ Cupom de desconto</label>
+                    <div style="display:flex;gap:8px;">
+                        <input type="text" id="codigoCupomCheckout" placeholder="Digite o código" maxlength="30" autocomplete="off" style="flex:1;min-width:0;box-sizing:border-box;padding:12px;border:1px solid #bbb;border-radius:9px;text-transform:uppercase;font-size:16px;" onkeydown="if(event.key==='Enter'){event.preventDefault();aplicarCupomCheckout();}">
+                        <button type="button" id="btnAplicarCupom" onclick="aplicarCupomCheckout()" style="background:#E67E22;color:#fff;border:none;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer;white-space:nowrap;">Aplicar</button>
+                    </div>
+                    <small style="display:block;margin-top:6px;color:var(--text-muted);">Tem um código de desconto? Digite aqui. Não acumula com o desconto de convite.</small>
+                    <div id="codigoCupomStatus" style="font-size:13px;margin-top:7px;"></div>
+                </div>
+                <div id="cupomAplicadoBox" style="display:none;">
+                    <strong id="cupomAplicadoTexto" style="color:#1E8449;"></strong>
+                    <button type="button" onclick="removerCupom()" style="margin-top:10px;background:#fff;color:#B03A2E;border:2px solid #B03A2E;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer;width:100%;">Remover cupom</button>
+                </div>
+            </div>
+
             <!-- ==========================================
                  CHECKBOX POSTOU NO INSTAGRAM
                  ========================================== -->
@@ -8751,6 +8767,7 @@
         // Firebase). Se o fetch falhar, valem os valores embutidos em
         // CONFIG. Depois de aplicar, os textos da promoção são
         // atualizados de novo.
+        var _configLojaAplicada = false;
         function aplicarConfigLoja(dados) {
             if (!dados || typeof dados !== 'object') return;
             if (typeof dados.whatsappNumero === 'string' && dados.whatsappNumero.replace(/\D/g, '').length >= 10) {
@@ -8780,7 +8797,9 @@
             } else if (banner) {
                 banner.classList.remove('show');
             }
+            _configLojaAplicada = true;
             if (typeof atualizarConviteUI === 'function') atualizarConviteUI();
+            if (typeof atualizarCupomUI === 'function') atualizarCupomUI();
         }
 
 
@@ -9076,8 +9095,21 @@
         
         const savedCupom = localStorage.getItem('pizzaria_cupom');
         if (savedCupom) {
-            AppState.cupomAplicado = JSON.parse(savedCupom);
+            try {
+                const cupomSalvo = JSON.parse(savedCupom);
+                // Só guarda o formato esperado; se continua valendo
+                // (ativo + mesmo código) quem decide é atualizarCupomUI
+                // quando a configuração publicada chegar.
+                if (cupomSalvo && typeof cupomSalvo.codigo === 'string' && cupomSalvo.codigo.trim()) {
+                    AppState.cupomAplicado = cupomSalvo;
+                } else {
+                    localStorage.removeItem('pizzaria_cupom');
+                }
+            } catch (e) {
+                try { localStorage.removeItem('pizzaria_cupom'); } catch (e2) {}
+            }
         }
+        try { atualizarCupomUI(); } catch (e) {}
         
         // Carregar dados de fidelidade
         const savedFidelity = localStorage.getItem('pizzaria_fidelity');
@@ -12191,7 +12223,7 @@
         }
 
         atualizarTaxaEntrega();
-        try { atualizarConviteUI(); buscarCreditosConviteCliente(true); } catch (e) {}
+        try { atualizarConviteUI(); atualizarCupomUI(); buscarCreditosConviteCliente(true); } catch (e) {}
 
         document.getElementById('confirmacaoOverlay').classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -12783,6 +12815,11 @@
                 creditoId: convitePedidoAtual.desconto.creditoId,
                 numero: convitePedidoAtual.desconto.numero
             } : null,
+            cupom: cupomAplicadoValido() ? {
+                codigo: CONFIG.cupomCodigo,
+                percentual: CONFIG.cupomDesconto,
+                valor: valorDescontoCupomAtual()
+            } : null,
             origem: 'selo10',
             data: new Date().toISOString()
         };
@@ -13116,7 +13153,7 @@
             nm: obterNomeCliente(),
             tl: obterWhatsappClienteDigitos(),
             sc: seloClientePedidoAtual || '',
-            cup: (CONFIG.cupomAtivo && AppState.cupomAplicado) ? CONFIG.cupomCodigo : '',
+            cup: cupomAplicadoValido() ? { c: CONFIG.cupomCodigo, p: CONFIG.cupomDesconto, v: valorDescontoCupomAtual() } : null,
             cv: (convitePedidoAtual && convitePedidoAtual.resgate) ? {
                 c: convitePedidoAtual.resgate.codigo,
                 dn: convitePedidoAtual.resgate.donoNumero,
@@ -13252,8 +13289,8 @@
             mensagem += `*📦 Retirada:* Sem taxa%0A`;
         }
         
-        if (CONFIG.cupomAtivo && AppState.cupomAplicado) {
-            mensagem += `*🎟️ Desconto aplicado:* ${CONFIG.cupomCodigo}%0A`;
+        if (cupomAplicadoValido()) {
+            mensagem += `*🎟️ Cupom ${CONFIG.cupomCodigo} (${percentualCupomTexto().replace('%', '%25')}):* -${Utils.formatCurrency(valorDescontoCupomAtual())}%0A`;
         }
         if (convitePedidoAtual && convitePedidoAtual.desconto) {
             mensagem += `*🎁 Desconto de convite:* ${percentualConviteTexto(convitePedidoAtual.desconto.percentual).replace('%','%25')} nas pizzas (-${Utils.formatCurrency(convitePedidoAtual.desconto.valor)})%0A`;
@@ -13757,11 +13794,11 @@
                 _descontoConviteHtml = '<div style="color: var(--success); font-size: 14px; margin-top: 10px;">🎁 Desconto de convite (' +
                     percentualConviteTexto(creditoConviteSelecionado.percentual) + ' nas pizzas): -' + Utils.formatCurrency(desconto) + '</div>';
             }
-        } else if (CONFIG.cupomAtivo && AppState.cupomAplicado) {
-            var descontoCupom = subtotal * CONFIG.cupomDesconto;
-            AppState.totalPedido = subtotal - descontoCupom;
+        } else if (cupomAplicadoValido()) {
+            var descontoCupom = Math.round(subtotal * CONFIG.cupomDesconto * 100) / 100;
+            AppState.totalPedido = Math.round((subtotal - descontoCupom) * 100) / 100;
             _descontoCupomHtml = '<div style="color: var(--success); font-size: 14px; margin-top: 10px;"><i class="fas fa-ticket-alt"></i> Cupom ' +
-                CONFIG.cupomCodigo + ': -' + Utils.formatCurrency(descontoCupom) + '</div>';
+                CONFIG.cupomCodigo + ' (' + percentualCupomTexto() + '): -' + Utils.formatCurrency(descontoCupom) + '</div>';
         } else {
             AppState.totalPedido = subtotal;
         }
@@ -13781,6 +13818,7 @@
                 AppState.cupomAplicado = null;
                 try { localStorage.removeItem('pizzaria_cupom'); } catch (e) {}
                 showToast('Cupom removido: o desconto de convite não acumula com cupom.');
+                atualizarCupomUI();
             }
         } else {
             usarCreditoConvite = false;
@@ -14146,29 +14184,127 @@
     }
 
     // ==========================================
-    // CUPOM
+    // CUPOM DE DESCONTO
+    // O dono ativa/cadastra em Config > Promoções no PDV e publica
+    // (cupomAtivo/cupomCodigo/cupomDesconto na configuração). O
+    // campo só aparece no checkout com o cupom ativo; o código NÃO
+    // é mostrado no site — quem divulga é o dono, por fora. Não
+    // acumula com o crédito de convite (um ou outro).
     // ==========================================
+    var _cupomAssinaturaUI = '';
+
+    function normalizarCodigoCupom(valor) {
+        return String(valor || '').trim().toUpperCase();
+    }
+
+    function percentualCupomTexto() {
+        var p = Math.round((CONFIG.cupomDesconto || 0) * 1000) / 10;
+        return (p % 1 === 0 ? String(Math.round(p)) : String(p).replace('.', ',')) + '%';
+    }
+
+    // Cupom aplicado só vale se continuar ativo E o código salvo
+    // for o código atual (o dono pode ter trocado/desativado).
+    function cupomAplicadoValido() {
+        if (!CONFIG.cupomAtivo || !AppState.cupomAplicado) return false;
+        if (AppState.cupomAplicado === true) return true;
+        return normalizarCodigoCupom(AppState.cupomAplicado.codigo) === normalizarCodigoCupom(CONFIG.cupomCodigo);
+    }
+
+    function valorDescontoCupomAtual() {
+        if (!cupomAplicadoValido()) return 0;
+        return Math.round((_subtotalItensPedido || 0) * CONFIG.cupomDesconto * 100) / 100;
+    }
+
+    function limparCupomAplicado() {
+        AppState.cupomAplicado = null;
+        try { localStorage.removeItem('pizzaria_cupom'); } catch (e) {}
+    }
+
+    function statusCupomCheckout(texto, erro) {
+        var status = document.getElementById('codigoCupomStatus');
+        if (!status) return;
+        status.textContent = texto || '';
+        status.style.color = erro ? 'var(--danger)' : '#1E8449';
+    }
+
+    // Mostra/esconde o campo conforme a configuração (inclusive na
+    // reconferência de 60 s, sem mexer no carrinho) e reflete o
+    // estado aplicado. Cupom salvo com código trocado ou desativado
+    // é limpo — mas só depois que a configuração publicada chegou
+    // (_configLojaAplicada), para não apagar o salvo antes da hora.
+    function atualizarCupomUI() {
+        if (_configLojaAplicada && AppState.cupomAplicado && !cupomAplicadoValido()) {
+            limparCupomAplicado();
+        }
+        var aplicado = cupomAplicadoValido();
+        var box = document.getElementById('cupomCheckoutBox');
+        var formBox = document.getElementById('cupomFormBox');
+        var aplicadoBox = document.getElementById('cupomAplicadoBox');
+        var aplicadoTexto = document.getElementById('cupomAplicadoTexto');
+        if (box) box.style.display = CONFIG.cupomAtivo ? 'block' : 'none';
+        if (formBox) formBox.style.display = aplicado ? 'none' : 'block';
+        if (aplicadoBox) aplicadoBox.style.display = aplicado ? 'block' : 'none';
+        if (aplicado && aplicadoTexto) {
+            var valor = valorDescontoCupomAtual();
+            aplicadoTexto.textContent = '🎟️ Cupom ' + CONFIG.cupomCodigo + ' aplicado — ' + percentualCupomTexto() + ' de desconto' +
+                (valor > 0 ? ' (-' + Utils.formatCurrency(valor) + ' neste pedido)' : '');
+        }
+        // Se ativo/código/%/aplicado mudaram com o checkout aberto,
+        // o total (e troco/Pix, via renderResumoTotais) acompanha.
+        var assinatura = [CONFIG.cupomAtivo ? '1' : '0', CONFIG.cupomCodigo, CONFIG.cupomDesconto,
+            aplicado ? normalizarCodigoCupom(CONFIG.cupomCodigo) : ''].join('|');
+        if (assinatura !== _cupomAssinaturaUI) {
+            _cupomAssinaturaUI = assinatura;
+            if (document.getElementById('pedidoTotais')) {
+                recalcularTotalPedidoConvite();
+                renderResumoTotais();
+            }
+        }
+    }
+
     function aplicarCupom(codigo) {
+        var codigoNorm = normalizarCodigoCupom(codigo);
         if (!CONFIG.cupomAtivo) {
             showToast('Nenhum cupom ativo no momento', 'error');
+            atualizarCupomUI();
             return false;
         }
-        
-        if (codigo.toUpperCase() === CONFIG.cupomCodigo) {
+        if (!codigoNorm) {
+            statusCupomCheckout('Digite o código do cupom.', true);
+            showToast('Digite o código do cupom.', 'error');
+            return false;
+        }
+        if (codigoNorm === normalizarCodigoCupom(CONFIG.cupomCodigo)) {
             if (usarCreditoConvite) {
                 usarCreditoConvite = false;
                 showToast('Desconto de convite removido: ele não acumula com cupom.');
             }
-            AppState.cupomAplicado = true;
+            AppState.cupomAplicado = { codigo: CONFIG.cupomCodigo, data: new Date().toISOString() };
+            try { localStorage.setItem('pizzaria_cupom', JSON.stringify(AppState.cupomAplicado)); } catch (e) {}
+            statusCupomCheckout('', false);
             recalcularTotalPedidoConvite();
             renderResumoTotais();
-            localStorage.setItem('pizzaria_cupom', JSON.stringify({ codigo, data: new Date().toISOString() }));
-            showToast(`🎉 Cupom ${codigo} aplicado! ${(CONFIG.cupomDesconto * 100)}% de desconto`);
+            atualizarCupomUI();
+            showToast('🎉 Cupom ' + CONFIG.cupomCodigo + ' aplicado! ' + percentualCupomTexto() + ' de desconto');
             return true;
-        } else {
-            showToast('❌ Cupom inválido', 'error');
-            return false;
         }
+        statusCupomCheckout('❌ Cupom inválido. Confira o código e tente de novo.', true);
+        showToast('❌ Cupom inválido', 'error');
+        return false;
+    }
+
+    function aplicarCupomCheckout() {
+        var input = document.getElementById('codigoCupomCheckout');
+        if (aplicarCupom(input ? input.value : '') && input) input.value = '';
+    }
+
+    function removerCupom() {
+        limparCupomAplicado();
+        statusCupomCheckout('', false);
+        recalcularTotalPedidoConvite();
+        renderResumoTotais();
+        atualizarCupomUI();
+        showToast('Cupom removido.');
     }
 
     // ==========================================
@@ -15450,8 +15586,8 @@ function closeLastOrdersModal() {
             mensagem += `*📦 Retirada:* Sem taxa%0A`;
         }
 
-        if (CONFIG.cupomAtivo && AppState.cupomAplicado) {
-            mensagem += `*🎟️ Desconto aplicado:* ${CONFIG.cupomCodigo}%0A`;
+        if (cupomAplicadoValido()) {
+            mensagem += `*🎟️ Cupom ${CONFIG.cupomCodigo} (${percentualCupomTexto().replace('%', '%25')}):* -${Utils.formatCurrency(valorDescontoCupomAtual())}%0A`;
         }
         if (convitePedidoAtual && convitePedidoAtual.desconto) {
             mensagem += `*🎁 Desconto de convite:* ${percentualConviteTexto(convitePedidoAtual.desconto.percentual).replace('%','%25')} nas pizzas (-${Utils.formatCurrency(convitePedidoAtual.desconto.valor)})%0A`;
@@ -15692,6 +15828,9 @@ function closeLastOrdersModal() {
     window.quickView = quickView;
     window.closePromo = closePromo;
     window.aplicarCupom = aplicarCupom;
+    window.aplicarCupomCheckout = aplicarCupomCheckout;
+    window.removerCupom = removerCupom;
+    window.atualizarCupomUI = atualizarCupomUI;
     // Funções de fidelidade
     window.openFidelityModal = openFidelityModal;
     window.closeFidelityModal = closeFidelityModal;
