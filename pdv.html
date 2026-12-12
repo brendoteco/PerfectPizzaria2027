@@ -5495,6 +5495,21 @@
                 </div>
 
                 <div class="settings-section">
+                    <div class="settings-title">🎙️ Pedido por voz no site</div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Autoatendimento falado para quem não sabe ler ou digitar, ou quer pedir sem clicar: aparece um botão de microfone no site, o site fala a pergunta, ouve o pedido ("uma pizza grande metade calabresa, metade portuguesa"), pergunta a borda e se quer mais alguma coisa, lê o resumo e leva para a finalização. A voz do cliente não é gravada nem enviada para ninguém — o celular só transforma a fala em texto. Salve e depois toque em "Publicar no Selo10" — quem já está com o site aberto recebe a mudança sozinho, sem fechar a página e sem mexer no carrinho.</p>
+                    <div class="input-group">
+                        <label>Pedido por voz ativo</label>
+                        <select class="input-field" id="cfgVozAtivo">
+                            <option value="sim">Sim — mostra o microfone no site</option>
+                            <option value="nao">Não — esconde o microfone do site</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Texto do botão de microfone</label>
+                        <input type="text" class="input-field" id="cfgVozTexto" maxlength="120" placeholder="Ex: Peça falando! Toque no microfone e diga seu pedido">
+                    </div>
+                </div>
+                <div class="settings-section">
                     <div class="settings-title">🎮 Jogos e cronômetros do site</div>
                     <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Aqui você configura os jogos e cronômetros que o cliente vê no site. Salve — o site atualiza sozinho em segundos, sem o cliente fechar a página. Jogada já começada termina com a regra que começou.</p>
                     <strong style="display:block;margin:14px 0 8px;">🥤 Jogo do Cronômetro — Guaraná</strong>
@@ -6230,7 +6245,9 @@
                     cupomCodigo: 'PIZZA10',
                     cupomDesconto: 0.10,
                     conviteAtivo: true,
-                    convitePercentual: 0.30
+                    convitePercentual: 0.30,
+                    vozAtivo: true,
+                    vozTexto: 'Peça falando! Toque no microfone e diga seu pedido'
                 },
                 precoTresSabores: 79.90
             },
@@ -7211,7 +7228,7 @@
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -13392,6 +13409,8 @@
                 cupomDesconto: 0.10,
                 conviteAtivo: true,
                 convitePercentual: 0.30,
+                vozAtivo: true,
+                vozTexto: 'Peça falando! Toque no microfone e diga seu pedido',
                 jogoGuaranaAtivo: true, jogoGuaranaTempoAlvo: 10, jogoGuaranaTolerancia: 0,
                 jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
                 jogoPizzaAtivo: true, jogoPizzaTempoAlvo: 10, jogoPizzaTolerancia: 0,
@@ -13424,6 +13443,8 @@
             if (typeof dados.cupomCodigo === 'string' && dados.cupomCodigo.trim()) c.cupomCodigo = dados.cupomCodigo.trim().toUpperCase();
             if (typeof dados.cupomDesconto === 'number' && !isNaN(dados.cupomDesconto) && dados.cupomDesconto > 0 && dados.cupomDesconto < 1) c.cupomDesconto = dados.cupomDesconto;
             if (typeof dados.conviteAtivo === 'boolean') c.conviteAtivo = dados.conviteAtivo;
+            if (typeof dados.vozAtivo === 'boolean') c.vozAtivo = dados.vozAtivo;
+            if (typeof dados.vozTexto === 'string' && dados.vozTexto.trim()) c.vozTexto = dados.vozTexto.trim().slice(0, 120);
             if (typeof dados.convitePercentual === 'number' && !isNaN(dados.convitePercentual) && dados.convitePercentual >= 0.01 && dados.convitePercentual <= 0.90) c.convitePercentual = dados.convitePercentual;
             aplicarCronometrosConfigPDV(c, dados);
             atualizarRotulosCodigosBonusPDV();
@@ -13442,6 +13463,8 @@
             set('cfgSelo10CupomCodigo', c.cupomCodigo);
             set('cfgSelo10CupomDesconto', String(Math.round(c.cupomDesconto * 100)));
             set('cfgConviteAtivo', c.conviteAtivo === false ? 'nao' : 'sim');
+            set('cfgVozAtivo', c.vozAtivo === false ? 'nao' : 'sim');
+            set('cfgVozTexto', c.vozTexto || 'Peça falando! Toque no microfone e diga seu pedido');
             set('cfgConvitePercentual', String(Math.round((c.convitePercentual || 0.30) * 100)));
             var dec = function(n) { return String(n).replace('.', ','); };
             set('cfgJogoGuaranaAtivo', c.jogoGuaranaAtivo === false ? 'nao' : 'sim');
@@ -13502,6 +13525,10 @@
             var convPct = parseFloat(val('cfgConvitePercentual').replace(',', '.'));
             if (isNaN(convPct) || convPct < 1 || convPct > 90) { showToast('Desconto do convite inválido — use de 1% a 90%', 'error'); return; }
             c.conviteAtivo = val('cfgConviteAtivo') === 'sim';
+            c.vozAtivo = val('cfgVozAtivo') === 'sim';
+            var vozTexto = val('cfgVozTexto').trim();
+            if (vozTexto.length < 2 || vozTexto.length > 120) { showToast('Texto do botão de microfone inválido — use de 2 a 120 caracteres', 'error'); return; }
+            c.vozTexto = vozTexto;
             c.convitePercentual = convPct / 100;
             Object.keys(cronometros.valores).forEach(function(k) { c[k] = cronometros.valores[k]; });
             atualizarRotulosCodigosBonusPDV();
