@@ -10354,6 +10354,64 @@
             } catch (e) {}
         }
 
+        // Cliente por cliente (função pura): quem está no site
+        // agora (heartbeat ≤75s), ordenado por etapa
+        // (finalizando → carrinho → olhando) e por tempo no
+        // site (quem está há mais tempo primeiro). Página
+        // antiga sem detalhe entra só com etapa/tempo.
+        function clientesPresencaPDV(dados, agoraMs) {
+            var lista = [];
+            if (!dados || typeof dados !== 'object') return lista;
+            var agora = (typeof agoraMs === 'number') ? agoraMs : Date.now();
+            var peso = { finalizando: 0, carrinho: 1, olhando: 2 };
+            Object.keys(dados).forEach(function(chave) {
+                var reg = dados[chave] || {};
+                var hb = Number(reg.heartbeat);
+                if (!isFinite(hb) || hb <= 0 || agora - hb > PRESENCA_JANELA_MS) return;
+                var etapa = (reg.etapa === 'carrinho' || reg.etapa === 'finalizando') ? reg.etapa : 'olhando';
+                var itens = [];
+                if (Array.isArray(reg.itens)) itens = reg.itens;
+                else if (reg.itens && typeof reg.itens === 'object') {
+                    itens = Object.keys(reg.itens).sort().map(function(k) { return reg.itens[k]; });
+                }
+                itens = itens.filter(function(i) { return i && String(i.nome || '').trim(); })
+                    .map(function(i) {
+                        var qtd = parseInt(i.qtd, 10);
+                        return { nome: String(i.nome).slice(0, 90), qtd: (isFinite(qtd) && qtd > 0) ? qtd : 1 };
+                    }).slice(0, 10);
+                var entrou = Number(reg.entrouEm);
+                lista.push({
+                    chave: chave,
+                    nome: String(reg.nome || '').trim(),
+                    codigo: String(reg.codigo || '').trim().toUpperCase() || codigoCurtoAparelhoPDV(chave),
+                    etapa: etapa,
+                    entrouEm: (isFinite(entrou) && entrou > 0) ? entrou : null,
+                    detalhe: reg.detalhe === true,
+                    itens: itens,
+                    itensExtras: Math.max(0, parseInt(reg.itensExtras, 10) || 0),
+                    totalCarrinho: Number(reg.totalCarrinho) || 0
+                });
+            });
+            lista.sort(function(a, b) {
+                if (peso[a.etapa] !== peso[b.etapa]) return peso[a.etapa] - peso[b.etapa];
+                return (a.entrouEm || agora) - (b.entrouEm || agora);
+            });
+            return lista;
+        }
+        function textoTempoNoSitePDV(entrouEm, agoraMs) {
+            if (!entrouEm) return '';
+            var min = Math.floor(((typeof agoraMs === 'number' ? agoraMs : Date.now()) - entrouEm) / 60000);
+            if (min < 1) return 'há menos de 1 min';
+            if (min < 60) return 'há ' + min + ' min';
+            var h = Math.floor(min / 60), resto = min % 60;
+            return 'há ' + h + 'h' + (resto ? ' ' + resto + 'min' : '');
+        }
+        function rotuloEtapaPresencaPDV(etapa) {
+            if (etapa === 'finalizando') return '✅ finalizando o pedido';
+            if (etapa === 'carrinho') return '🛒 com item no carrinho';
+            return '👀 olhando o cardápio';
+        }
+
         // ---- Resumo ao tocar na faixa verde de presença ----
         // Entradas mais recentes do log (função pura): nome de quem
         // se identificou, senão Visitante #XXXX; sem telefone.
@@ -10413,6 +10471,35 @@
                 html += linhaResumoPresencaPDV('📖', 'Olhando o cardápio', r.olhando || 0);
                 html += linhaResumoPresencaPDV('🛒', 'Com item no carrinho', r.carrinho || 0);
                 html += linhaResumoPresencaPDV('🧾', 'Finalizando o pedido', r.finalizando || 0);
+                // Cliente por cliente, ao vivo (rola dentro do painel).
+                var clientesAgora = clientesPresencaPDV(presencaDadosAtual, Date.now());
+                html += '<div style="font-size:12px;color:var(--text-muted);margin:10px 0 4px;">👀 AGORA, CLIENTE POR CLIENTE</div>';
+                if (clientesAgora.length) {
+                    html += '<div id="presencaClientesLista" style="max-height:280px;overflow-y:auto;-webkit-overflow-scrolling:touch;">';
+                    clientesAgora.forEach(function(c) {
+                        var titulo = c.nome ? escapeHtml(c.nome) : ('Visitante #' + escapeHtml(c.codigo));
+                        var tempo = textoTempoNoSitePDV(c.entrouEm, Date.now());
+                        html += '<div style="background:var(--surface-light);border-radius:10px;padding:8px 10px;margin-bottom:6px;">' +
+                            '<div style="display:flex;justify-content:space-between;gap:10px;">' +
+                            '<b>' + titulo + '</b>' +
+                            '<span style="color:var(--text-muted);white-space:nowrap;font-size:12px;">' + escapeHtml(tempo) + '</span></div>' +
+                            '<div style="font-size:13px;margin-top:2px;">' + rotuloEtapaPresencaPDV(c.etapa) + '</div>';
+                        if (c.detalhe && c.itens.length) {
+                            html += '<div style="font-size:13px;color:var(--text-muted);margin-top:2px;">' +
+                                c.itens.map(function(i) { return i.qtd + 'x ' + escapeHtml(i.nome); }).join('<br>') +
+                                (c.itensExtras ? '<br>+' + c.itensExtras + (c.itensExtras === 1 ? ' item' : ' itens') : '') +
+                                '</div>' +
+                                '<div style="font-size:13px;font-weight:700;margin-top:2px;">Carrinho: ' +
+                                escapeHtml(formatMoney(c.totalCarrinho)) + '</div>';
+                        } else if (c.detalhe) {
+                            html += '<div style="font-size:13px;color:var(--text-muted);margin-top:2px;">só olhando o cardápio</div>';
+                        }
+                        html += '</div>';
+                    });
+                    html += '</div>';
+                } else {
+                    html += '<div style="padding:4px 0;color:var(--text-muted);">Ninguém no site agora.</div>';
+                }
                 html += '<div style="font-size:12px;color:var(--text-muted);margin:10px 0 2px;">HOJE</div>';
                 html += linhaResumoPresencaPDV('🚪', 'Entradas no site', entradasHoje === null ? '…' : entradasHoje);
                 html += linhaResumoPresencaPDV('👥', 'Pessoas que entraram', numOuTraco(stats.pessoas));
@@ -10431,7 +10518,12 @@
                         ((typeof visitasLogAtual !== 'undefined' && visitasLogAtual === null) ? 'Carregando as entradas...' : 'Nenhuma entrada registrada ainda.') + '</div>';
                 }
                 html += '<button type="button" class="btn-primary" style="width:100%;padding:10px 14px;margin-top:12px;" onclick="abrirVisitasResumoPDV()">📊 Ver detalhes em Config &gt; Visitas</button>';
+                // Re-render ao vivo não perde a rolagem da lista.
+                var listaAntiga = document.getElementById('presencaClientesLista');
+                var rolagemLista = listaAntiga ? listaAntiga.scrollTop : 0;
                 painel.innerHTML = html;
+                var listaNova = document.getElementById('presencaClientesLista');
+                if (listaNova && rolagemLista) listaNova.scrollTop = rolagemLista;
                 atualizarAlturaPresencaPDV();
             } catch (e) {}
         }
