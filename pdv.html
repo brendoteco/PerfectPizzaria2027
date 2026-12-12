@@ -5437,6 +5437,21 @@
                         🔊 Bipar quando um cliente entrar no site (no máximo 1 bip a cada 30 segundos)
                     </label>
                     <div id="visitasConteudo" style="font-size:13px;color:var(--text-muted);">Abra esta aba para carregar os números do dia.</div>
+
+                    <div id="jogosResumoPDV" style="margin-top:16px;font-size:13px;color:var(--text-muted);">🎮 Jogos do cronômetro: carregando...</div>
+                    <div id="jogosGeradorCodigosPDV" style="margin-top:16px;border:1px solid var(--surface-light);border-radius:12px;padding:14px;">
+                        <strong style="font-size:15px;color:var(--text);">🎟️ Gerar código de bônus dos jogos</strong>
+                        <div style="font-size:12px;color:var(--text-muted);margin:4px 0 10px;">Cada código vale uma única vez, só para o bônus escolhido. O código só aparece depois de ficar registrado na nuvem.</div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button type="button" class="btn-primary jogos-gerar-codigo-btn" style="width:auto;padding:10px 14px;" onclick="gerarCodigoBonusJogoPDV('liberacao')">⭐ Avaliação Guaraná (+2 chances)</button>
+                            <button type="button" class="btn-primary jogos-gerar-codigo-btn" style="width:auto;padding:10px 14px;" onclick="gerarCodigoBonusJogoPDV('guaranaPostou')">📸 Postou Guaraná (+2 chances)</button>
+                            <button type="button" class="btn-primary jogos-gerar-codigo-btn" style="width:auto;padding:10px 14px;" onclick="gerarCodigoBonusJogoPDV('pizzaPostou')">📸 Postou Pizza (+3 chances)</button>
+                        </div>
+                        <div id="jogosCodigoGeradoPDV" style="margin-top:12px;font-size:13px;color:var(--text-muted);"></div>
+                        <div id="jogosCodigosRecentesPDV" style="margin-top:12px;font-size:13px;color:var(--text-muted);"></div>
+                    </div>
+                    <div id="jogosPremiosPDV" style="margin-top:10px;font-size:13px;color:var(--text-muted);"></div>
+
                     <p style="color: var(--text-muted); font-size: 12px; margin-top: 14px;">⚠️ A mesma pessoa em dois celulares conta duas vezes, e os seus testes no site também entram na conta.</p>
                 </div>
             </div>
@@ -8750,6 +8765,7 @@
                 // Presença: clientes olhando o site agora, desde a
                 // abertura (mesmo bloqueado), sem bip na carga inicial.
                 try { iniciarPresencaPDV(); } catch (e) {}
+                try { iniciarJogosPDV(); } catch (e) {}
             } catch (e) {
                 console.warn('[Firebase] Falha ao ligar o ouvinte:', e);
                 atualizarBadgeFirebase('erro');
@@ -10028,6 +10044,7 @@
         var visitasRefAtual = null;
         var visitasDiaAtual = '';
         function carregarEstatisticasVisitasPDV(forcar) {
+            try { renderJogosPDV(); } catch (e) {}
             var input = document.getElementById('visitasData');
             var conteudo = document.getElementById('visitasConteudo');
             if (!input || !conteudo) return;
@@ -10221,6 +10238,383 @@
                 setInterval(atualizarPresencaPDV, 15000);
             } catch (e) {}
         }
+
+        // ---- Jogos do cronômetro: avisos, resumo e prêmios ----
+        // O site grava jogosEventos/<id> (jogando/resultado) e
+        // jogosPremios/<codigo> (aguardando/suspeito/entregue).
+        var JOGOS_EVENTOS_NODE = 'perfectpizzaria2027/jogosEventos';
+        var JOGOS_PREMIOS_NODE = 'perfectpizzaria2027/jogosPremios';
+        var JOGOS_CODIGOS_NODE = 'perfectpizzaria2027/jogosCodigosUsados';
+        var JOGOS_CODIGOS_GERADOS_KEY = 'pp2027_jogos_codigos_gerados_v1';
+        var TIPOS_CODIGO_BONUS_JOGO_PDV = {
+            liberacao: { rotulo: '⭐ Avaliação Guaraná', chances: 2 },
+            guaranaPostou: { rotulo: '📸 Postou Guaraná', chances: 2 },
+            pizzaPostou: { rotulo: '📸 Postou Pizza', chances: 3 }
+        };
+        var gerandoCodigoBonusJogoPDV = false;
+        var ultimoCodigoBonusGeradoPDV = null;
+
+        function gerarCodigoBonusAleatorioPDV() {
+            var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = '';
+            try {
+                var arr = new Uint32Array(8);
+                (window.crypto || window.msCrypto).getRandomValues(arr);
+                for (var i = 0; i < arr.length; i++) out += chars[arr[i] % chars.length];
+                return out;
+            } catch (e) {}
+            for (var j = 0; j < 8; j++) out += chars[Math.floor(Math.random() * chars.length)];
+            return out;
+        }
+        function transicionarCodigoBonusEmitidoPDV(atual, tipo, emitidoEm) {
+            if (atual) return null;
+            return { tipo: tipo, status: 'emitido', emitidoEm: emitidoEm };
+        }
+        function registrarCodigoBonusEmitidoPDV(db, node, tipo, gerarCodigo, hashCodigo, emitidoEmFactory) {
+            if (!db || !TIPOS_CODIGO_BONUS_JOGO_PDV[tipo]) {
+                return Promise.resolve({ ok: false, erro: 'rede', tipo: tipo });
+            }
+            function tentar(restantes) {
+                var codigo = gerarCodigo();
+                return Promise.resolve(hashCodigo(codigo)).then(function(hash) {
+                    if (!/^[a-f0-9]{64}$/.test(String(hash || ''))) {
+                        return { ok: false, erro: 'rede', tipo: tipo };
+                    }
+                    var transacao = db.ref(node + '/' + hash).transaction(function(atual) {
+                        var novo = transicionarCodigoBonusEmitidoPDV(atual, tipo, emitidoEmFactory());
+                        return novo || undefined;
+                    });
+                    var timeout = new Promise(function(resolve, reject) {
+                        setTimeout(function() { reject(new Error('timeout')); }, 8000);
+                    });
+                    return Promise.race([transacao, timeout]).then(function(res) {
+                        if (res && res.committed) return { ok: true, codigo: codigo, tipo: tipo, hash: hash };
+                        if (restantes > 0) return tentar(restantes - 1);
+                        return { ok: false, erro: 'colisao', tipo: tipo };
+                    });
+                });
+            }
+            return tentar(9).catch(function() {
+                return { ok: false, erro: 'rede', tipo: tipo };
+            });
+        }
+        function textoWhatsAppCodigoBonusPDV(item) {
+            var info = TIPOS_CODIGO_BONUS_JOGO_PDV[item && item.tipo] || { rotulo: 'Bônus do jogo', chances: 0 };
+            return 'Seu código de bônus do Jogo do Cronômetro: ' + item.codigo +
+                ' — ' + info.rotulo + ' (+' + info.chances + ' chances). Digite no site para liberar suas chances extras 🎮';
+        }
+        function lerCodigosBonusGeradosPDV() {
+            try {
+                var lista = JSON.parse(localStorage.getItem(JOGOS_CODIGOS_GERADOS_KEY) || '[]');
+                if (!Array.isArray(lista)) return [];
+                return lista.filter(function(item) {
+                    return item && /^[A-Z0-9]{8}$/.test(String(item.codigo || '')) &&
+                        !!TIPOS_CODIGO_BONUS_JOGO_PDV[item.tipo];
+                }).slice(0, 20);
+            } catch (e) { return []; }
+        }
+        function salvarCodigoBonusGeradoPDV(item) {
+            try {
+                var lista = lerCodigosBonusGeradosPDV().filter(function(x) { return x.codigo !== item.codigo; });
+                lista.unshift(item);
+                localStorage.setItem(JOGOS_CODIGOS_GERADOS_KEY, JSON.stringify(lista.slice(0, 20)));
+            } catch (e) {}
+        }
+        function copiarTextoCodigoBonusPDV(texto, rotulo) {
+            function sucesso() { showToast('✅ ' + rotulo + ' copiado!'); }
+            function falha() { showToast('Não consegui copiar automaticamente — copie o código da tela.', 'error'); }
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(texto).then(sucesso).catch(falha);
+                    return;
+                }
+            } catch (e) {}
+            try {
+                var ta = document.createElement('textarea');
+                ta.value = texto;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                var ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                if (ok) sucesso(); else falha();
+            } catch (e) { falha(); }
+        }
+        function copiarCodigoBonusGeradoPDV(indice, modo) {
+            var item = lerCodigosBonusGeradosPDV()[indice];
+            if (!item) return;
+            if (modo === 'whatsapp') copiarTextoCodigoBonusPDV(textoWhatsAppCodigoBonusPDV(item), 'Texto para WhatsApp');
+            else copiarTextoCodigoBonusPDV(item.codigo, 'Código');
+        }
+        function copiarUltimoCodigoBonusPDV(modo) {
+            var item = ultimoCodigoBonusGeradoPDV;
+            if (!item) return;
+            if (modo === 'whatsapp') copiarTextoCodigoBonusPDV(textoWhatsAppCodigoBonusPDV(item), 'Texto para WhatsApp');
+            else copiarTextoCodigoBonusPDV(item.codigo, 'Código');
+        }
+        function renderCodigosBonusGeradosPDV() {
+            var el = document.getElementById('jogosCodigosRecentesPDV');
+            if (!el) return;
+            var lista = lerCodigosBonusGeradosPDV().slice(0, 10);
+            var html = '<strong style="font-size:14px;color:var(--text);">Últimos códigos gerados neste aparelho</strong>';
+            if (!lista.length) {
+                html += '<div style="font-size:12px;margin-top:5px;">Nenhum código gerado aqui ainda. Esta lista fica só neste aparelho.</div>';
+            } else {
+                lista.forEach(function(item, indice) {
+                    var info = TIPOS_CODIGO_BONUS_JOGO_PDV[item.tipo];
+                    var quando = item.geradoEm
+                        ? (diaBrasiliaDeData(Number(item.geradoEm)).split('-').reverse().join('/') + ' ' + horaBrasiliaDeData(Number(item.geradoEm)))
+                        : '';
+                    html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--surface-light);padding:8px 0;">' +
+                        '<span><b style="font-size:16px;letter-spacing:1px;color:var(--text);">' + escapeHtml(item.codigo) + '</b><br>' +
+                        '<span style="font-size:12px;">' + escapeHtml(info.rotulo) + ' (+' + info.chances + ' chances)' +
+                        (quando ? ' · ' + escapeHtml(quando) : '') + '</span></span>' +
+                        '<span style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                        '<button type="button" class="btn-primary" style="width:auto;padding:7px 11px;" onclick="copiarCodigoBonusGeradoPDV(' + indice + ',\'codigo\')">Copiar</button>' +
+                        '<button type="button" class="btn-primary" style="width:auto;padding:7px 11px;" onclick="copiarCodigoBonusGeradoPDV(' + indice + ',\'whatsapp\')">Copiar texto WhatsApp</button>' +
+                        '</span></div>';
+                });
+            }
+            el.innerHTML = html;
+        }
+        function renderCodigoBonusGeradoPDV(item) {
+            var el = document.getElementById('jogosCodigoGeradoPDV');
+            if (!el) return;
+            if (!item) { el.innerHTML = ''; return; }
+            ultimoCodigoBonusGeradoPDV = item;
+            var info = TIPOS_CODIGO_BONUS_JOGO_PDV[item.tipo];
+            el.innerHTML = '<div style="border:1px solid var(--success);border-radius:12px;padding:14px;text-align:center;">' +
+                '<div style="font-size:13px;">' + escapeHtml(info.rotulo) + ' (+' + info.chances + ' chances) — código registrado e válido para um uso:</div>' +
+                '<div style="font-size:34px;font-weight:800;letter-spacing:3px;color:var(--text);margin:8px 0;">' + escapeHtml(item.codigo) + '</div>' +
+                '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+                '<button type="button" class="btn-primary" style="width:auto;padding:9px 14px;" onclick="copiarUltimoCodigoBonusPDV(\'codigo\')">Copiar código</button>' +
+                '<button type="button" class="btn-primary" style="width:auto;padding:9px 14px;" onclick="copiarUltimoCodigoBonusPDV(\'whatsapp\')">Copiar texto para WhatsApp</button>' +
+                '</div><div style="font-size:12px;margin-top:10px;">' + escapeHtml(textoWhatsAppCodigoBonusPDV(item)) + '</div></div>';
+        }
+        function gerarCodigoBonusJogoPDV(tipo) {
+            if (gerandoCodigoBonusJogoPDV || !TIPOS_CODIGO_BONUS_JOGO_PDV[tipo]) return;
+            var resultadoEl = document.getElementById('jogosCodigoGeradoPDV');
+            var botoes = document.querySelectorAll('.jogos-gerar-codigo-btn');
+            gerandoCodigoBonusJogoPDV = true;
+            botoes.forEach(function(btn) { btn.disabled = true; });
+            if (resultadoEl) resultadoEl.innerHTML = '<div style="font-size:13px;">Gerando e registrando o código na nuvem...</div>';
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            registrarCodigoBonusEmitidoPDV(db, JOGOS_CODIGOS_NODE, tipo, gerarCodigoBonusAleatorioPDV, hashSenhaPDV, function() {
+                try {
+                    if (typeof firebase !== 'undefined' && firebase.database && firebase.database.ServerValue) {
+                        return firebase.database.ServerValue.TIMESTAMP;
+                    }
+                } catch (e) {}
+                return Date.now();
+            }).then(function(res) {
+                if (!res || !res.ok) {
+                    if (resultadoEl) {
+                        resultadoEl.innerHTML = '<div style="color:var(--danger);font-size:13px;">Não consegui registrar o código na nuvem. Nenhum código válido foi gerado — confira a internet e tente de novo.</div>';
+                    }
+                    showToast('Não consegui gerar o código — confira a internet e tente de novo.', 'error');
+                    return;
+                }
+                var item = { codigo: res.codigo, tipo: tipo, geradoEm: Date.now() };
+                salvarCodigoBonusGeradoPDV(item);
+                renderCodigoBonusGeradoPDV(item);
+                renderCodigosBonusGeradosPDV();
+                showToast('✅ Código de bônus gerado e registrado!');
+            }).catch(function() {
+                if (resultadoEl) {
+                    resultadoEl.innerHTML = '<div style="color:var(--danger);font-size:13px;">Não consegui registrar o código na nuvem. Nenhum código válido foi gerado — confira a internet e tente de novo.</div>';
+                }
+                showToast('Não consegui gerar o código — confira a internet e tente de novo.', 'error');
+            }).then(function() {
+                gerandoCodigoBonusJogoPDV = false;
+                botoes.forEach(function(btn) { btn.disabled = false; });
+            });
+        }
+
+        var jogosEventosAtual = null;
+        var jogosPremiosAtual = null;
+        var jogosIdsConhecidos = null; // null = carga inicial
+        var jogosUltimoBipEm = 0;
+        var jogosUltimaLimpezaEm = 0;
+        var jogosEscutando = false;
+
+        function nomeJogoPDV(jogo) { return jogo === 'pizza' ? 'Pizza' : 'Guaraná'; }
+        function formatarSegundosJogoPDV(v) {
+            return (Number(v) || 0).toFixed(2).replace('.', ',') + 's';
+        }
+        function textoAvisoJogoPDV(ev) {
+            if (!ev) return '';
+            var pizza = ev.jogo === 'pizza';
+            if (ev.tipo === 'jogando') {
+                return pizza ? '🎮 Cliente jogando o cronômetro da Pizza 🍕' : '🎮 Cliente jogando o cronômetro do Guaraná 🥤';
+            }
+            if (ev.tipo === 'resultado' && ev.ganhou) {
+                var base = pizza ? '🏆 Cliente GANHOU a Pizza no jogo!' : '🏆 Cliente GANHOU o Guaraná 1,5L no jogo!';
+                return base + (ev.codigoPremio ? ' Código do prêmio: ' + ev.codigoPremio : '');
+            }
+            if (ev.tipo === 'resultado' && ev.perto) {
+                var dif = Number(ev.diferenca) || 0;
+                var detalhe = dif < 0
+                    ? 'faltou ' + formatarSegundosJogoPDV(Math.abs(dif))
+                    : 'passou ' + formatarSegundosJogoPDV(Math.abs(dif));
+                return '😬 Passou perto ' + (pizza ? 'na Pizza' : 'no Guaraná') + ': parou em ' + formatarSegundosJogoPDV(ev.tempo) + ' (' + detalhe + ')';
+            }
+            return '';
+        }
+        function decidirAvisoJogoPDV(cargaInicial, ev, agoraMs, ultimoBipEm, somLigado) {
+            if (cargaInicial || !ev) return { avisar: false, bipar: false, bips: 0 };
+            if (ev.tipo === 'resultado' && ev.ganhou) return { avisar: true, bipar: true, bips: 3 };
+            if (ev.tipo === 'resultado' && ev.perto) return { avisar: true, bipar: false, bips: 0 };
+            if (ev.tipo === 'jogando') {
+                return { avisar: true, bipar: !!somLigado && (agoraMs - (ultimoBipEm || 0) >= 30000), bips: 1 };
+            }
+            return { avisar: false, bipar: false, bips: 0 };
+        }
+        function resumirJogosPDV(eventos, dia) {
+            var r = {
+                guarana: { jogadas: 0, vitorias: 0, perto: 0 },
+                pizza: { jogadas: 0, vitorias: 0, perto: 0 }
+            };
+            if (!eventos || typeof eventos !== 'object') return r;
+            Object.keys(eventos).forEach(function(id) {
+                var ev = eventos[id] || {};
+                if (ev.tipo !== 'resultado') return;
+                if (dia && diaBrasiliaDeData(Number(ev.ts) || 0) !== dia) return;
+                var alvo = ev.jogo === 'pizza' ? r.pizza : r.guarana;
+                alvo.jogadas++;
+                if (ev.ganhou) alvo.vitorias++;
+                else if (ev.perto) alvo.perto++;
+            });
+            return r;
+        }
+        function transicionarPremioJogoPDV(atual, agoraMs) {
+            if (!atual || (atual.status !== 'aguardando' && atual.status !== 'suspeito')) return null;
+            var novo = Object.assign({}, atual);
+            novo.status = 'entregue';
+            novo.entregueEm = agoraMs || Date.now();
+            return novo;
+        }
+        function renderJogosPDV() {
+            try { renderCodigosBonusGeradosPDV(); } catch (e) {}
+            try {
+                var resumoEl = document.getElementById('jogosResumoPDV');
+                var premiosEl = document.getElementById('jogosPremiosPDV');
+                if (!resumoEl && !premiosEl) return;
+                var input = document.getElementById('visitasData');
+                var dia = (input && input.value) ? input.value : dataHojeBrasilia();
+                var r = resumirJogosPDV(jogosEventosAtual, dia);
+                var partes = String(dia).split('-');
+                var diaTexto = partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : dia;
+                if (resumoEl) {
+                    var linhaJogo = function(icone, nome, v) {
+                        return '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--surface-light);">' +
+                            '<span>' + icone + ' ' + nome + '</span><span><b>' + v.jogadas + '</b> jogadas · <b>' + v.vitorias + '</b> vitórias · <b>' + v.perto + '</b> passou perto</span></div>';
+                    };
+                    resumoEl.innerHTML = '<strong style="font-size:15px;color:var(--text);">🎮 Jogos do cronômetro — ' + escapeHtml(diaTexto) + '</strong>' +
+                        '<div style="font-size:12px;margin:2px 0 4px;">Jogadas concluídas no dia (horário de Brasília). Perder longe não avisa na tela, só conta aqui.</div>' +
+                        linhaJogo('🥤', 'Guaraná 1,5L', r.guarana) + linhaJogo('🍕', 'Pizza Grátis', r.pizza);
+                }
+                if (premiosEl) {
+                    var lista = [];
+                    var mapa = (jogosPremiosAtual && typeof jogosPremiosAtual === 'object') ? jogosPremiosAtual : {};
+                    Object.keys(mapa).forEach(function(codigo) {
+                        var p = mapa[codigo] || {};
+                        if (p.status === 'aguardando' || p.status === 'suspeito') lista.push({ codigo: codigo, premio: p });
+                    });
+                    lista.sort(function(a, b) { return (Number(b.premio.ts) || 0) - (Number(a.premio.ts) || 0); });
+                    var html = '<strong style="font-size:15px;color:var(--text);">🏆 Prêmios do jogo aguardando conferência (' + lista.length + ')</strong>';
+                    if (!lista.length) {
+                        html += '<div style="font-size:12px;margin-top:6px;">Nenhum prêmio aguardando. Prêmio que o cliente inventar não aparece aqui — confira sempre o código.</div>';
+                    } else {
+                        lista.forEach(function(item) {
+                            var p = item.premio;
+                            var quando = p.ts ? (diaBrasiliaDeData(Number(p.ts)).split('-').reverse().join('/') + ' ' + horaBrasiliaDeData(Number(p.ts))) : '';
+                            html += '<div style="border:1px solid var(--surface-light);border-radius:10px;padding:10px 12px;margin-top:8px;">' +
+                                '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><b>' + (p.jogo === 'pizza' ? '🍕 Pizza Grande Tradicional' : '🥤 Guaraná 1,5L') + '</b>' +
+                                '<b style="letter-spacing:1px;">' + escapeHtml(item.codigo) + '</b></div>' +
+                                '<div style="font-size:12px;margin-top:4px;">' + escapeHtml(quando) +
+                                (p.tempo != null ? ' · parou em ' + formatarSegundosJogoPDV(p.tempo) : '') +
+                                (p.telefone ? ' · ' + escapeHtml(formatarTelefoneContatoPDV(p.telefone)) : '') +
+                                (p.status === 'suspeito' ? ' · <b style="color:var(--danger);">⚠️ SUSPEITO — confira antes de entregar</b>' : '') +
+                                '</div>' +
+                                '<button type="button" class="btn-primary" style="width:auto;padding:8px 14px;margin-top:8px;" onclick="baixarPremioJogoPDV(\'' + escapeHtml(item.codigo) + '\')">✅ Dar baixa (prêmio entregue)</button>' +
+                                '</div>';
+                        });
+                    }
+                    premiosEl.innerHTML = html;
+                }
+            } catch (e) {}
+        }
+        function baixarPremioJogoPDV(codigo) {
+            showConfirm('Dar baixa no prêmio?', 'Confirmar que o prêmio do código ' + codigo + ' foi entregue? Depois da baixa, esse código não vale de novo.', function() {
+                try {
+                    var db = firebaseAppPDV();
+                    if (!db) { showToast('Sem conexão com o Firebase agora.', 'error'); return; }
+                    db.ref(JOGOS_PREMIOS_NODE + '/' + codigo).transaction(function(atual) {
+                        return transicionarPremioJogoPDV(atual, Date.now()) || undefined;
+                    }).then(function(res) {
+                        if (res && res.committed) showToast('✅ Baixa do prêmio ' + codigo + ' registrada.');
+                        else showToast('Esse prêmio já tinha baixa ou não existe mais.', 'error');
+                    }).catch(function() { showToast('Não consegui dar baixa — confira a internet e tente de novo.', 'error'); });
+                } catch (e) { showToast('Não consegui dar baixa agora.', 'error'); }
+            }, 'Dar baixa', 'var(--success)');
+        }
+        function limparEventosJogosAntigosPDV(eventos, agoraMs) {
+            try {
+                if (!eventos || agoraMs - jogosUltimaLimpezaEm < 120000) return;
+                var expirados = Object.keys(eventos).filter(function(id) {
+                    var ts = Number((eventos[id] || {}).ts);
+                    return isFinite(ts) && ts > 0 && agoraMs - ts > 7 * 24 * 60 * 60 * 1000;
+                });
+                if (!expirados.length) return;
+                jogosUltimaLimpezaEm = agoraMs;
+                var db = firebaseAppPDV();
+                if (!db) return;
+                expirados.slice(0, 50).forEach(function(id) {
+                    db.ref(JOGOS_EVENTOS_NODE + '/' + id).remove().catch(function() {});
+                });
+            } catch (e) {}
+        }
+        function iniciarJogosPDV() {
+            try {
+                if (jogosEscutando) return;
+                var db = firebaseAppPDV();
+                if (!db) return;
+                jogosEscutando = true;
+                db.ref(JOGOS_EVENTOS_NODE).on('value', function(snap) {
+                    var dados = snap ? snap.val() : null;
+                    var agora = Date.now();
+                    if (jogosIdsConhecidos === null) {
+                        jogosIdsConhecidos = {};
+                        Object.keys(dados || {}).forEach(function(id) { jogosIdsConhecidos[id] = true; });
+                    } else if (dados) {
+                        var novos = Object.keys(dados).filter(function(id) { return !jogosIdsConhecidos[id]; });
+                        novos.sort(function(a, b) { return (Number(dados[a].ts) || 0) - (Number(dados[b].ts) || 0); });
+                        novos.forEach(function(id) {
+                            jogosIdsConhecidos[id] = true;
+                            var ev = dados[id] || {};
+                            var decisao = decidirAvisoJogoPDV(false, ev, agora, jogosUltimoBipEm, somPresencaLigadoPDV());
+                            if (!decisao.avisar) return;
+                            showToast(textoAvisoJogoPDV(ev), (ev.tipo === 'resultado' && ev.ganhou) ? 'success' : undefined);
+                            if (decisao.bipar) {
+                                if (ev.tipo === 'jogando') jogosUltimoBipEm = agora;
+                                biparAlertaFirebase(decisao.bips === 1 ? 1 : undefined);
+                            }
+                        });
+                    }
+                    jogosEventosAtual = dados;
+                    renderJogosPDV();
+                    limparEventosJogosAntigosPDV(dados, agora);
+                }, function() {});
+                db.ref(JOGOS_PREMIOS_NODE).on('value', function(snap) {
+                    jogosPremiosAtual = snap ? snap.val() : null;
+                    renderJogosPDV();
+                }, function() {});
+            } catch (e) {}
+        }
+        // ===== FIM JOGOS DO CRONÔMETRO =====
+
         // ===== FIM CRONÔMETRO + ESTATÍSTICAS + PRESENÇA =====
 
         // ==========================================
