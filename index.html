@@ -20990,7 +20990,16 @@ function closeLastOrdersModal() {
         pendenteTamanho: null,   // pizza aguardando tamanho
         pendenteBebida: null,    // {marca, opcoes:[item], qty}
         perguntaAtual: '',
-        repetiuSilencio: false,
+        saudouNestaAbertura: false, // saudação inicial: UMA vez por abertura
+        avisouSilencio: false,      // frase curta de silêncio: UMA vez por etapa
+        ultimaFalaChave: '',        // evita falar a mesma pergunta 2x seguidas
+        falaGeracao: 0,             // invalida callbacks de falas antigas
+        escutaGeracao: 0,           // invalida callbacks de escutas antigas
+        ouvindoAte: 0,              // escuta paciente: prazo sem falar nada
+        reiniciosEscuta: 0,         // reaberturas silenciosas do microfone
+        transcricaoAcumulada: '',   // frase montada sem cortar no meio
+        timerResposta: null,
+        timerEscuta: null,
         ouvindo: false,
         reconhecimento: null,
         aguardandoResposta: false,
@@ -21333,12 +21342,48 @@ function closeLastOrdersModal() {
     }
 
     // ---------- fala (resposta do site) ----------
-    function vozFalar(texto, ouvirDepois) {
-        voz.perguntaAtual = texto;
-        var el = document.getElementById('vozPergunta');
-        if (el) el.textContent = texto;
+    function vozFalar(texto, ouvirDepois, forcar, manterPergunta) {
+        // Saudação inicial: UMA única vez por abertura da tela. Se o fluxo
+        // voltar para a etapa do pedido, não saúda de novo — só ouve.
+        var ehSaudacao = /^Olá! O que você quer pedir/.test(texto);
+        if (ehSaudacao && voz.saudouNestaAbertura && !forcar) {
+            texto = 'O que você quer pedir?';
+            manterPergunta = false;
+            var elS = document.getElementById('vozPergunta');
+            if (elS) elS.textContent = texto;
+            voz.perguntaAtual = texto;
+            vozPararEscuta();
+            if (ouvirDepois && voz.aberto) setTimeout(function () { if (voz.aberto) vozOuvir(); }, 300);
+            return;
+        }
+        if (ehSaudacao) voz.saudouNestaAbertura = true;
+        // Mesma pergunta, na mesma etapa e mesmo ponto do pedido: não fala
+        // de novo (o botão 🔁 Repetir força, quando a PESSOA tocar).
+        var chave = voz.etapa + '|' + voz.pizzas.length + '|' + voz.bebidas.length + '|' + texto;
+        if (!forcar && chave === voz.ultimaFalaChave) {
+            if (!manterPergunta) voz.perguntaAtual = texto;
+            vozPararEscuta();
+            if (ouvirDepois && voz.aberto) setTimeout(function () { if (voz.aberto) vozOuvir(); }, 300);
+            return;
+        }
+        voz.ultimaFalaChave = chave;
+        if (!manterPergunta) {
+            voz.perguntaAtual = texto;
+            var el = document.getElementById('vozPergunta');
+            if (el) el.textContent = texto;
+        }
         vozPararEscuta();
-        var seguir = function () { if (ouvirDepois && voz.aberto) vozOuvir(); };
+        var geracao = ++voz.falaGeracao;
+        var seguir = function () {
+            if (geracao !== voz.falaGeracao || !ouvirDepois || !voz.aberto) return;
+            // Nunca ouvir a própria voz do site: só abre o microfone
+            // depois que a fala terminou de verdade.
+            if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+                setTimeout(seguir, 300);
+                return;
+            }
+            vozOuvir();
+        };
         if (!voz.som || !('speechSynthesis' in window)) {
             setTimeout(seguir, 350);
             return;
@@ -21355,10 +21400,15 @@ function closeLastOrdersModal() {
             var chamou = false;
             var fim = function () { if (!chamou) { chamou = true; seguir(); } };
             u.onend = fim;
-            u.onerror = fim;
+            u.onerror = function (ev) {
+                // Cancelada por uma fala nova/manual: quem cancelou assume.
+                if (geracao !== voz.falaGeracao) return;
+                fim();
+            };
             window.speechSynthesis.speak(u);
-            // Segurança: se o onend não vier, ouve mesmo assim.
-            setTimeout(fim, Math.max(4000, texto.length * 130));
+            // Segurança: se o onend não vier, segue — mas o seguir() espera
+            // a fala acabar antes de ouvir, então não atropela a pessoa.
+            setTimeout(fim, Math.max(5000, texto.length * 170));
         } catch (e) {
             setTimeout(seguir, 350);
         }
@@ -21377,16 +21427,36 @@ function closeLastOrdersModal() {
         if (rotulo) rotulo.textContent = voz.ouvindo ? 'Ouvindo... fale agora' : 'Toque no microfone e fale';
     }
     function vozPararEscuta() {
-        if (voz.reconhecimento && voz.ouvindo) {
+        voz.escutaGeracao++; // callbacks da escuta antiga são ignorados
+        if (voz.timerResposta) { clearTimeout(voz.timerResposta); voz.timerResposta = null; }
+        if (voz.timerEscuta) { clearTimeout(voz.timerEscuta); voz.timerEscuta = null; }
+        if (voz.reconhecimento) {
             voz.pararEscutaDeProposito = true;
             try { voz.reconhecimento.stop(); } catch (e) {}
+            voz.reconhecimento = null;
         }
         voz.ouvindo = false;
         voz.aguardandoResposta = false;
         vozAtualizarOuvindo();
     }
+    function vozAgendarFimEscuta(geracao) {
+        if (voz.timerEscuta) clearTimeout(voz.timerEscuta);
+        var espera = Math.max(1000, voz.ouvindoAte - Date.now());
+        voz.timerEscuta = setTimeout(function () {
+            if (geracao !== voz.escutaGeracao || !voz.aberto || voz.respondeuNestaEscuta) return;
+            if (voz.transcricaoAcumulada.trim()) return; // timer de resposta assume
+            if (Date.now() < voz.ouvindoAte) { vozAgendarFimEscuta(geracao); return; }
+            vozPararEscuta();
+            vozSilencio();
+        }, espera);
+    }
     function vozOuvir() {
-        if (!voz.aberto) return;
+        if (!voz.aberto || voz.ouvindo) return;
+        // Não abrir o microfone enquanto o site ainda está falando.
+        if ('speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+            setTimeout(function () { if (voz.aberto) vozOuvir(); }, 300);
+            return;
+        }
         var Ctor = vozReconhecimentoCtor();
         if (!Ctor) {
             voz.semSuporte = true;
@@ -21394,76 +21464,117 @@ function closeLastOrdersModal() {
             if (t) t.textContent = 'Este aparelho não ouve pelo microfone aqui. Toque nos botões grandes ou digite o pedido.';
             return;
         }
-        if (voz.ouvindo) return;
         var rec;
         try { rec = new Ctor(); } catch (e) { return; }
+        var geracao = ++voz.escutaGeracao;
         voz.reconhecimento = rec;
         rec.lang = 'pt-BR';
         rec.interimResults = true;
-        rec.continuous = false;
+        rec.continuous = true; // fica ouvindo com paciência, sem cortar a frase
         rec.maxAlternatives = 1;
         voz.respondeuNestaEscuta = false;
         voz.pararEscutaDeProposito = false;
         voz.aguardandoResposta = true;
-        rec.onstart = function () { voz.ouvindo = true; vozAtualizarOuvindo(); };
+        if (!voz.ouvindoAte || voz.ouvindoAte < Date.now()) voz.ouvindoAte = Date.now() + 60000;
+        vozAgendarFimEscuta(geracao);
+        rec.onstart = function () {
+            if (geracao !== voz.escutaGeracao) return;
+            voz.ouvindo = true; vozAtualizarOuvindo();
+        };
         rec.onresult = function (ev) {
-            var finalTxt = '', parcial = '';
+            if (geracao !== voz.escutaGeracao) return;
+            var parcial = '';
             for (var i = ev.resultIndex; i < ev.results.length; i++) {
                 var r = ev.results[i];
-                if (r.isFinal) finalTxt += r[0].transcript;
+                if (r.isFinal) voz.transcricaoAcumulada = (voz.transcricaoAcumulada + ' ' + r[0].transcript).trim();
                 else parcial += r[0].transcript;
             }
+            // Pessoa falando: prorroga o prazo (não corta no meio da frase).
+            voz.ouvindoAte = Date.now() + 30000;
+            vozAgendarFimEscuta(geracao);
+            var mostrado = (voz.transcricaoAcumulada + ' ' + parcial).trim();
             var el = document.getElementById('vozTranscricao');
-            if (el) el.textContent = finalTxt || parcial ? 'Você falou: “' + (finalTxt || parcial) + '”' : '';
-            if (finalTxt.trim()) {
-                voz.respondeuNestaEscuta = true;
-                voz.aguardandoResposta = false;
-                voz.ouvindo = false;
-                vozAtualizarOuvindo();
-                vozResponder(finalTxt);
+            if (el) el.textContent = mostrado ? 'Você falou: “' + mostrado + '”' : '';
+            if (voz.transcricaoAcumulada.trim()) {
+                // Espera uma pausa de verdade antes de responder, para a
+                // pessoa terminar de falar (ex.: "uma grande..." + "de calabresa").
+                if (voz.timerResposta) clearTimeout(voz.timerResposta);
+                voz.timerResposta = setTimeout(function () {
+                    if (geracao !== voz.escutaGeracao || !voz.aberto) return;
+                    var frase = voz.transcricaoAcumulada.trim();
+                    voz.transcricaoAcumulada = '';
+                    voz.respondeuNestaEscuta = true;
+                    voz.aguardandoResposta = false;
+                    vozPararEscuta();
+                    if (frase) vozResponder(frase);
+                }, parcial ? 2200 : 1600);
             }
         };
         rec.onerror = function (ev) {
-            voz.ouvindo = false;
-            vozAtualizarOuvindo();
+            if (geracao !== voz.escutaGeracao) return;
             var erro = ev && ev.error;
             if (erro === 'not-allowed' || erro === 'service-not-allowed') {
                 voz.aguardandoResposta = false;
+                voz.ouvindoAte = 0;
                 var t = document.getElementById('vozTranscricao');
                 if (t) t.textContent = 'O microfone não foi permitido. Toque nos botões grandes ou digite o pedido aqui embaixo.';
                 var input = document.getElementById('vozTextoDigitado');
                 if (input) input.focus();
             }
-            // 'no-speech'/'aborted' caem no onend, que repete a pergunta.
+            // 'no-speech'/'aborted'/'network': sem falar nada — o onend
+            // reabre a escuta em silêncio ou cai no aviso curto de silêncio.
         };
         rec.onend = function () {
-            var estavaAguardando = voz.aguardandoResposta && !voz.respondeuNestaEscuta && !voz.pararEscutaDeProposito;
+            if (geracao !== voz.escutaGeracao) return;
             voz.ouvindo = false;
-            voz.aguardandoResposta = false;
             vozAtualizarOuvindo();
-            if (estavaAguardando && voz.aberto) vozSilencio();
+            if (!voz.aberto || voz.respondeuNestaEscuta || voz.pararEscutaDeProposito) return;
+            if (voz.transcricaoAcumulada.trim()) return; // timer de resposta assume
+            if (!voz.aguardandoResposta) return;
+            if (Date.now() < voz.ouvindoAte && voz.reiniciosEscuta < 30) {
+                // Microfone fechou sozinho (silêncio/erro): reabre SEM falar
+                // nada — nada de repetir saudação nem pergunta.
+                voz.reiniciosEscuta++;
+                setTimeout(function () {
+                    if (voz.aberto && !voz.ouvindo && voz.aguardandoResposta) vozOuvir();
+                }, 400);
+            } else {
+                voz.aguardandoResposta = false;
+                vozSilencio();
+            }
         };
         try { rec.start(); } catch (e) { voz.ouvindo = false; vozAtualizarOuvindo(); }
     }
     function vozSilencio() {
-        // Silêncio ou não entendeu: repete com calma 1 vez; depois
-        // deixa os botões grandes (a pessoa toca no microfone p/ tentar).
-        if (!voz.repetiuSilencio) {
-            voz.repetiuSilencio = true;
-            vozFalar('Não ouvi. Vou repetir: ' + voz.perguntaAtual, true);
+        // Silêncio longo: NUNCA repetir a saudação/pergunta. No máximo UMA
+        // frase curta por etapa; depois, só botões/campo, sem falar de novo.
+        if (!voz.avisouSilencio) {
+            voz.avisouSilencio = true;
+            voz.ouvindoAte = Date.now() + 45000;
+            var curta = { borda: 'Pode falar a borda.', tamanho: 'Pode falar o tamanho.',
+                bebidaTamanho: 'Pode falar o tamanho.', mais: 'Pode falar.',
+                resumo: 'Fale sim ou não.' }[voz.etapa] || 'Pode falar seu pedido.';
+            vozFalar(curta, true, false, true);
         } else {
+            voz.ouvindoAte = 0;
             var t = document.getElementById('vozTranscricao');
             if (t) t.textContent = 'Pode tocar em um botão grande, ou tocar no microfone e falar de novo.';
         }
     }
     window.vozOuvirManual = function () {
-        voz.repetiuSilencio = false;
+        // Toque da pessoa no microfone: só ouve, sem falar nada antes.
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+        voz.ouvindoAte = Date.now() + 60000;
+        voz.falaGeracao++;
         if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+        vozPararEscuta();
         vozOuvir();
     };
     window.vozRepetir = function () {
-        voz.repetiuSilencio = false;
-        vozFalar(voz.perguntaAtual || 'O que você quer pedir?', true);
+        // Repetir é só quando a PESSOA toca no botão 🔁.
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+        voz.ouvindoAte = Date.now() + 60000;
+        vozFalar(voz.perguntaAtual || 'O que você quer pedir?', true, true);
     };
     window.vozAlternarSom = function () {
         voz.som = !voz.som;
@@ -21525,7 +21636,7 @@ function closeLastOrdersModal() {
 
     function vozEtapaPedido(pergunta) {
         voz.etapa = 'pedido';
-        voz.repetiuSilencio = false;
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
             { rotulo: '🍕 Quero uma pizza', onclick: "vozExemplo('pizza')" },
             { rotulo: '🥤 Quero uma bebida', onclick: "vozExemplo('bebida')" }
@@ -21542,7 +21653,7 @@ function closeLastOrdersModal() {
     };
     function vozEtapaTamanho() {
         voz.etapa = 'tamanho';
-        voz.repetiuSilencio = false;
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         var p = voz.pendenteTamanho;
         var nomes = p.sabores.map(function (s) { return s.nome; }).join(' e ');
         var media = vozPrecoPizza('media', p.sabores), grande = vozPrecoPizza('grande', p.sabores);
@@ -21568,7 +21679,7 @@ function closeLastOrdersModal() {
     };
     function vozEtapaBebidaTamanho() {
         voz.etapa = 'bebidaTamanho';
-        voz.repetiuSilencio = false;
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         var pend = voz.pendenteBebida;
         var rotuloTam = { '2l': '🧴 2 litros', '1,5l': '🧴 1 litro e meio', '600ml': '🥤 600 ml', 'lata': '🥫 Lata' };
         document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml(pend.opcoes.map(function (item, i) {
@@ -21595,7 +21706,7 @@ function closeLastOrdersModal() {
     }
     function vozEtapaBorda() {
         voz.etapa = 'borda';
-        voz.repetiuSilencio = false;
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         var p = vozPizzaSemBorda();
         if (!p) { vozEtapaMais(); return; }
         var opcoes = vozBordasAtivas().filter(function (b) { return b.id !== 'sem_borda'; }).map(function (b) {
@@ -21620,7 +21731,7 @@ function closeLastOrdersModal() {
     };
     function vozEtapaMais() {
         voz.etapa = 'mais';
-        voz.repetiuSilencio = false;
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
             { rotulo: '🥤 Adicionar bebida', onclick: "vozExemplo('bebida')" },
             { rotulo: '🍕 Outra pizza', onclick: "vozEtapaPedidoBotao()" },
@@ -21635,7 +21746,7 @@ function closeLastOrdersModal() {
     };
     window.vozEtapaResumo = function () {
         voz.etapa = 'resumo';
-        voz.repetiuSilencio = false;
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
             { rotulo: '✅ Sim, finalizar', onclick: 'vozFinalizar()', classe: 'principal' },
             { rotulo: '↩️ Não, corrigir', onclick: 'vozCorrigir()' }
@@ -21676,7 +21787,7 @@ function closeLastOrdersModal() {
     function vozResponder(frase) {
         var texto = vozNorm(frase);
         if (!texto) { vozSilencio(); return; }
-        voz.repetiuSilencio = false;
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
 
         if (voz.etapa === 'resumo') {
             if (vozEhNao(texto) && !/^\s*sim\b/.test(texto)) { vozCorrigir(); return; }
@@ -21876,6 +21987,11 @@ function closeLastOrdersModal() {
     window.vozAbrir = function () {
         if (typeof CONFIG !== 'undefined' && CONFIG.vozAtivo === false) return;
         voz.aberto = true;
+        voz.saudouNestaAbertura = false;
+        voz.avisouSilencio = false;
+        voz.ultimaFalaChave = '';
+        voz.transcricaoAcumulada = '';
+        voz.ouvindoAte = 0;
         voz.pizzas = [];
         voz.bebidas = [];
         voz.pendenteTamanho = null;
@@ -21889,6 +22005,9 @@ function closeLastOrdersModal() {
     };
     function vozFechar() {
         voz.aberto = false;
+        voz.falaGeracao++;
+        voz.transcricaoAcumulada = '';
+        voz.ouvindoAte = 0;
         vozPararEscuta();
         if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
         var overlay = document.getElementById('vozOverlay');
