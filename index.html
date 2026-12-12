@@ -10491,7 +10491,7 @@
             nome = 'Combo Família (' + item.comboDetails.sabores.join(' / ') + ')';
         } else if (item && item.borda && !/sem borda/i.test(String(item.borda)) &&
                    nome.toLowerCase().indexOf(String(item.borda).toLowerCase()) < 0) {
-            nome += ' · borda ' + item.borda;
+            nome += /^Borda[: ]/.test(String(item.borda)) ? ' · ' + item.borda : ' · borda ' + item.borda;
         }
         return nome.slice(0, 90);
     }
@@ -12657,7 +12657,7 @@
             
             let bordaInfo = '';
             if (item.borda && item.borda !== 'Sem Borda Recheada') {
-                bordaInfo = `<br><small style="color: var(--primary);"><i class="fas fa-cheese"></i> Borda: ${item.borda}</small>`;
+                bordaInfo = `<br><small style="color: var(--primary);"><i class="fas fa-cheese"></i> ${/^Borda[: ]/.test(item.borda) ? item.borda : 'Borda: ' + item.borda}</small>`;
             }
             
             let precoFixoInfo = '';
@@ -20989,6 +20989,7 @@ function closeLastOrdersModal() {
         ultimaRemocao: null,   // foto p/ desfazer falando "volta"
         pizzas: [],      // {qty, tamanho, sabores:[item], borda:{id,nome,preco}|null, bordaDefinida:bool, obs}
         bebidas: [],     // {qty, item}
+        endereco: '',    // endereço falado (preenche a finalização, marca entrega)
         pendenteTamanho: null,   // pizza aguardando tamanho
         pendenteBebida: null,    // {marca, opcoes:[item], qty}
         perguntaAtual: '',
@@ -21050,6 +21051,130 @@ function closeLastOrdersModal() {
     }
     function vozBordasAtivas() {
         return (typeof BORDAS !== 'undefined' ? BORDAS : []).filter(vozItemAtivo);
+    }
+
+    function vozNomeBordaCurto(b) {
+        return String((b && b.nome) || '').replace(/^Borda de /i, '').replace(/^Borda: /i, '');
+    }
+    // Borda metade/metade: nome composto que viaja no carrinho, no
+    // WhatsApp, no payload/PDV1 e na comanda; preço = maior valor
+    // entre as duas bordas (regra dita no resumo falado).
+    function vozBordaComposta(b1, b2) {
+        return {
+            id: 'metade_' + b1.id + '_' + b2.id,
+            nome: 'Borda: metade ' + vozNomeBordaCurto(b1) + ', metade ' + vozNomeBordaCurto(b2),
+            preco: Math.max(b1.preco || 0, b2.preco || 0),
+            metade: true,
+            partes: [b1.id, b2.id]
+        };
+    }
+    function vozAliasesBorda(b) {
+        return [vozNorm(b.nome).replace(/^borda de /, ''), vozNorm(b.id).replace(/_/g, ' ')];
+    }
+    // Borda falada: única ("borda de catupiry"), metade/metade ("borda
+    // de chocolate metade cheddar", "borda metade chocolate metade
+    // cheddar", ordem inversa) ou "sem borda". Retorna {borda, inicio,
+    // fim} com o trecho para mascarar — o Chocolate/Cheddar da borda
+    // não pode virar sabor de pizza. Sem a palavra "borda" só aceita
+    // na resposta da etapa da borda (exigirPalavra=false).
+    function vozInterpretarBorda(texto, exigirPalavra) {
+        var bordas = vozBordasAtivas();
+        var semBorda = bordas.filter(function (b) { return b.id === 'sem_borda'; })[0] || bordas[0] || null;
+        var mSem = texto.match(/\bsem borda\b/);
+        if (mSem) return { borda: semBorda, inicio: mSem.index, fim: mSem.index + mSem[0].length };
+        var mPalavra = texto.match(/\bborda(?:\s+recheada)?\b/);
+        var inicio, area;
+        if (mPalavra) {
+            inicio = mPalavra.index;
+            area = texto.slice(inicio, inicio + 90);
+        } else if (!exigirPalavra) {
+            inicio = 0;
+            area = texto.slice(0, 90);
+        } else return null;
+        // A borda termina antes do endereço ou da próxima pizza/bebida.
+        var corte = area.search(/\b(no endereco|endereco|meu endereco|entregar|outra pizza)\b|\s+e\s+(uma?|outra|mais)\b/);
+        if (corte > 0) area = area.slice(0, corte);
+        var achadas = vozAchar(area, bordas.filter(function (b) { return b.id !== 'sem_borda'; }), vozAliasesBorda);
+        var distintas = [];
+        achadas.forEach(function (a) {
+            if (!distintas.some(function (d) { return d.item.id === a.item.id; })) distintas.push(a);
+        });
+        if (!distintas.length) return null;
+        if (distintas.length >= 2 && /\bmetade\b/.test(area.slice(0, distintas[1].fim))) {
+            return {
+                borda: vozBordaComposta(distintas[0].item, distintas[1].item),
+                inicio: inicio, fim: inicio + distintas[1].fim
+            };
+        }
+        if (!mPalavra && distintas[0].inicio > 12) return null;
+        return {
+            borda: distintas[0].item,
+            inicio: mPalavra ? inicio : distintas[0].inicio,
+            fim: inicio + distintas[0].fim
+        };
+    }
+    function vozMascarar(texto, inicio, fim) {
+        return texto.slice(0, inicio) + texto.slice(inicio, fim).replace(/./g, ' ') + texto.slice(fim);
+    }
+
+    // ---------- endereço falado ----------
+    var VOZ_NUM_END = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100, cento: 100, duzentos: 200, duzentas: 200, trezentos: 300, trezentas: 300, quatrocentos: 400, quinhentos: 500, seiscentos: 600, setecentos: 700, oitocentos: 800, novecentos: 900 };
+    function vozFormatarEndereco(seg) {
+        var tokens = String(seg || '').trim().split(/\s+/);
+        var saida = [];
+        for (var i = 0; i < tokens.length; i++) {
+            if (VOZ_NUM_END[tokens[i]] != null || tokens[i] === 'mil') {
+                // Número por extenso vira algarismo: "duzentos e cinco" -> 205.
+                var total = 0, atual = 0, consumiu = false;
+                while (i < tokens.length) {
+                    var t = tokens[i];
+                    if (t === 'e' && consumiu && i + 1 < tokens.length &&
+                        (VOZ_NUM_END[tokens[i + 1]] != null || tokens[i + 1] === 'mil')) { i++; continue; }
+                    if (t === 'mil') { total += (atual || 1) * 1000; atual = 0; consumiu = true; i++; continue; }
+                    if (VOZ_NUM_END[t] != null) { atual += VOZ_NUM_END[t]; consumiu = true; i++; continue; }
+                    break;
+                }
+                i--;
+                saida.push(String(total + atual));
+            } else saida.push(tokens[i]);
+        }
+        var txt = saida.join(' ')
+            .replace(/\b(qd|q)\s+(\d)/g, 'quadra $2')
+            .replace(/\brecanto das emas\b/g, 'Recanto das Emas')
+            .replace(/\bbrasilia\b/g, 'Brasília')
+            .replace(/\bdf\b/g, 'DF');
+        txt = txt.replace(/\s+\b(conjunto|lote|avenida|rua|quadra|bloco|apartamento|apto|casa|recanto das emas|brasilia)\b/gi, function (_, w) { return ', ' + w; });
+        txt = txt.split(' ').map(function (w) {
+            var limpa = w.replace(/,$/, '');
+            if (!limpa || /^\d+$/.test(limpa) || /^(de|da|do|das|dos|e)$/i.test(limpa) ||
+                limpa === 'DF' || limpa === 'Brasília' || limpa === 'Recanto' || limpa === 'Emas') return w;
+            return w.charAt(0).toUpperCase() + w.slice(1);
+        }).join(' ');
+        return txt.trim();
+    }
+    // "no endereço Quadra 205 Conjunto 8 Lote 3 Avenida Potiguar,
+    // Recanto das Emas", "entregar na quadra 205 conjunto 8 lote 3",
+    // "meu endereço é..." — retorna {endereco, inicio, fim} ou null.
+    function vozExtrairEndereco(texto) {
+        var padroes = [
+            /\bendereco\s+(?:e\s+)?(.+)$/,
+            /\b(?:entregar|entrega|leva|manda)\s+(?:na|no|em|para|pra)\s+(.+)$/,
+            /\b(?:moro|fica|resido)\s+(?:na|no|em)\s+((?:quadra|rua|avenida|av|conjunto|lote)\b.+)$/,
+            /\b((?:quadra|qd|q)\s*(?:\d+|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|cem|cento)\b.*\b(?:conjunto|lote)\b.*)$/
+        ];
+        for (var i = 0; i < padroes.length; i++) {
+            var m = texto.match(padroes[i]);
+            if (!m) continue;
+            var seg = m[1].replace(/\s+(por favor|obrigado|obrigada|so isso|finalizar|finaliza)\s*$/, '').trim();
+            if (seg.length < 8) continue;
+            if (!/\d|quadra|conjunto|lote|rua|avenida|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos/.test(seg)) continue;
+            return {
+                endereco: vozFormatarEndereco(seg),
+                inicio: m.index + m[0].indexOf(m[1]),
+                fim: texto.length
+            };
+        }
+        return null;
     }
 
     // ---------- apelidos de sabores e bebidas ----------
@@ -21189,25 +21314,25 @@ function closeLastOrdersModal() {
     // Retorna {pizzas, bebidas, pendenteBebida, erros, entendeu}
     function vozInterpretar(frase) {
         var texto = vozNorm(frase);
-        var resultado = { pizzas: [], bebidas: [], pendenteBebida: null, erros: [], entendeu: false };
+        var resultado = { pizzas: [], bebidas: [], pendenteBebida: null, erros: [], entendeu: false, endereco: '' };
         if (!texto) return resultado;
 
-        // Borda: "sem borda" ou "borda (recheada) de X"
+        // Endereço falado sai da frase antes de interpretar o resto:
+        // número da quadra não vira quantidade, nome de rua não vira sabor.
+        var endFalado = vozExtrairEndereco(texto);
+        if (endFalado) {
+            resultado.endereco = endFalado.endereco;
+            resultado.entendeu = true;
+            texto = vozMascarar(texto, endFalado.inicio, endFalado.fim);
+        }
+
+        // Borda: única, metade/metade ou "sem borda". O trecho da borda
+        // é mascarado para o Chocolate/Cheddar dela não virar sabor.
         var borda = null, bordaDefinida = false, bordaPos = -1;
-        var bordas = vozBordasAtivas();
-        var semBorda = bordas.filter(function (b) { return b.id === 'sem_borda'; })[0] || bordas[0] || null;
-        if (/\bsem borda\b/.test(texto)) {
-            borda = semBorda; bordaDefinida = true; bordaPos = texto.search(/\bsem borda\b/);
-        } else {
-            var mBorda = texto.match(/\bborda(?:\s+recheada)?\s+(?:de\s+)?([a-z ]{3,30})/);
-            if (mBorda) {
-                var trecho = mBorda[1].trim();
-                var achadas = vozAchar(trecho, bordas.filter(function (b) { return b.id !== 'sem_borda'; }), function (b) {
-                    var nome = vozNorm(b.nome).replace(/^borda de /, '');
-                    return [nome, vozNorm(b.id).replace(/_/g, ' ')];
-                });
-                if (achadas.length) { borda = achadas[0].item; bordaDefinida = true; bordaPos = mBorda.index; }
-            }
+        var bordaFalada = vozInterpretarBorda(texto, true);
+        if (bordaFalada) {
+            borda = bordaFalada.borda; bordaDefinida = true; bordaPos = bordaFalada.inicio;
+            texto = vozMascarar(texto, bordaFalada.inicio, bordaFalada.fim);
         }
 
         // Observações simples: "sem cebola", "sem azeitona"...
@@ -21609,7 +21734,13 @@ function closeLastOrdersModal() {
         var sabores = p.sabores.map(function (s) { return s.nome; }).join(p.sabores.length > 1 ? (falado ? ', ' : ' / ') : '');
         if (falado && p.sabores.length === 2) sabores = 'metade ' + p.sabores[0].nome + ', metade ' + p.sabores[1].nome;
         var txt = p.qty + (p.qty > 1 ? ' Pizzas ' : ' Pizza ') + tam + ': ' + sabores;
-        if (p.bordaDefinida && p.borda && p.borda.id !== 'sem_borda') txt += (falado ? ', com ' : ' + ') + p.borda.nome + (p.qty > 1 ? (falado ? ' em todas' : ' (em todas)') : '');
+        if (p.bordaDefinida && p.borda && p.borda.id !== 'sem_borda') {
+            if (p.borda.metade) txt += falado
+                ? ', com borda ' + vozNomeBordaCurto(p.borda) + ', cobrada pelo maior valor: ' + vozDinheiroFalado(p.borda.preco)
+                : ' + ' + p.borda.nome + ' (maior valor)';
+            else txt += (falado ? ', com ' : ' + ') + p.borda.nome;
+            if (p.qty > 1) txt += falado ? ' em todas' : ' (em todas)';
+        }
         else if (p.bordaDefinida) txt += falado ? ', sem borda' : ' (sem borda)';
         txt += ' — ' + (falado ? vozDinheiroFalado(vozTotalPizza(p)) : vozDinheiro(vozTotalPizza(p)));
         return txt;
@@ -21638,6 +21769,7 @@ function closeLastOrdersModal() {
                 : '🛒 Já no carrinho: ' + vozDinheiro(noCarrinho));
             total += noCarrinho;
         }
+        if (voz.endereco) linhas.push(falado ? 'Entrega no endereço: ' + voz.endereco : '🚚 Entrega: ' + voz.endereco);
         linhas.push((falado ? 'Total dos itens: ' : 'Total: ') + (falado ? vozDinheiroFalado(total) : vozDinheiro(total)));
         return linhas.join(falado ? '. ' : '\n');
     }
@@ -21840,9 +21972,15 @@ function closeLastOrdersModal() {
         if (!temVerbo) return null;
         if (/\bnao quero mais nada\b|\bnao quero nada mais\b/.test(texto)) return null;
 
-        var saboresAchados = vozAchar(texto, vozPizzasCardapio(), vozAliasesPizza);
+        // Endereço e trecho da borda fora da busca de sabores: o
+        // Chocolate da borda metade/metade não é sabor do pedido.
+        var endRem = vozExtrairEndereco(texto);
+        var textoItem = endRem ? vozMascarar(texto, endRem.inicio, endRem.fim) : texto;
+        var bordaRem = vozInterpretarBorda(textoItem, true);
+        if (bordaRem) textoItem = vozMascarar(textoItem, bordaRem.inicio, bordaRem.fim);
+        var saboresAchados = vozAchar(textoItem, vozPizzasCardapio(), vozAliasesPizza);
         var sabores = saboresAchados.map(function (a) { return vozNorm(a.item.nome); });
-        var bebidasAchadas = vozAchar(texto, vozBebidasCardapio(), vozAliasesBebida);
+        var bebidasAchadas = vozAchar(textoItem, vozBebidasCardapio(), vozAliasesBebida);
         var marca = '', tamanhoBebida = '';
         if (bebidasAchadas.length) {
             marca = vozMarcaBebida(bebidasAchadas[0].item);
@@ -21858,16 +21996,10 @@ function closeLastOrdersModal() {
             else if (/600|seiscentos/.test(texto)) tamanhoBebida = '600ml';
             else if (/\blata\b|\blatinha\b/.test(texto)) tamanhoBebida = 'lata';
         }
-        var tamanho = /\bgrandes?\b/.test(texto) ? 'grande' : (/\bmedias?\b/.test(texto) ? 'media' : '');
-        var bordaNome = '', semBorda = /\bsem borda\b/.test(texto), comBorda = false;
-        var mBorda = texto.match(/\b(?:com )?borda(?:\s+recheada)?\s+(?:de\s+)?([a-z ]{3,30})/);
-        if (mBorda && !semBorda) {
-            var achadasBorda = vozAchar(mBorda[1].trim(), vozBordasAtivas().filter(function (b) { return b.id !== 'sem_borda'; }), function (b) {
-                return [vozNorm(b.nome).replace(/^borda de /, ''), vozNorm(b.id).replace(/_/g, ' ')];
-            });
-            if (achadasBorda.length) bordaNome = vozNorm(achadasBorda[0].item.nome);
-            else comBorda = true;
-        } else if (/\bcom borda\b/.test(texto)) comBorda = true;
+        var tamanho = /\bgrandes?\b/.test(textoItem) ? 'grande' : (/\bmedias?\b/.test(textoItem) ? 'media' : '');
+        var bordaNome = '', semBorda = !!(bordaRem && bordaRem.borda && bordaRem.borda.id === 'sem_borda'), comBorda = false;
+        if (bordaRem && bordaRem.borda && bordaRem.borda.id !== 'sem_borda') bordaNome = vozNorm(bordaRem.borda.nome);
+        else if (/\bcom borda\b/.test(texto) && !semBorda) comBorda = true;
 
         var ultimo = /\bultim[oa]\b/.test(texto);
         var todas = /\b(todas|todos)\b/.test(texto);
@@ -21880,8 +22012,8 @@ function closeLastOrdersModal() {
         // confundir com tamanho da bebida (2 litros, 600 ml).
         var qty = null;
         var reQtd = new RegExp('\\b(' + VOZ_QTD_RE + ')\\b', 'g'), mQ;
-        while ((mQ = reQtd.exec(texto))) {
-            var depois = texto.slice(mQ.index + mQ[0].length, mQ.index + mQ[0].length + 18);
+        while ((mQ = reQtd.exec(textoItem))) {
+            var depois = textoItem.slice(mQ.index + mQ[0].length, mQ.index + mQ[0].length + 18);
             if (/^\s*(litros?|ml|fatias?|sabores?)\b/.test(depois)) continue;
             if (mQ[1] === '2' && /^\s*litros?\b/.test(depois)) continue;
             qty = vozQtdValor(mQ[1]);
@@ -22128,7 +22260,7 @@ function closeLastOrdersModal() {
         opcoes.push({ rotulo: '↩️ Corrigir o pedido', onclick: 'vozCorrigir()' });
         document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml(opcoes);
         vozMostrarResumo(vozResumoTexto(false));
-        vozFalar('Entendi: ' + vozDescricaoPizza(p, true) + '. Quer borda recheada? Pode falar o sabor da borda, por exemplo catupiry, ou falar: sem borda.', true);
+        vozFalar('Entendi: ' + vozDescricaoPizza(p, true) + '. Quer borda recheada? Pode falar o sabor da borda, por exemplo catupiry, ou metade chocolate metade cheddar, ou falar: sem borda.', true);
     }
     window.vozEscolherBorda = function (id) {
         var p = vozPizzaSemBorda();
@@ -22239,7 +22371,13 @@ function closeLastOrdersModal() {
         // Qualquer outra ação encerra a janela do "volta" (desfazer).
         voz.ultimaRemocao = null;
 
+        // Endereço falado em qualquer etapa fica anotado sem perder
+        // sabores/borda já falados (ex.: frase completa sem tamanho).
+        var endFaladoResp = vozExtrairEndereco(texto);
+        if (endFaladoResp) voz.endereco = endFaladoResp.endereco;
+
         if (voz.etapa === 'resumo') {
+            if (endFaladoResp && !vozEhSim(texto) && !vozEhNao(texto)) { vozEtapaResumo(); return; }
             if (vozEhNao(texto) && !/^\s*sim\b/.test(texto)) { vozCorrigir(); return; }
             if (vozEhSim(texto)) { vozFinalizar(); return; }
             vozFalar('Não entendi. Posso finalizar o pedido? Fale sim ou não.', true);
@@ -22267,10 +22405,13 @@ function closeLastOrdersModal() {
         }
         if (voz.etapa === 'borda') {
             if (/\bsem borda\b|\bnao\b|\bnenhuma\b/.test(texto)) { vozEscolherBorda('sem_borda'); return; }
-            var achadas = vozAchar(texto, vozBordasAtivas().filter(function (b) { return b.id !== 'sem_borda'; }), function (b) {
-                return [vozNorm(b.nome).replace(/^borda de /, ''), vozNorm(b.id).replace(/_/g, ' ')];
-            });
-            if (achadas.length) { vozEscolherBorda(achadas[0].item.id); return; }
+            var bordaResp = vozInterpretarBorda(texto, false);
+            if (bordaResp && bordaResp.borda && bordaResp.borda.id !== 'sem_borda') {
+                var pSemBorda = vozPizzaSemBorda();
+                if (pSemBorda) { pSemBorda.borda = bordaResp.borda; pSemBorda.bordaDefinida = true; }
+                vozProximaEtapa();
+                return;
+            }
             if (/corrigir/.test(texto)) { vozCorrigir(); return; }
             vozFalar('Não entendi a borda. Pode falar, por exemplo: catupiry. Ou falar: sem borda.', true);
             return;
@@ -22318,6 +22459,12 @@ function closeLastOrdersModal() {
         }
         if (!r.entendeu) {
             vozFalar('Não entendi. Pode falar assim, por exemplo: uma pizza grande metade calabresa, metade portuguesa. Ou: um guaraná de dois litros.', true);
+            return;
+        }
+        if (r.endereco) voz.endereco = r.endereco;
+        if (r.endereco && !r.pizzas.length && !r.bebidas.length && !r.pendenteBebida) {
+            if (voz.pizzas.length || voz.bebidas.length) vozEtapaResumo();
+            else vozEtapaPedido('Endereço anotado: ' + r.endereco + '. O que você quer pedir?');
             return;
         }
         // Limite somado: "mais 5" não pode passar de 50 no pedido todo.
@@ -22406,6 +22553,7 @@ function closeLastOrdersModal() {
         });
         try { saveCart(); renderCart(); } catch (e) {}
         var nomeSalvo = '', telSalvo = '', endSalvo = '';
+        var enderecoFalado = voz.endereco || '';
         try {
             nomeSalvo = localStorage.getItem('pizzaria_nome_cliente') || '';
             telSalvo = localStorage.getItem('pizzaria_whatsapp_cliente') || '';
@@ -22416,10 +22564,24 @@ function closeLastOrdersModal() {
         // dados salvos já entram preenchidos nela.
         setTimeout(function () {
             try { mostrarConfirmacao(); } catch (e) { try { toggleCart(); } catch (e2) {} }
+            if (enderecoFalado) {
+                // Depois da finalização abrir (ela recarrega o endereço
+                // salvo): campo editável com o endereço falado e Entrega
+                // marcada, o que já detecta a quadra e soma a taxa.
+                var campoEnd = document.getElementById('enderecoEntrega');
+                if (campoEnd) campoEnd.value = enderecoFalado;
+                try { localStorage.setItem('pizzaria_endereco_entrega', enderecoFalado); } catch (e) {}
+                try { selectDeliveryType('delivery', true); } catch (e) {}
+                try { aoDigitarEnderecoEntrega(); } catch (e) {}
+            }
             if (nomeSalvo && telSalvo) {
-                vozFalarFora('Pronto! Seu nome e telefone já estão preenchidos. Confira o pedido e toque no botão de enviar.', false);
+                vozFalarFora('Pronto!' + (enderecoFalado ? ' Endereço já preenchido para entrega: ' + enderecoFalado + '.' : '') +
+                    ' Seu nome e telefone já estão preenchidos. Confira o pedido e toque no botão de enviar.', false);
             } else {
-                vozFalarFora('Pronto! Agora falta só o seu nome e o seu telefone, nos campos grandes da tela. Se for entrega, coloque também o endereço. Depois toque no botão de enviar.', false);
+                vozFalarFora('Pronto!' + (enderecoFalado ? ' Endereço já preenchido para entrega: ' + enderecoFalado + '.' : '') +
+                    ' Agora falta só o seu nome e o seu telefone, nos campos grandes da tela.' +
+                    (enderecoFalado ? '' : ' Se for entrega, coloque também o endereço.') +
+                    ' Depois toque no botão de enviar.', false);
             }
         }, 250);
     };
@@ -22445,6 +22607,7 @@ function closeLastOrdersModal() {
         voz.ouvindoAte = 0;
         voz.pizzas = [];
         voz.bebidas = [];
+        voz.endereco = '';
         voz.pendenteTamanho = null;
         voz.pendenteBebida = null;
         voz.pendenteRemocao = null;
@@ -22501,7 +22664,10 @@ function closeLastOrdersModal() {
         criterioRemocao: vozCriterioRemocao,
         executarRemocao: vozExecutarRemocao,
         entradasRemocao: vozEntradasRemocao,
-        totalGeral: vozTotalGeral
+        totalGeral: vozTotalGeral,
+        extrairEndereco: function (f) { return vozExtrairEndereco(vozNorm(f)); },
+        interpretarBorda: function (f, exigir) { return vozInterpretarBorda(vozNorm(f), exigir !== false); },
+        formatarEndereco: function (f) { return vozFormatarEndereco(vozNorm(f)); }
     };
 })();
 </script>
