@@ -21093,6 +21093,7 @@ function closeLastOrdersModal() {
         if (tam === '1,5l') tamanhos = ['1,5l', '1 5l', 'um litro e meio', '1 litro e meio', 'um e meio'];
         if (tam === '600ml') tamanhos = ['600ml', '600 ml', 'seiscentos ml', 'seiscentos'];
         if (tam === 'lata') tamanhos = ['lata', 'latinha', 'em lata'];
+        marcas.slice().forEach(function (m) { marcas.push(m + 's'); }); // plural: guaranás, cocas...
         marcas.forEach(function (m) {
             tamanhos.forEach(function (t) { add(m + ' ' + t); add(m + ' de ' + t); });
         });
@@ -21130,14 +21131,25 @@ function closeLastOrdersModal() {
         });
     }
 
-    var VOZ_QTD = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6 };
+    var VOZ_QTD = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50 };
+    var VOZ_LIMITE_QTD = 50; // até 50 pizzas/bebidas pelo voz; acima, WhatsApp/eventos
+    var VOZ_QTD_RE = '(?:(?:vinte|trinta|quarenta) e (?:nove|oito|sete|seis|cinco|quatro|tres|duas|dois|uma|um)|cinquenta|quarenta|trinta|vinte|dezenove|dezoito|dezessete|dezessete|dezesseis|quinze|quatorze|catorze|treze|doze|onze|dez|nove|oito|sete|seis|cinco|quatro|tres|duas|dois|uma|um|\\d+)';
+    function vozQtdValor(txt) {
+        txt = String(txt || '').trim();
+        if (/^\d+$/.test(txt)) return parseInt(txt, 10);
+        return txt.split(' e ').reduce(function (soma, parte) { return soma + (VOZ_QTD[parte.trim()] || 0); }, 0) || 1;
+    }
     function vozQuantidadeAntes(textoNorm, pos) {
-        var antes = textoNorm.slice(Math.max(0, pos - 42), pos).trim().split(' ');
-        for (var i = antes.length - 1; i >= 0 && i >= antes.length - 5; i--) {
+        var antes = textoNorm.slice(Math.max(0, pos - 60), pos).trim().split(' ');
+        for (var i = antes.length - 1; i >= 0 && i >= antes.length - 7; i--) {
             var t = antes[i];
-            if (/^\d+$/.test(t)) return Math.min(20, parseInt(t, 10));
-            if (VOZ_QTD[t]) return VOZ_QTD[t];
-            if (t === 'pizza' || t === 'pizzas' || t === 'media' || t === 'medias' || t === 'grande' || t === 'grandes' || t === 'de' || t === 'e' || t === 'com' || t === 'quero' || t === 'queria') continue;
+            if (/^\d+$/.test(t)) return parseInt(t, 10);
+            if (VOZ_QTD[t]) {
+                // "vinte e cinco": unidade precedida de "e" + dezena soma.
+                if (i >= 2 && antes[i - 1] === 'e' && VOZ_QTD[antes[i - 2]] >= 20) return VOZ_QTD[antes[i - 2]] + VOZ_QTD[t];
+                return VOZ_QTD[t];
+            }
+            if (t === 'pizza' || t === 'pizzas' || t === 'media' || t === 'medias' || t === 'grande' || t === 'grandes' || t === 'de' || t === 'e' || t === 'com' || t === 'quero' || t === 'queria' || t === 'mais' || t === 'outra' || t === 'outras' || t === 'metade') continue;
             break;
         }
         return 1;
@@ -21166,11 +21178,11 @@ function closeLastOrdersModal() {
         if (!texto) return resultado;
 
         // Borda: "sem borda" ou "borda (recheada) de X"
-        var borda = null, bordaDefinida = false;
+        var borda = null, bordaDefinida = false, bordaPos = -1;
         var bordas = vozBordasAtivas();
         var semBorda = bordas.filter(function (b) { return b.id === 'sem_borda'; })[0] || bordas[0] || null;
         if (/\bsem borda\b/.test(texto)) {
-            borda = semBorda; bordaDefinida = true;
+            borda = semBorda; bordaDefinida = true; bordaPos = texto.search(/\bsem borda\b/);
         } else {
             var mBorda = texto.match(/\bborda(?:\s+recheada)?\s+(?:de\s+)?([a-z ]{3,30})/);
             if (mBorda) {
@@ -21179,7 +21191,7 @@ function closeLastOrdersModal() {
                     var nome = vozNorm(b.nome).replace(/^borda de /, '');
                     return [nome, vozNorm(b.id).replace(/_/g, ' ')];
                 });
-                if (achadas.length) { borda = achadas[0].item; bordaDefinida = true; }
+                if (achadas.length) { borda = achadas[0].item; bordaDefinida = true; bordaPos = mBorda.index; }
             }
         }
 
@@ -21201,7 +21213,12 @@ function closeLastOrdersModal() {
                 resultado.erros.push('A bebida ' + a.item.nome + ' está indisponível hoje.');
                 return;
             }
-            resultado.bebidas.push({ qty: vozQuantidadeAntes(texto, a.inicio), item: a.item });
+            var qtyBebida = vozQuantidadeAntes(texto, a.inicio);
+            if (qtyBebida > VOZ_LIMITE_QTD) {
+                resultado.erros.push('Por aqui consigo até ' + VOZ_LIMITE_QTD + ' bebidas de cada vez. Para um pedido maior, fale com a gente no WhatsApp, na parte de eventos.');
+                return;
+            }
+            resultado.bebidas.push({ qty: qtyBebida, item: a.item });
             resultado.entendeu = true;
         });
         if (!achadasBebida.length) {
@@ -21212,7 +21229,7 @@ function closeLastOrdersModal() {
             });
             Object.keys(marcas).forEach(function (marca) {
                 if (resultado.pendenteBebida) return;
-                var apelidosMarca = [marca];
+                var apelidosMarca = [marca, marca + 's'];
                 if (marca === 'coca') apelidosMarca.push('coca cola');
                 if (marca === 'guarana') apelidosMarca.push('guarana antarctica');
                 if (marca === 'fanta') apelidosMarca.push('fanta laranja');
@@ -21246,8 +21263,8 @@ function closeLastOrdersModal() {
             var entre = texto.slice(ultimo.fim, a.inicio);
             // Nova pizza se entre os sabores aparece quantidade/tamanho/pizza
             // (ex.: "grande de calabresa e uma média de mussarela").
-            if (/\b(uma?|duas?|tres|quatro|cinco|\d+)\b[^a-z]*\b(pizza|media|grande)\b/.test(entre) ||
-                /\boutra pizza\b/.test(entre) ||
+            if (new RegExp('\\b' + VOZ_QTD_RE + '\\b[^a-z]*\\b(pizzas?|medias?|grandes?)\\b').test(entre) ||
+                /\boutras? pizzas?\b/.test(entre) ||
                 (/\b(media|grande)\b/.test(entre) && !/\bmetade\b/.test(entre))) {
                 grupos.push([a]);
             } else {
@@ -21259,14 +21276,36 @@ function closeLastOrdersModal() {
             var inicioGrupo = gi === 0 ? 0 : grupos[gi - 1][grupos[gi - 1].length - 1].fim;
             var fimGrupo = gi + 1 < grupos.length ? grupos[gi + 1][0].inicio : texto.length;
             var trecho = texto.slice(inicioGrupo, fimGrupo);
-            // Tamanho: procura no trecho, ignorando "2 litros" de bebida.
-            var tamanho = null;
-            if (/\bgrandes?\b/.test(trecho)) tamanho = 'grande';
-            else if (/\bmedias?\b/.test(trecho)) tamanho = 'media';
+            // Tamanho DESTA pizza: antes do sabor ("uma média de...") ou
+            // logo depois dele ("calabresa grande"), sem pegar o tamanho
+            // da próxima pizza da mesma frase.
+            var antesSabor = texto.slice(inicioGrupo, grupo[0].inicio);
+            var depoisSabor = texto.slice(grupo[grupo.length - 1].fim, fimGrupo)
+                .split(/\b(?:e uma?|e outra|outras? pizzas?|mais uma?)\b/)[0];
+            function tamanhoEm(t) {
+                var achado = null, m, re = /\b(grandes?|medias?)\b/g;
+                while ((m = re.exec(t))) achado = m[1].indexOf('grande') === 0 ? 'grande' : 'media';
+                return achado;
+            }
+            var tamanho = tamanhoEm(antesSabor) || tamanhoEm(depoisSabor);
             var qty = vozQuantidadeAntes(texto, grupo[0].inicio);
-            // "duas pizzas de calabresa": quantidade antes de "pizza(s)"
-            var mQtyPizza = trecho.match(/\b(uma?|duas?|tres|quatro|cinco|\d+)\s+pizzas?\b/);
-            if (mQtyPizza) qty = VOZ_QTD[mQtyPizza[1]] || parseInt(mQtyPizza[1], 10) || qty;
+            // "cinco pizzas grandes de calabresa": quantidade antes de "pizza(s)".
+            // Mas "duas pizzas: uma grande... e uma média..." é só a
+            // apresentação das duas — cada uma vale 1, não dobra a primeira.
+            var mQtyPizza = antesSabor.match(new RegExp('\\b(' + VOZ_QTD_RE + ')\\s+pizzas?\\b'));
+            if (mQtyPizza) {
+                var depoisQtd = antesSabor.slice(mQtyPizza.index + mQtyPizza[0].length);
+                var apresentacao = vozQtdValor(mQtyPizza[1]) > 1 && /^\s*(uma?|outra)\b[^]*\b(grande|media)\b/.test(depoisQtd);
+                if (!apresentacao) qty = vozQtdValor(mQtyPizza[1]);
+            }
+            if (qty > VOZ_LIMITE_QTD) {
+                resultado.erros.push('Por aqui consigo até ' + VOZ_LIMITE_QTD + ' pizzas de cada vez. Para um pedido maior, fale com a gente no WhatsApp, na parte de eventos, que a gente combina direitinho.');
+                return;
+            }
+            // Borda só na pizza em cujo trecho ela foi falada.
+            var bordaDesteGrupo = bordaDefinida && (grupos.length === 1 ||
+                (bordaPos >= inicioGrupo && bordaPos < fimGrupo) ||
+                (gi === 0 && bordaPos < grupo[0].inicio));
 
             var sabores = grupo.map(function (a) { return a.item; });
             var desativado = sabores.filter(function (s) { return !vozItemAtivo(s); })[0];
@@ -21283,8 +21322,8 @@ function closeLastOrdersModal() {
                 qty: qty,
                 tamanho: tamanho, // pode ser null -> pergunta o tamanho
                 sabores: sabores,
-                borda: bordaDefinida ? borda : null,
-                bordaDefinida: bordaDefinida,
+                borda: bordaDesteGrupo ? borda : null,
+                bordaDefinida: !!bordaDesteGrupo,
                 obs: obsPartes.join(', ')
             });
             resultado.entendeu = true;
@@ -21450,8 +21489,8 @@ function closeLastOrdersModal() {
         var tam = p.tamanho === 'media' ? 'Média' : 'Grande';
         var sabores = p.sabores.map(function (s) { return s.nome; }).join(p.sabores.length > 1 ? (falado ? ', ' : ' / ') : '');
         if (falado && p.sabores.length === 2) sabores = 'metade ' + p.sabores[0].nome + ', metade ' + p.sabores[1].nome;
-        var txt = p.qty + ' Pizza ' + tam + ': ' + sabores;
-        if (p.bordaDefinida && p.borda && p.borda.id !== 'sem_borda') txt += (falado ? ', com ' : ' + ') + p.borda.nome;
+        var txt = p.qty + (p.qty > 1 ? ' Pizzas ' : ' Pizza ') + tam + ': ' + sabores;
+        if (p.bordaDefinida && p.borda && p.borda.id !== 'sem_borda') txt += (falado ? ', com ' : ' + ') + p.borda.nome + (p.qty > 1 ? (falado ? ' em todas' : ' (em todas)') : '');
         else if (p.bordaDefinida) txt += falado ? ', sem borda' : ' (sem borda)';
         txt += ' — ' + (falado ? vozDinheiroFalado(vozTotalPizza(p)) : vozDinheiro(vozTotalPizza(p)));
         return txt;
@@ -21688,6 +21727,28 @@ function closeLastOrdersModal() {
             // Cai para a interpretação normal (bebida ou outra pizza).
         }
 
+        // "5 dessas": repete a última pizza na quantidade falada.
+        var mDessas = texto.match(new RegExp('^(?:quero )?(?:mais )?(' + VOZ_QTD_RE + ') (?:dessas|dessa|iguais|da mesma|do mesmo)\\b'));
+        if (mDessas) {
+            var ultimaPizza = voz.pizzas[voz.pizzas.length - 1];
+            if (!ultimaPizza) {
+                vozFalar('Dessas quais? Fale o sabor e o tamanho primeiro. Por exemplo: uma pizza grande de calabresa.', true);
+                return;
+            }
+            var qtyDessas = vozQtdValor(mDessas[1]);
+            var totalAtualDessas = voz.pizzas.reduce(function (s, p) { return s + p.qty; }, 0);
+            if (totalAtualDessas + qtyDessas > VOZ_LIMITE_QTD) {
+                vozFalar('Por aqui consigo até ' + VOZ_LIMITE_QTD + ' pizzas no pedido. Para um pedido maior, fale com a gente no WhatsApp, na parte de eventos. Não adicionei essas, tá bom?', true);
+                return;
+            }
+            voz.pizzas.push({
+                qty: qtyDessas, tamanho: ultimaPizza.tamanho, sabores: ultimaPizza.sabores.slice(),
+                borda: ultimaPizza.borda, bordaDefinida: ultimaPizza.bordaDefinida, obs: ultimaPizza.obs
+            });
+            vozProximaEtapa();
+            return;
+        }
+
         // Etapas 'pedido' e 'mais': interpreta a frase inteira.
         var r = vozInterpretar(frase);
         if (r.erros.length && !r.pizzas.length && !r.bebidas.length && !r.pendenteBebida) {
@@ -21696,6 +21757,14 @@ function closeLastOrdersModal() {
         }
         if (!r.entendeu) {
             vozFalar('Não entendi. Pode falar assim, por exemplo: uma pizza grande metade calabresa, metade portuguesa. Ou: um guaraná de dois litros.', true);
+            return;
+        }
+        // Limite somado: "mais 5" não pode passar de 50 no pedido todo.
+        var totalPizzasAtual = voz.pizzas.reduce(function (s, p) { return s + p.qty; }, 0) +
+            (voz.pendenteTamanho ? voz.pendenteTamanho.qty : 0);
+        var totalPizzasNovo = r.pizzas.reduce(function (s, p) { return s + p.qty; }, 0);
+        if (totalPizzasAtual + totalPizzasNovo > VOZ_LIMITE_QTD) {
+            vozFalar('Por aqui consigo até ' + VOZ_LIMITE_QTD + ' pizzas no pedido, e você já tem ' + totalPizzasAtual + '. Para um pedido maior, fale com a gente no WhatsApp, na parte de eventos. Não adicionei essas, tá bom?', true);
             return;
         }
         r.pizzas.forEach(function (p) {
@@ -21852,7 +21921,11 @@ function closeLastOrdersModal() {
         norm: vozNorm,
         precoPizza: vozPrecoPizza,
         totalPizza: vozTotalPizza,
-        atualizarBotao: vozAtualizarBotao
+        atualizarBotao: vozAtualizarBotao,
+        responder: vozResponder,
+        estado: voz,
+        descricao: vozDescricaoPizza,
+        resumo: vozResumoTexto
     };
 })();
 </script>
