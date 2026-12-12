@@ -10439,15 +10439,19 @@
     // ==========================================
     // PRESENÇA AO VIVO (para o PDV avisar "cliente olhando agora")
     // Registra esta sessão em perfectpizzaria2027/presenca/<id aleatório> com a
-    // etapa atual (olhando / carrinho / finalizando) e heartbeat
-    // a cada 25s; some ao sair (pagehide + onDisconnect). SEM
-    // dado pessoal. Silencioso: presença nunca atrapalha o pedido.
+    // etapa atual (olhando / carrinho / finalizando), heartbeat
+    // a cada 25s e o detalhe p/ o PDV mostrar cliente por
+    // cliente: nome SE já identificado, itens resumidos do
+    // carrinho e total dos itens (sem taxa). Sem telefone nem
+    // endereço. Some ao sair (pagehide + onDisconnect).
+    // Silencioso: presença nunca atrapalha o pedido.
     // ==========================================
     var PRESENCA_NODE = 'perfectpizzaria2027/presenca';
     var presencaIdSessao = null;
     var presencaEtapaAtual = 'olhando';
     var presencaRefAtual = null;
     var presencaTimerHeartbeat = null;
+    var presencaTimerDetalhe = null;
     var presencaIniciada = false;
 
     function idPresencaSessao() {
@@ -10472,13 +10476,71 @@
         return Date.now();
     }
 
+    // Nome curto de um item do carrinho p/ o PDV ler de relance:
+    // pizza já traz tamanho/sabores no nome; combo vira
+    // "Combo Família (sabores)"; borda entra se houver.
+    function nomeItemPresenca(item) {
+        var nome = String((item && item.nome) || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+        if (item && item.comboDetails && Array.isArray(item.comboDetails.sabores) && item.comboDetails.sabores.length) {
+            nome = 'Combo Família (' + item.comboDetails.sabores.join(' / ') + ')';
+        } else if (item && item.borda && !/sem borda/i.test(String(item.borda)) &&
+                   nome.toLowerCase().indexOf(String(item.borda).toLowerCase()) < 0) {
+            nome += ' · borda ' + item.borda;
+        }
+        return nome.slice(0, 90);
+    }
+
+    // Detalhe que acompanha a presença (função pura sobre o
+    // carrinho): até 10 itens + quantos ficaram de fora, total
+    // só dos itens (sem taxa) e nome só de quem já se
+    // identificou. `detalhe:true` marca página nova no PDV.
+    function montarDetalhePresenca(carrinho, nome, codigo) {
+        var itens = [], total = 0, lista = Array.isArray(carrinho) ? carrinho : [];
+        lista.forEach(function(item) {
+            var qtd = parseInt(item && item.qty, 10);
+            if (!isFinite(qtd) || qtd <= 0) qtd = 1;
+            var preco = Number(item && item.preco);
+            if (isFinite(preco) && preco > 0) total += preco * qtd;
+            if (itens.length < 10) itens.push({ nome: nomeItemPresenca(item), qtd: qtd });
+        });
+        return {
+            detalhe: true,
+            nome: nome || null,
+            codigo: codigo || '',
+            itens: itens,
+            itensExtras: Math.max(0, lista.length - itens.length),
+            totalCarrinho: Math.round(total * 100) / 100
+        };
+    }
+
+    function detalhePresencaAtual() {
+        var nome = '', codigo = '';
+        try { nome = identidadeAtualVisita().nome || ''; } catch (e) {}
+        try { codigo = String(idAparelhoVisitas() || '').slice(0, 4).toUpperCase(); } catch (e) {}
+        return montarDetalhePresenca(
+            (typeof AppState !== 'undefined' && AppState) ? AppState.cart : [], nome, codigo);
+    }
+
     function gravarPresencaSelo10() {
         try {
             if (!presencaRefAtual) return;
-            presencaRefAtual.update({
-                etapa: presencaEtapaAtual,
-                heartbeat: carimboServidorPresenca()
-            }).catch(function() {});
+            var dados = detalhePresencaAtual();
+            dados.etapa = presencaEtapaAtual;
+            dados.heartbeat = carimboServidorPresenca();
+            presencaRefAtual.update(dados).catch(function() {});
+        } catch (e) {}
+    }
+
+    // Carrinho/nome mudou: atualiza o PDV em poucos segundos,
+    // com debounce p/ não floodar o Firebase a cada toque.
+    function agendarAtualizacaoPresenca() {
+        try {
+            if (!presencaIniciada || !presencaRefAtual) return;
+            if (presencaTimerDetalhe) clearTimeout(presencaTimerDetalhe);
+            presencaTimerDetalhe = setTimeout(function() {
+                presencaTimerDetalhe = null;
+                gravarPresencaSelo10();
+            }, 2500);
         } catch (e) {}
     }
 
@@ -10507,11 +10569,11 @@
             if (!db || !presencaIdSessao) return;
             presencaRefAtual = db.ref(PRESENCA_NODE + '/' + presencaIdSessao);
             try { presencaRefAtual.onDisconnect().remove(); } catch (e) {}
-            presencaRefAtual.set({
-                etapa: presencaEtapaAtual,
-                entrouEm: carimboServidorPresenca(),
-                heartbeat: carimboServidorPresenca()
-            }).catch(function() {});
+            var dados = detalhePresencaAtual();
+            dados.etapa = presencaEtapaAtual;
+            dados.entrouEm = carimboServidorPresenca();
+            dados.heartbeat = carimboServidorPresenca();
+            presencaRefAtual.set(dados).catch(function() {});
         } catch (e) {}
     }
 
@@ -10712,6 +10774,7 @@
     // Cliente se identificou depois de entrar (checkout ou
     // convite): completa nome/telefone no registro dele.
     function atualizarIdentidadeVisitaPessoa() {
+        try { agendarAtualizacaoPresenca(); } catch (e) {}
         try {
             if (!estatisticasAtivasSelo10()) return;
             var deviceId = idAparelhoVisitas();
@@ -10739,6 +10802,7 @@
     function saveCart() {
         localStorage.setItem('pizzaria_cart', JSON.stringify(AppState.cart));
         try { registrarAdicoesEstatisticas(); } catch (e) {}
+        try { agendarAtualizacaoPresenca(); } catch (e) {}
     }
 
     function saveFavorites() {
