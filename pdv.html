@@ -5399,6 +5399,61 @@
                     </div>
                     <div id="creditosConviteLista" style="margin-top:10px;font-size:12px;color:var(--text-muted);">Abra esta aba para carregar os créditos.</div>
                 </div>
+
+                <div class="settings-section">
+                    <div class="settings-title">🎮 Jogos e cronômetros do site</div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Aqui você configura os jogos e cronômetros que o cliente vê no site. Salve — o site atualiza sozinho em segundos, sem o cliente fechar a página. Jogada já começada termina com a regra que começou.</p>
+                    <strong style="display:block;margin:14px 0 8px;">🥤 Jogo do Cronômetro — Guaraná</strong>
+                    <div class="input-group"><label>Jogo do Guaraná ligado</label>
+                        <select class="input-field" id="cfgJogoGuaranaAtivo"><option value="sim">Sim — mostra no site</option><option value="nao">Não — esconde do site</option></select></div>
+                    <div class="input-group"><label>Tempo alvo (segundos)</label>
+                        <input type="text" class="input-field" id="cfgJogoGuaranaTempoAlvo" inputmode="decimal" placeholder="Ex: 10"></div>
+                    <div class="input-group"><label>Tolerância (segundos) — 0 = acertar exato; 0,10 = folguinha</label>
+                        <input type="text" class="input-field" id="cfgJogoGuaranaTolerancia" inputmode="decimal" placeholder="Ex: 0,10"></div>
+                    <div class="input-group"><label>Prêmio</label>
+                        <input type="text" class="input-field" id="cfgJogoGuaranaPremio" placeholder="Ex: Guaraná 1,5L"></div>
+                    <div class="input-group"><label>Chances do bônus avaliação 5 estrelas</label>
+                        <input type="text" class="input-field" id="cfgJogoGuaranaChancesAvaliacao" inputmode="numeric" placeholder="Ex: 2"></div>
+                    <div class="input-group"><label>Chances do bônus Postou, Marcou, Ganhou</label>
+                        <input type="text" class="input-field" id="cfgJogoGuaranaChancesPostou" inputmode="numeric" placeholder="Ex: 2"></div>
+                    <strong style="display:block;margin:18px 0 8px;">🍕 Jogo da Pizza Grátis</strong>
+                    <div class="input-group"><label>Jogo da Pizza ligado</label>
+                        <select class="input-field" id="cfgJogoPizzaAtivo"><option value="sim">Sim — mostra no site</option><option value="nao">Não — esconde do site</option></select></div>
+                    <div class="input-group"><label>Tempo alvo (segundos)</label>
+                        <input type="text" class="input-field" id="cfgJogoPizzaTempoAlvo" inputmode="decimal" placeholder="Ex: 10"></div>
+                    <div class="input-group"><label>Tolerância (segundos) — 0 = acertar exato; 0,10 = folguinha</label>
+                        <input type="text" class="input-field" id="cfgJogoPizzaTolerancia" inputmode="decimal" placeholder="Ex: 0,10"></div>
+                    <div class="input-group"><label>Prêmio</label>
+                        <input type="text" class="input-field" id="cfgJogoPizzaPremio" placeholder="Ex: Pizza Grande Tradicional"></div>
+                    <div class="input-group"><label>Chances do bônus Postou, Marcou, Ganhou</label>
+                        <input type="text" class="input-field" id="cfgJogoPizzaChancesPostou" inputmode="numeric" placeholder="Ex: 3"></div>
+                    <strong style="display:block;margin:18px 0 8px;">🔥 Cronômetro do Combo Família</strong>
+                    <div class="input-group"><label>Cronômetro do combo ligado</label>
+                        <select class="input-field" id="cfgComboCronometroAtivo"><option value="sim">Sim — mostra a contagem</option><option value="nao">Não — esconde a contagem (combo continua vendendo)</option></select></div>
+                    <div style="display:flex;gap:10px;">
+                        <div class="input-group" style="flex:1;"><label>Duração — minutos</label>
+                            <input type="text" class="input-field" id="cfgComboCronometroMinutos" inputmode="numeric" placeholder="Ex: 2"></div>
+                        <div class="input-group" style="flex:1;"><label>Duração — segundos</label>
+                            <input type="text" class="input-field" id="cfgComboCronometroSegundos" inputmode="numeric" placeholder="Ex: 0"></div>
+                    </div>
+                    <div class="input-group"><label>Texto de urgência da contagem</label>
+                        <input type="text" class="input-field" id="cfgComboCronometroTexto" placeholder="Ex: ⚡ Corra! Essa oferta está acabando!"></div>
+                    <p style="color: var(--text-muted); font-size: 12px;">Mudar a duração vale para contagens novas; quem já está com a contagem rodando termina no tempo que começou.</p>
+                    <strong style="display:block;margin:18px 0 8px;">📸 Foto selfie — Postou, Marcou, Ganhou</strong>
+                    <div class="input-group"><label>Promoção da selfie ligada</label>
+                        <select class="input-field" id="cfgSelfieAtiva"><option value="sim">Sim — mostra no site</option><option value="nao">Não — esconde do site</option></select></div>
+                    <div style="display:flex;gap:10px;">
+                        <div class="input-group" style="flex:1;"><label>Hora de início</label>
+                            <input type="text" class="input-field" id="cfgSelfieHoraInicio" placeholder="Ex: 07:00"></div>
+                        <div class="input-group" style="flex:1;"><label>Hora de fim</label>
+                            <input type="text" class="input-field" id="cfgSelfieHoraFim" placeholder="Ex: 22:00"></div>
+                    </div>
+                    <div class="input-group"><label>Prêmio da selfie</label>
+                        <input type="text" class="input-field" id="cfgSelfiePremio" placeholder="Ex: Guaraná Antarctica 1,5L"></div>
+                    <div class="input-group"><label>Instagram para marcar</label>
+                        <input type="text" class="input-field" id="cfgSelfieInstagram" placeholder="Ex: @pizzariaperfect"></div>
+                    <p style="color: var(--text-muted); font-size: 12px;">Fora do horário, o banner da selfie some do site e volta sozinho na hora de início.</p>
+                </div>
                 <div class="settings-section">
                     <div class="settings-title">Cupom de desconto</div>
                     <div class="input-group">
@@ -7032,7 +7087,7 @@
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -11286,6 +11341,121 @@
         // Valores padrão = os atuais do site. O PDV carrega do
         // config do Firebase (buscarConfigSelo10) e grava junto
         // no "Salvar no site" (e na sincronização automática).
+
+        // ---- Jogos e cronômetros do site (Config > Promoções) ----
+        // Padrões = comportamento atual do site; nada muda até o
+        // dono editar, salvar e publicar.
+        function padroesCronometrosPDV() {
+            return {
+                jogoGuaranaAtivo: true, jogoGuaranaTempoAlvo: 10, jogoGuaranaTolerancia: 0,
+                jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
+                jogoPizzaAtivo: true, jogoPizzaTempoAlvo: 10, jogoPizzaTolerancia: 0,
+                jogoPizzaPremio: 'Pizza Grande Tradicional', jogoPizzaChancesPostou: 3,
+                comboCronometroAtivo: true, comboCronometroSegundos: 120,
+                comboCronometroTexto: '⚡ Corra! Essa oferta está acabando!',
+                selfieAtiva: true, selfieHoraInicio: '07:00', selfieHoraFim: '22:00',
+                selfiePremio: 'Guaraná Antarctica 1,5L', selfieInstagram: '@pizzariaperfect'
+            };
+        }
+        function parseHoraCronometroPDV(v) {
+            if (typeof v === 'number' && isFinite(v) && v >= 0 && v <= 24) return Math.round(v * 60);
+            if (typeof v !== 'string') return null;
+            var m = v.trim().match(/^(\d{1,2})(?::(\d{2}))?$/);
+            if (!m) return null;
+            var h = parseInt(m[1], 10), min = m[2] ? parseInt(m[2], 10) : 0;
+            if (h > 24 || min > 59 || (h === 24 && min !== 0)) return null;
+            return h * 60 + min;
+        }
+        function formatarHoraCronometroPDV(minutos) {
+            return String(Math.floor(minutos / 60)).padStart(2, '0') + ':' + String(minutos % 60).padStart(2, '0');
+        }
+        function validarCronometrosPDV(v) {
+            // v: valores já lidos dos campos (strings/selects).
+            // Retorna { ok:true, valores:{...} } ou { ok:false, erro }
+            function num(x) { return parseFloat(String(x == null ? '' : x).trim().replace(',', '.')); }
+            function inteiro(x) { var n = num(x); return (isFinite(n) && Math.floor(n) === n) ? n : null; }
+            function texto(x, max) { var t = String(x == null ? '' : x).trim().replace(/\s+/g, ' '); return (t.length >= 2 && t.length <= (max || 80)) ? t : null; }
+            var out = {};
+            out.jogoGuaranaAtivo = v.jogoGuaranaAtivo === 'sim' || v.jogoGuaranaAtivo === true;
+            out.jogoGuaranaTempoAlvo = num(v.jogoGuaranaTempoAlvo);
+            if (!isFinite(out.jogoGuaranaTempoAlvo) || out.jogoGuaranaTempoAlvo < 1 || out.jogoGuaranaTempoAlvo > 60) return { ok: false, erro: 'Tempo alvo do jogo do Guaraná inválido — use de 1 a 60 segundos.' };
+            out.jogoGuaranaTolerancia = num(v.jogoGuaranaTolerancia);
+            if (!isFinite(out.jogoGuaranaTolerancia) || out.jogoGuaranaTolerancia < 0 || out.jogoGuaranaTolerancia > 2) return { ok: false, erro: 'Tolerância do jogo do Guaraná inválida — use de 0 a 2 segundos (ex: 0,10).' };
+            out.jogoGuaranaPremio = texto(v.jogoGuaranaPremio);
+            if (!out.jogoGuaranaPremio) return { ok: false, erro: 'Informe o prêmio do jogo do Guaraná.' };
+            out.jogoGuaranaChancesAvaliacao = inteiro(v.jogoGuaranaChancesAvaliacao);
+            if (out.jogoGuaranaChancesAvaliacao == null || out.jogoGuaranaChancesAvaliacao < 1 || out.jogoGuaranaChancesAvaliacao > 20) return { ok: false, erro: 'Chances da avaliação inválidas — use um número inteiro de 1 a 20.' };
+            out.jogoGuaranaChancesPostou = inteiro(v.jogoGuaranaChancesPostou);
+            if (out.jogoGuaranaChancesPostou == null || out.jogoGuaranaChancesPostou < 1 || out.jogoGuaranaChancesPostou > 20) return { ok: false, erro: 'Chances do Postou (Guaraná) inválidas — use um número inteiro de 1 a 20.' };
+            out.jogoPizzaAtivo = v.jogoPizzaAtivo === 'sim' || v.jogoPizzaAtivo === true;
+            out.jogoPizzaTempoAlvo = num(v.jogoPizzaTempoAlvo);
+            if (!isFinite(out.jogoPizzaTempoAlvo) || out.jogoPizzaTempoAlvo < 1 || out.jogoPizzaTempoAlvo > 60) return { ok: false, erro: 'Tempo alvo do jogo da Pizza inválido — use de 1 a 60 segundos.' };
+            out.jogoPizzaTolerancia = num(v.jogoPizzaTolerancia);
+            if (!isFinite(out.jogoPizzaTolerancia) || out.jogoPizzaTolerancia < 0 || out.jogoPizzaTolerancia > 2) return { ok: false, erro: 'Tolerância do jogo da Pizza inválida — use de 0 a 2 segundos (ex: 0,10).' };
+            out.jogoPizzaPremio = texto(v.jogoPizzaPremio);
+            if (!out.jogoPizzaPremio) return { ok: false, erro: 'Informe o prêmio do jogo da Pizza.' };
+            out.jogoPizzaChancesPostou = inteiro(v.jogoPizzaChancesPostou);
+            if (out.jogoPizzaChancesPostou == null || out.jogoPizzaChancesPostou < 1 || out.jogoPizzaChancesPostou > 20) return { ok: false, erro: 'Chances do Postou (Pizza) inválidas — use um número inteiro de 1 a 20.' };
+            out.comboCronometroAtivo = v.comboCronometroAtivo === 'sim' || v.comboCronometroAtivo === true;
+            var minutos = inteiro(v.comboCronometroMinutos), segundos = inteiro(v.comboCronometroSegundos);
+            if (minutos == null || segundos == null || minutos < 0 || minutos > 1440 || segundos < 0 || segundos > 59) return { ok: false, erro: 'Duração do cronômetro do Combo inválida — minutos de 0 a 1440 e segundos de 0 a 59.' };
+            out.comboCronometroSegundos = minutos * 60 + segundos;
+            if (out.comboCronometroSegundos < 10 || out.comboCronometroSegundos > 86400) return { ok: false, erro: 'Duração do cronômetro do Combo inválida — use pelo menos 10 segundos.' };
+            out.comboCronometroTexto = texto(v.comboCronometroTexto, 120);
+            if (!out.comboCronometroTexto) return { ok: false, erro: 'Informe o texto de urgência do cronômetro do Combo.' };
+            out.selfieAtiva = v.selfieAtiva === 'sim' || v.selfieAtiva === true;
+            var ini = parseHoraCronometroPDV(v.selfieHoraInicio), fim = parseHoraCronometroPDV(v.selfieHoraFim);
+            if (ini == null || fim == null) return { ok: false, erro: 'Horário da selfie inválido — use HH:MM (ex: 07:00 e 22:00).' };
+            if (fim <= ini) return { ok: false, erro: 'Horário da selfie inválido — a hora de fim precisa ser depois da hora de início.' };
+            out.selfieHoraInicio = formatarHoraCronometroPDV(ini);
+            out.selfieHoraFim = formatarHoraCronometroPDV(fim);
+            out.selfiePremio = texto(v.selfiePremio);
+            if (!out.selfiePremio) return { ok: false, erro: 'Informe o prêmio da selfie.' };
+            var ig = String(v.selfieInstagram == null ? '' : v.selfieInstagram).trim().replace(/^@+/, '');
+            if (!/^[A-Za-z0-9._]{1,30}$/.test(ig)) return { ok: false, erro: 'Instagram da selfie inválido — use só letras, números, ponto e underline (ex: @pizzariaperfect).' };
+            out.selfieInstagram = '@' + ig;
+            return { ok: true, valores: out };
+        }
+        function aplicarCronometrosConfigPDV(c, dados) {
+            if (!c || !dados || typeof dados !== 'object') return;
+            var padrao = padroesCronometrosPDV();
+            Object.keys(padrao).forEach(function(k) { if (c[k] === undefined || c[k] === null) c[k] = padrao[k]; });
+            // Reaproveita a mesma validação da tela: campo inválido
+            // vindo da publicação não entra na configuração.
+            var total = (typeof dados.comboCronometroSegundos === 'number') ? dados.comboCronometroSegundos : padrao.comboCronometroSegundos;
+            var res = validarCronometrosPDV({
+                jogoGuaranaAtivo: dados.jogoGuaranaAtivo, jogoGuaranaTempoAlvo: dados.jogoGuaranaTempoAlvo,
+                jogoGuaranaTolerancia: dados.jogoGuaranaTolerancia, jogoGuaranaPremio: dados.jogoGuaranaPremio,
+                jogoGuaranaChancesAvaliacao: dados.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: dados.jogoGuaranaChancesPostou,
+                jogoPizzaAtivo: dados.jogoPizzaAtivo, jogoPizzaTempoAlvo: dados.jogoPizzaTempoAlvo,
+                jogoPizzaTolerancia: dados.jogoPizzaTolerancia, jogoPizzaPremio: dados.jogoPizzaPremio,
+                jogoPizzaChancesPostou: dados.jogoPizzaChancesPostou,
+                comboCronometroAtivo: dados.comboCronometroAtivo,
+                comboCronometroMinutos: Math.floor(total / 60), comboCronometroSegundos: total % 60,
+                comboCronometroTexto: dados.comboCronometroTexto,
+                selfieAtiva: dados.selfieAtiva, selfieHoraInicio: dados.selfieHoraInicio, selfieHoraFim: dados.selfieHoraFim,
+                selfiePremio: dados.selfiePremio, selfieInstagram: dados.selfieInstagram
+            });
+            if (!res.ok) return;
+            Object.keys(res.valores).forEach(function(k) { c[k] = res.valores[k]; });
+        }
+        function atualizarRotulosCodigosBonusPDV() {
+            try {
+                var c = garantirSelo10Config();
+                if (typeof TIPOS_CODIGO_BONUS_JOGO_PDV !== 'undefined') {
+                    TIPOS_CODIGO_BONUS_JOGO_PDV.liberacao.chances = c.jogoGuaranaChancesAvaliacao || 2;
+                    TIPOS_CODIGO_BONUS_JOGO_PDV.guaranaPostou.chances = c.jogoGuaranaChancesPostou || 2;
+                    TIPOS_CODIGO_BONUS_JOGO_PDV.pizzaPostou.chances = c.jogoPizzaChancesPostou || 3;
+                }
+                var botoes = document.querySelectorAll('.jogos-gerar-codigo-btn');
+                var rotulos = [
+                    '⭐ Avaliação Guaraná (+' + (c.jogoGuaranaChancesAvaliacao || 2) + ' chances)',
+                    '📸 Postou Guaraná (+' + (c.jogoGuaranaChancesPostou || 2) + ' chances)',
+                    '📸 Postou Pizza (+' + (c.jogoPizzaChancesPostou || 3) + ' chances)'
+                ];
+                botoes.forEach(function(btn, i) { if (rotulos[i]) btn.textContent = rotulos[i]; });
+            } catch (e) {}
+        }
         function selo10ConfigPadrao() {
             return {
                 whatsappNumero: '61999969637',
@@ -11299,7 +11469,15 @@
                 cupomCodigo: 'PIZZA10',
                 cupomDesconto: 0.10,
                 conviteAtivo: true,
-                convitePercentual: 0.30
+                convitePercentual: 0.30,
+                jogoGuaranaAtivo: true, jogoGuaranaTempoAlvo: 10, jogoGuaranaTolerancia: 0,
+                jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
+                jogoPizzaAtivo: true, jogoPizzaTempoAlvo: 10, jogoPizzaTolerancia: 0,
+                jogoPizzaPremio: 'Pizza Grande Tradicional', jogoPizzaChancesPostou: 3,
+                comboCronometroAtivo: true, comboCronometroSegundos: 120,
+                comboCronometroTexto: '⚡ Corra! Essa oferta está acabando!',
+                selfieAtiva: true, selfieHoraInicio: '07:00', selfieHoraFim: '22:00',
+                selfiePremio: 'Guaraná Antarctica 1,5L', selfieInstagram: '@pizzariaperfect'
             };
         }
         function garantirSelo10Config() {
@@ -11325,6 +11503,8 @@
             if (typeof dados.cupomDesconto === 'number' && !isNaN(dados.cupomDesconto) && dados.cupomDesconto > 0 && dados.cupomDesconto < 1) c.cupomDesconto = dados.cupomDesconto;
             if (typeof dados.conviteAtivo === 'boolean') c.conviteAtivo = dados.conviteAtivo;
             if (typeof dados.convitePercentual === 'number' && !isNaN(dados.convitePercentual) && dados.convitePercentual >= 0.01 && dados.convitePercentual <= 0.90) c.convitePercentual = dados.convitePercentual;
+            aplicarCronometrosConfigPDV(c, dados);
+            atualizarRotulosCodigosBonusPDV();
         }
         function preencherConfigSelo10() {
             var c = garantirSelo10Config();
@@ -11341,10 +11521,46 @@
             set('cfgSelo10CupomDesconto', String(Math.round(c.cupomDesconto * 100)));
             set('cfgConviteAtivo', c.conviteAtivo === false ? 'nao' : 'sim');
             set('cfgConvitePercentual', String(Math.round((c.convitePercentual || 0.30) * 100)));
+            var dec = function(n) { return String(n).replace('.', ','); };
+            set('cfgJogoGuaranaAtivo', c.jogoGuaranaAtivo === false ? 'nao' : 'sim');
+            set('cfgJogoGuaranaTempoAlvo', dec(c.jogoGuaranaTempoAlvo));
+            set('cfgJogoGuaranaTolerancia', dec(c.jogoGuaranaTolerancia));
+            set('cfgJogoGuaranaPremio', c.jogoGuaranaPremio);
+            set('cfgJogoGuaranaChancesAvaliacao', c.jogoGuaranaChancesAvaliacao);
+            set('cfgJogoGuaranaChancesPostou', c.jogoGuaranaChancesPostou);
+            set('cfgJogoPizzaAtivo', c.jogoPizzaAtivo === false ? 'nao' : 'sim');
+            set('cfgJogoPizzaTempoAlvo', dec(c.jogoPizzaTempoAlvo));
+            set('cfgJogoPizzaTolerancia', dec(c.jogoPizzaTolerancia));
+            set('cfgJogoPizzaPremio', c.jogoPizzaPremio);
+            set('cfgJogoPizzaChancesPostou', c.jogoPizzaChancesPostou);
+            set('cfgComboCronometroAtivo', c.comboCronometroAtivo === false ? 'nao' : 'sim');
+            set('cfgComboCronometroMinutos', Math.floor((c.comboCronometroSegundos || 120) / 60));
+            set('cfgComboCronometroSegundos', (c.comboCronometroSegundos || 120) % 60);
+            set('cfgComboCronometroTexto', c.comboCronometroTexto);
+            set('cfgSelfieAtiva', c.selfieAtiva === false ? 'nao' : 'sim');
+            set('cfgSelfieHoraInicio', c.selfieHoraInicio);
+            set('cfgSelfieHoraFim', c.selfieHoraFim);
+            set('cfgSelfiePremio', c.selfiePremio);
+            set('cfgSelfieInstagram', c.selfieInstagram);
+            atualizarRotulosCodigosBonusPDV();
         }
         function salvarConfigSelo10() {
             var c = garantirSelo10Config();
             var val = function(id){ var el = document.getElementById(id); return el ? el.value : ''; };
+            var cronometros = validarCronometrosPDV({
+                jogoGuaranaAtivo: val('cfgJogoGuaranaAtivo'), jogoGuaranaTempoAlvo: val('cfgJogoGuaranaTempoAlvo'),
+                jogoGuaranaTolerancia: val('cfgJogoGuaranaTolerancia'), jogoGuaranaPremio: val('cfgJogoGuaranaPremio'),
+                jogoGuaranaChancesAvaliacao: val('cfgJogoGuaranaChancesAvaliacao'), jogoGuaranaChancesPostou: val('cfgJogoGuaranaChancesPostou'),
+                jogoPizzaAtivo: val('cfgJogoPizzaAtivo'), jogoPizzaTempoAlvo: val('cfgJogoPizzaTempoAlvo'),
+                jogoPizzaTolerancia: val('cfgJogoPizzaTolerancia'), jogoPizzaPremio: val('cfgJogoPizzaPremio'),
+                jogoPizzaChancesPostou: val('cfgJogoPizzaChancesPostou'),
+                comboCronometroAtivo: val('cfgComboCronometroAtivo'),
+                comboCronometroMinutos: val('cfgComboCronometroMinutos'), comboCronometroSegundos: val('cfgComboCronometroSegundos'),
+                comboCronometroTexto: val('cfgComboCronometroTexto'),
+                selfieAtiva: val('cfgSelfieAtiva'), selfieHoraInicio: val('cfgSelfieHoraInicio'), selfieHoraFim: val('cfgSelfieHoraFim'),
+                selfiePremio: val('cfgSelfiePremio'), selfieInstagram: val('cfgSelfieInstagram')
+            });
+            if (!cronometros.ok) { showToast(cronometros.erro, 'error'); return; }
             var whats = val('cfgSelo10Whats').replace(/\D/g, '');
             if (whats.length < 10) { showToast('WhatsApp inválido — use DDD + número', 'error'); return; }
             c.whatsappNumero = whats;
@@ -11365,6 +11581,8 @@
             if (isNaN(convPct) || convPct < 1 || convPct > 90) { showToast('Desconto do convite inválido — use de 1% a 90%', 'error'); return; }
             c.conviteAtivo = val('cfgConviteAtivo') === 'sim';
             c.convitePercentual = convPct / 100;
+            Object.keys(cronometros.valores).forEach(function(k) { c[k] = cronometros.valores[k]; });
+            atualizarRotulosCodigosBonusPDV();
             saveData();
             showToast('Configurações salvas! O site atualiza sozinho.');
         }
