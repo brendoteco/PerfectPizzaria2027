@@ -7472,7 +7472,7 @@
     <!-- Promo Banner -->
     <div class="promo-banner" id="promoBanner">
         <i class="fas fa-fire"></i>
-        <span id="promoText">🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 75,90!</span>
+        <span id="promoText">🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 79,90!</span>
         <button class="close-promo" onclick="closePromo()"><i class="fas fa-times"></i></button>
     </div>
 
@@ -7650,7 +7650,7 @@
             <!-- ==========================================
                  BANNER PROMOÇÃO DO DIA - NOVO
                  ========================================== -->
-            <div class="promo-dia-banner" onclick="abrirPromocaoDoDia()" role="button" tabindex="0" aria-label="Promoção do Dia - Pizza Grande 3 Sabores por R$ 75,90">
+            <div class="promo-dia-banner" onclick="abrirPromocaoDoDia()" role="button" tabindex="0" aria-label="Promoção do Dia - Pizza Grande 3 Sabores por R$ 79,90">
                 <div class="promo-dia-top">
                     <i class="fas fa-fire" style="font-size:13px;"></i>
                     <span>Promoção do Dia</span>
@@ -7661,9 +7661,9 @@
                     <div class="promo-dia-text">
                         <strong>Pizza Grande 3 Sabores</strong>
                         <small>Escolha 3 sabores do cardápio que você quiser</small>
-                        <div class="promo-dia-price" data-preco-cardapio="1" data-preco-valor="75.9" data-preco-tipo="pizza" data-preco-original="%3Cspan%20class%3D%22currency%22%3ER%24%3C%2Fspan%3E%3Cspan%20class%3D%22amount%22%3E75%2C90%3C%2Fspan%3E">
+                        <div class="promo-dia-price" data-preco-cardapio="1" data-preco-valor="79.9" data-preco-tipo="pizza" data-preco-original="%3Cspan%20class%3D%22currency%22%3ER%24%3C%2Fspan%3E%3Cspan%20class%3D%22amount%22%3E79%2C90%3C%2Fspan%3E">
                             <span class="currency">R$</span>
-                            <span class="amount">75,90</span>
+                            <span class="amount">79,90</span>
                         </div>
                     </div>
                     <div class="promo-dia-cta">
@@ -9315,6 +9315,19 @@
             const amountEl = promoDiaBanner.querySelector('.promo-dia-price .amount');
             if (amountEl) {
                 amountEl.textContent = CONFIG.precoTresSaboresGrande.toFixed(2).replace('.', ',');
+            }
+            // Sincroniza os atributos do preço com desconto: sem isso,
+            // atualizarPrecosDescontoCardapio() restaurava o HTML
+            // estático antigo por cima do preço do CONFIG.
+            const precoDiaEl = promoDiaBanner.querySelector('.promo-dia-price');
+            if (precoDiaEl) {
+                precoDiaEl.setAttribute('data-preco-valor', CONFIG.precoTresSaboresGrande);
+                precoDiaEl.setAttribute('data-preco-original', encodeURIComponent(
+                    '<span class="currency">R$</span><span class="amount">' +
+                    CONFIG.precoTresSaboresGrande.toFixed(2).replace('.', ',') + '</span>'));
+            }
+            if (typeof atualizarPrecosDescontoCardapio === 'function') {
+                atualizarPrecosDescontoCardapio();
             }
         }
         
