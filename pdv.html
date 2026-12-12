@@ -5481,7 +5481,7 @@
             <div class="tab-content" id="tab-visitas">
                 <div class="settings-section">
                     <div class="settings-title">📊 Visitas no site</div>
-                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Quantas pessoas entraram no site, olharam o cardápio, tentaram pedir e pediram — e quais pizzas elas mais procuraram. A contagem é por dia (horário de Brasília) e não guarda nome nem telefone de ninguém.</p>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Quantas pessoas entraram no site, olharam o cardápio, tentaram pedir e pediram — e quais pizzas elas mais procuraram. A contagem é por dia (horário de Brasília). Mais abaixo, em “Quem entrou no site”, fica o histórico de entradas de cada aparelho.</p>
                     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;">
                         <input type="date" class="input-field" id="visitasData" style="width:auto;flex:1;min-width:150px;" onchange="carregarEstatisticasVisitasPDV()">
                         <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="carregarEstatisticasVisitasPDV(true)">Atualizar</button>
@@ -5492,6 +5492,14 @@
                         🔊 Bipar quando um cliente entrar no site (no máximo 1 bip a cada 30 segundos)
                     </label>
                     <div id="visitasConteudo" style="font-size:13px;color:var(--text-muted);">Abra esta aba para carregar os números do dia.</div>
+
+
+                    <div id="visitasPessoasPDV" style="margin-top:16px;border:1px solid var(--surface-light);border-radius:12px;padding:14px;">
+                        <strong style="font-size:15px;color:var(--text);">👥 Quem entrou no site</strong>
+                        <div style="font-size:12px;color:var(--text-muted);margin:4px 0 10px;">Cada pessoa (aparelho) que entrou no site, com a data e a hora de cada entrada e quantas vezes entrou. Nome e telefone só aparecem de quem já se identificou no site (pedido ou convite). Toque numa pessoa para ver todas as entradas dela.</div>
+                        <input type="search" class="input-field" id="visitasPessoasBusca" placeholder="🔎 Buscar por nome ou telefone" oninput="renderVisitasPessoasPDV()" style="margin-bottom:10px;">
+                        <div id="visitasPessoasLista" style="font-size:13px;color:var(--text-muted);">Carregando quem entrou no site...</div>
+                    </div>
 
                     <div id="jogosResumoPDV" style="margin-top:16px;font-size:13px;color:var(--text-muted);">🎮 Jogos do cronômetro: carregando...</div>
                     <div id="jogosGeradorCodigosPDV" style="margin-top:16px;border:1px solid var(--surface-light);border-radius:12px;padding:14px;">
@@ -8821,6 +8829,7 @@
                 // abertura (mesmo bloqueado), sem bip na carga inicial.
                 try { iniciarPresencaPDV(); } catch (e) {}
                 try { iniciarJogosPDV(); } catch (e) {}
+                try { iniciarVisitasPessoasPDV(); } catch (e) {}
             } catch (e) {
                 console.warn('[Firebase] Falha ao ligar o ouvinte:', e);
                 atualizarBadgeFirebase('erro');
@@ -10100,6 +10109,7 @@
         var visitasDiaAtual = '';
         function carregarEstatisticasVisitasPDV(forcar) {
             try { renderJogosPDV(); } catch (e) {}
+            try { iniciarVisitasPessoasPDV(); } catch (e) {}
             var input = document.getElementById('visitasData');
             var conteudo = document.getElementById('visitasConteudo');
             if (!input || !conteudo) return;
@@ -10669,6 +10679,197 @@
             } catch (e) {}
         }
         // ===== FIM JOGOS DO CRONÔMETRO =====
+
+        // ---- Quem entrou no site: histórico por pessoa ----
+        // O site grava perfectpizzaria2027/visitasPessoas/<deviceId> {totalEntradas,
+        // primeiraEntrada, ultimaEntrada, nome?, telefone?} e
+        // perfectpizzaria2027/visitasLog/<id> {deviceId, ts, nome?, telefone?} a cada
+        // nova sessão de visita. Aqui lista ao vivo; entradas do
+        // log com mais de 30 dias são limpas em lotes pequenos
+        // (o total de entradas da pessoa nunca é apagado).
+        var VISITAS_PESSOAS_NODE_PDV = 'perfectpizzaria2027/visitasPessoas';
+        var VISITAS_LOG_NODE_PDV = 'perfectpizzaria2027/visitasLog';
+        var VISITAS_LOG_EXPIRA_MS = 30 * 24 * 60 * 60 * 1000;
+        var visitasPessoasAtual = null; // null = ainda carregando
+        var visitasLogAtual = null;
+        var visitasPessoasEscutando = false;
+        var visitasPessoaExpandida = '';
+        var visitasPessoaLimiteEntradas = {}; // deviceId -> qtd mostrada
+        var visitasLogUltimaLimpezaEm = 0;
+
+        function formatarDataHoraVisitaPDV(ts) {
+            var n = Number(ts);
+            if (!isFinite(n) || n <= 0) return '—';
+            try {
+                var d = new Date(n);
+                var data = d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
+                var hora = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false });
+                return data + ' ' + hora;
+            } catch (e) { return '—'; }
+        }
+        function codigoCurtoAparelhoPDV(deviceId) {
+            return String(deviceId || '').slice(0, 4).toUpperCase() || '????';
+        }
+        function textoBuscaVisitaPDV(valor) {
+            return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+        // Monta a lista de pessoas (função pura): ordena pela
+        // entrada mais recente, junta as entradas do log de cada
+        // uma, aplica a busca e conta as entradas de hoje.
+        function listarPessoasVisitasPDV(pessoas, log, busca, agoraMs) {
+            var mapaPessoas = (pessoas && typeof pessoas === 'object') ? pessoas : {};
+            var mapaLog = (log && typeof log === 'object') ? log : {};
+            var agora = (typeof agoraMs === 'number') ? agoraMs : Date.now();
+            var diaHoje = diaBrasiliaDeData(new Date(agora));
+            var entradasPorPessoa = {};
+            var entradasHoje = 0;
+            Object.keys(mapaLog).forEach(function(id) {
+                var reg = mapaLog[id] || {};
+                var ts = Number(reg.ts);
+                if (!reg.deviceId || !isFinite(ts) || ts <= 0) return;
+                if (!entradasPorPessoa[reg.deviceId]) entradasPorPessoa[reg.deviceId] = [];
+                entradasPorPessoa[reg.deviceId].push(ts);
+                if (diaHoje && diaBrasiliaDeData(new Date(ts)) === diaHoje) entradasHoje++;
+            });
+            var termo = textoBuscaVisitaPDV(busca);
+            var termoDigitos = String(busca || '').replace(/\D/g, '');
+            var lista = Object.keys(mapaPessoas).map(function(deviceId) {
+                var p = mapaPessoas[deviceId] || {};
+                var entradas = (entradasPorPessoa[deviceId] || []).slice().sort(function(a, b) { return b - a; });
+                return {
+                    deviceId: deviceId,
+                    nome: String(p.nome || ''),
+                    telefone: String(p.telefone || ''),
+                    totalEntradas: Number(p.totalEntradas) || 0,
+                    primeiraEntrada: Number(p.primeiraEntrada) || (entradas.length ? entradas[entradas.length - 1] : 0),
+                    ultimaEntrada: Number(p.ultimaEntrada) || (entradas.length ? entradas[0] : 0),
+                    entradas: entradas
+                };
+            });
+            var totalPessoas = lista.length;
+            if (termo) {
+                lista = lista.filter(function(p) {
+                    if (textoBuscaVisitaPDV(p.nome).indexOf(termo) >= 0) return true;
+                    if (codigoCurtoAparelhoPDV(p.deviceId).toLowerCase().indexOf(termo.replace('#', '')) >= 0) return true;
+                    if (termoDigitos && p.telefone.replace(/\D/g, '').indexOf(termoDigitos) >= 0) return true;
+                    return false;
+                });
+            }
+            lista.sort(function(a, b) {
+                if (b.ultimaEntrada !== a.ultimaEntrada) return b.ultimaEntrada - a.ultimaEntrada;
+                return b.primeiraEntrada - a.primeiraEntrada;
+            });
+            return { pessoas: lista, totalPessoas: totalPessoas, entradasHoje: entradasHoje };
+        }
+        function entradasExpiradasVisitasPDV(log, agoraMs) {
+            var mapaLog = (log && typeof log === 'object') ? log : {};
+            var agora = (typeof agoraMs === 'number') ? agoraMs : Date.now();
+            return Object.keys(mapaLog).filter(function(id) {
+                var ts = Number((mapaLog[id] || {}).ts);
+                return isFinite(ts) && ts > 0 && agora - ts > VISITAS_LOG_EXPIRA_MS;
+            });
+        }
+        function alternarPessoaVisitasPDV(deviceId) {
+            visitasPessoaExpandida = (visitasPessoaExpandida === deviceId) ? '' : deviceId;
+            renderVisitasPessoasPDV();
+        }
+        function mostrarMaisEntradasVisitaPDV(deviceId) {
+            visitasPessoaLimiteEntradas[deviceId] = (visitasPessoaLimiteEntradas[deviceId] || 20) + 50;
+            renderVisitasPessoasPDV();
+        }
+        function renderVisitasPessoasPDV() {
+            try {
+                var listaEl = document.getElementById('visitasPessoasLista');
+                if (!listaEl) return;
+                if (visitasPessoasAtual === null) {
+                    listaEl.innerHTML = 'Carregando quem entrou no site...';
+                    return;
+                }
+                var buscaEl = document.getElementById('visitasPessoasBusca');
+                var r = listarPessoasVisitasPDV(visitasPessoasAtual, visitasLogAtual, buscaEl ? buscaEl.value : '', Date.now());
+                var html = '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;">' +
+                    '<span>👥 <b style="font-size:18px;color:var(--text);">' + r.totalPessoas + '</b> ' + (r.totalPessoas === 1 ? 'pessoa no total' : 'pessoas no total') + '</span>' +
+                    '<span>🚪 <b style="font-size:18px;color:var(--text);">' + r.entradasHoje + '</b> ' + (r.entradasHoje === 1 ? 'entrada hoje' : 'entradas hoje') + '</span></div>';
+                if (!r.totalPessoas) {
+                    html += '<p style="font-size:13px;">Ninguém registrado ainda. O histórico começa a partir da publicação desta função no site — entradas de antes não aparecem.</p>';
+                    listaEl.innerHTML = html;
+                    return;
+                }
+                if (!r.pessoas.length) {
+                    html += '<p style="font-size:13px;">Nenhuma pessoa encontrada para essa busca.</p>';
+                    listaEl.innerHTML = html;
+                    return;
+                }
+                var LIMITE_PESSOAS = 100;
+                r.pessoas.slice(0, LIMITE_PESSOAS).forEach(function(p) {
+                    var titulo = p.nome ? escapeHtml(p.nome) : ('Visitante #' + escapeHtml(codigoCurtoAparelhoPDV(p.deviceId)));
+                    var expandida = visitasPessoaExpandida === p.deviceId;
+                    html += '<div style="border-top:1px solid var(--surface-light);padding:10px 0;">' +
+                        '<div onclick="alternarPessoaVisitasPDV(\'' + escapeHtml(p.deviceId) + '\')" style="cursor:pointer;">' +
+                        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+                        '<b style="font-size:15px;color:var(--text);">' + (expandida ? '▾ ' : '▸ ') + titulo + '</b>' +
+                        '<span style="white-space:nowrap;">entrou <b style="font-size:16px;color:var(--text);">' + p.totalEntradas + '</b> ' + (p.totalEntradas === 1 ? 'vez' : 'vezes') + '</span></div>' +
+                        '<div style="font-size:12px;margin-top:2px;">' +
+                        (p.telefone ? '📱 ' + escapeHtml(formatarTelefoneContatoPDV(p.telefone)) + ' · ' : '') +
+                        'Primeira entrada: ' + formatarDataHoraVisitaPDV(p.primeiraEntrada) + ' · Última: ' + formatarDataHoraVisitaPDV(p.ultimaEntrada) +
+                        '</div></div>';
+                    if (expandida) {
+                        var limite = visitasPessoaLimiteEntradas[p.deviceId] || 20;
+                        if (!p.entradas.length) {
+                            html += '<div style="font-size:12px;margin-top:8px;">Sem entradas detalhadas guardadas (entradas com mais de 30 dias saem desta lista, mas o total continua contando).</div>';
+                        } else {
+                            html += '<div style="margin-top:8px;">' + p.entradas.slice(0, limite).map(function(ts) {
+                                return '<div style="font-size:13px;padding:3px 0;">🚪 ' + formatarDataHoraVisitaPDV(ts) + '</div>';
+                            }).join('') + '</div>';
+                            if (p.entradas.length > limite) {
+                                html += '<button type="button" class="btn-primary" style="width:auto;padding:8px 14px;margin-top:8px;" onclick="mostrarMaisEntradasVisitaPDV(\'' + escapeHtml(p.deviceId) + '\')">Mostrar mais entradas (' + (p.entradas.length - limite) + ' restantes)</button>';
+                            }
+                            if (p.totalEntradas > p.entradas.length) {
+                                html += '<div style="font-size:12px;margin-top:6px;">Entradas com mais de 30 dias saem desta lista, mas o total continua contando.</div>';
+                            }
+                        }
+                    }
+                    html += '</div>';
+                });
+                if (r.pessoas.length > LIMITE_PESSOAS) {
+                    html += '<p style="font-size:12px;margin-top:10px;">Mostrando as ' + LIMITE_PESSOAS + ' pessoas que entraram mais recentemente — use a busca para achar as outras.</p>';
+                }
+                listaEl.innerHTML = html;
+            } catch (e) {}
+        }
+        function limparLogVisitasAntigoPDV(log, agoraMs) {
+            try {
+                if (!log || agoraMs - visitasLogUltimaLimpezaEm < 120000) return;
+                var expirados = entradasExpiradasVisitasPDV(log, agoraMs);
+                if (!expirados.length) return;
+                visitasLogUltimaLimpezaEm = agoraMs;
+                var db = firebaseAppPDV();
+                if (!db) return;
+                expirados.slice(0, 50).forEach(function(id) {
+                    db.ref(VISITAS_LOG_NODE_PDV + '/' + id).remove().catch(function() {});
+                });
+            } catch (e) {}
+        }
+        function iniciarVisitasPessoasPDV() {
+            try {
+                if (visitasPessoasEscutando) { renderVisitasPessoasPDV(); return; }
+                var db = firebaseAppPDV();
+                if (!db) return;
+                visitasPessoasEscutando = true;
+                db.ref(VISITAS_PESSOAS_NODE_PDV).on('value', function(snap) {
+                    visitasPessoasAtual = (snap && snap.val()) || {};
+                    renderVisitasPessoasPDV();
+                }, function() {
+                    if (visitasPessoasAtual === null) visitasPessoasAtual = {};
+                    renderVisitasPessoasPDV();
+                });
+                db.ref(VISITAS_LOG_NODE_PDV).on('value', function(snap) {
+                    visitasLogAtual = (snap && snap.val()) || {};
+                    renderVisitasPessoasPDV();
+                    limparLogVisitasAntigoPDV(visitasLogAtual, Date.now());
+                }, function() {});
+            } catch (e) {}
+        }
 
         // ===== FIM CRONÔMETRO + ESTATÍSTICAS + PRESENÇA =====
 
