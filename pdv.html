@@ -3921,6 +3921,30 @@
             padding-top: calc(15px + var(--fixo-bar-h, 0px));
         }
 
+        /* Faixa de presença: dentro do conteúdo, sticky logo abaixo do
+           banner Fixo/dia (antes ficava no fluxo atrás dele, invisível).
+           --fixo-bar-h já inclui a altura extra do cabeçalho no celular
+           e zera a parte do banner em Config (display:none), então o top
+           vale com/sem banner e em qualquer aba: cabeçalho + banner + 6px. */
+        #presencaFaixa {
+            position: sticky;
+            top: calc(71px + var(--fixo-bar-h, 0px));
+            z-index: 945;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            background: #1A7F4B;
+            color: #fff;
+            font-weight: 700;
+            font-size: 14px;
+            padding: 8px 12px;
+            text-align: center;
+            border-radius: var(--radius-sm);
+            margin-bottom: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+        }
+
         #fixo-banner-cardapio {
             margin-bottom: 10px;
             border-radius: var(--radius-sm);
@@ -4124,8 +4148,6 @@
             </div>
         </div>
     </header>
-    <!-- PRESENÇA AO VIVO: clientes olhando o site agora (some quando é zero) -->
-    <div id="presencaFaixa" style="display:none;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;background:#1A7F4B;color:#fff;font-weight:700;font-size:14px;padding:8px 12px;text-align:center;"></div>
     <!-- INTEGRAÇÃO FIREBASE: alerta de pedido aguardando impressora -->
     
 
@@ -4134,7 +4156,9 @@
 
     <!-- Main Content -->
     <main class="main-content">
-        <div id="firebaseAlerta" style="display:none;position:sticky;top:calc(65px + var(--fixo-bar-h, 0px));z-index:950;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;background:#C0392B;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;"><span id="firebaseAlertaTexto" style="min-width:0;flex:1 1 auto;">⚠️ Pedido aguardando impressora</span> <span style="display:flex;gap:8px;flex-shrink:0;"><button onclick="tentarImprimirPendentesFirebase()" style="background:#fff;color:#C0392B;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">🖨️ Tentar imprimir agora</button> <button onclick="document.getElementById('firebaseAlerta').style.display='none'" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;">✕</button></span></div>
+        <!-- PRESENÇA AO VIVO: clientes olhando o site agora (some quando é zero) -->
+        <div id="presencaFaixa" style="display:none;"></div>
+        <div id="firebaseAlerta" style="display:none;position:sticky;top:calc(71px + var(--fixo-bar-h, 0px) + var(--presenca-faixa-h, 0px));z-index:950;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;background:#C0392B;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;"><span id="firebaseAlertaTexto" style="min-width:0;flex:1 1 auto;">⚠️ Pedido aguardando impressora</span> <span style="display:flex;gap:8px;flex-shrink:0;"><button onclick="tentarImprimirPendentesFirebase()" style="background:#fff;color:#C0392B;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">🖨️ Tentar imprimir agora</button> <button onclick="document.getElementById('firebaseAlerta').style.display='none'" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;">✕</button></span></div>
 
         <!-- DASHBOARD SECTION -->
         <section class="section active" id="section-dashboard">
@@ -10264,6 +10288,9 @@
                 if (faixa) {
                     if (r.total > 0) { faixa.textContent = textoPresencaPDV(r); faixa.style.display = 'flex'; }
                     else faixa.style.display = 'none';
+                    // Altura da faixa p/ o alerta vermelho (sticky) ficar abaixo dela
+                    document.documentElement.style.setProperty('--presenca-faixa-h',
+                        (r.total > 0 ? faixa.offsetHeight + 12 : 0) + 'px');
                 }
                 var caixa = document.getElementById('visitasPresencaAgora');
                 if (caixa) caixa.textContent = textoPresencaPDV(r);
@@ -16710,6 +16737,11 @@
                 '--fixo-bar-h',
                 ((visivel ? bar.offsetHeight + 6 : 0) + extraHeader) + 'px'
             );
+            const faixaPresenca = document.getElementById('presencaFaixa');
+            if (faixaPresenca) {
+                document.documentElement.style.setProperty('--presenca-faixa-h',
+                    (faixaPresenca.style.display !== 'none' ? faixaPresenca.offsetHeight + 12 : 0) + 'px');
+            }
         }
         window.addEventListener('resize', ajustarFixoBarAltura);
         window.addEventListener('load', ajustarFixoBarAltura);
