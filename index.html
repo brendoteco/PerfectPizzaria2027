@@ -20986,6 +20986,13 @@ function closeLastOrdersModal() {
         som: true,
         etapa: 'pedido', // pedido | tamanho | bebidaTamanho | borda | mais | resumo | retirar | removerEscolha | removerTudo
         pendenteRemocao: null, // candidatos quando a retirada é ambígua
+        pendenteEdicao: null,  // candidatos/ação quando a edição é ambígua
+        pendenteTroca: null,   // troca de sabor aguardando o outro sabor
+        etapaAntesEdicao: '',  // etapa para onde voltar depois de editar
+        tipoEntrega: '',       // '' | 'delivery' | 'pickup' (falado)
+        pagamento: '',         // '' | 'pix' | 'cartao' | 'dinheiro' (falado)
+        nomeFalado: '',        // nome falado p/ finalização
+        telefoneFalado: '',    // telefone falado e confirmado (dígitos)
         ultimaRemocao: null,   // foto p/ desfazer falando "volta"
         pizzas: [],      // {qty, tamanho, sabores:[item], borda:{id,nome,preco}|null, bordaDefinida:bool, obs}
         bebidas: [],     // {qty, item}
@@ -21165,7 +21172,7 @@ function closeLastOrdersModal() {
         for (var i = 0; i < padroes.length; i++) {
             var m = texto.match(padroes[i]);
             if (!m) continue;
-            var seg = m[1].replace(/\s+(por favor|obrigado|obrigada|so isso|finalizar|finaliza)\s*$/, '').trim();
+            var seg = m[1].replace(/^(para|pra)\s+/, '').replace(/\s+(por favor|obrigado|obrigada|so isso|finalizar|finaliza)\s*$/, '').trim();
             if (seg.length < 8) continue;
             if (!/\d|quadra|conjunto|lote|rua|avenida|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos/.test(seg)) continue;
             return {
@@ -21194,6 +21201,13 @@ function closeLastOrdersModal() {
         if (/marguerita/.test(base)) { add('margherita'); add('margarita'); }
         if (/da vovo/.test(base)) { add('vovo'); add('pizza da vovo'); }
         if (/california/.test(base)) { add('california'); }
+        if (/calabresa/.test(base) && !/calabacon/.test(base)) { add('calabreza'); add('calabressa'); }
+        if (/portuguesa/.test(base)) { add('portugueza'); add('portugues'); }
+        if (/frango catupiry/.test(base)) { add('frango catupiri'); add('frango com catupiri'); }
+        if (/mussarela/.test(base)) { add('queijo'); add('muçarela'); }
+        if (/quatro queijos/.test(base)) { add('4 queijo'); }
+        if (/chocolate c\/ morango/.test(base) || /chocolate com morango/.test(base)) { add('chocolate com morango'); }
+        if (/doce de leite/.test(base) && !/morango/.test(base)) { add('doce leite'); }
         if (/lanca chamas/.test(base)) { add('lanca chama'); }
         if (/chita gostosa/.test(base)) { add('chita gostosa'); }
         // Plural falado: "duas calabresas grandes", "todas as portuguesas".
@@ -21226,7 +21240,7 @@ function closeLastOrdersModal() {
         add(item.nome);
         var marcas = [marca];
         if (marca === 'coca') marcas.push('coca cola');
-        if (marca === 'guarana') marcas.push('guarana antarctica');
+        if (marca === 'guarana') marcas.push('guarana antarctica', 'guarana antartica');
         if (marca === 'fanta') marcas.push('fanta laranja');
         var tamanhos = [];
         if (tam === '2l') tamanhos = ['2l', '2 litros', 'dois litros', 'de dois litros', 'garrafa de dois litros'];
@@ -21271,9 +21285,9 @@ function closeLastOrdersModal() {
         });
     }
 
-    var VOZ_QTD = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50 };
+    var VOZ_QTD = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
     var VOZ_LIMITE_QTD = 50; // até 50 pizzas/bebidas pelo voz; acima, WhatsApp/eventos
-    var VOZ_QTD_RE = '(?:(?:vinte|trinta|quarenta) e (?:nove|oito|sete|seis|cinco|quatro|tres|duas|dois|uma|um)|cinquenta|quarenta|trinta|vinte|dezenove|dezoito|dezessete|dezessete|dezesseis|quinze|quatorze|catorze|treze|doze|onze|dez|nove|oito|sete|seis|cinco|quatro|tres|duas|dois|uma|um|\\d+)';
+    var VOZ_QTD_RE = '(?:(?:vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa) e (?:nove|oito|sete|seis|cinco|quatro|tres|duas|dois|uma|um)|cem|noventa|oitenta|setenta|sessenta|cinquenta|quarenta|trinta|vinte|dezenove|dezoito|dezessete|dezessete|dezesseis|quinze|quatorze|catorze|treze|doze|onze|dez|nove|oito|sete|seis|cinco|quatro|tres|duas|dois|uma|um|\\d+)';
     function vozQtdValor(txt) {
         txt = String(txt || '').trim();
         if (/^\d+$/.test(txt)) return parseInt(txt, 10);
@@ -21306,8 +21320,107 @@ function closeLastOrdersModal() {
         });
         return maior;
     }
+    function vozTotalAdicionais(lista) {
+        return (lista || []).reduce(function (soma, a) { return soma + (a.precoTotal || 0); }, 0);
+    }
     function vozTotalPizza(p) {
-        return (vozPrecoPizza(p.tamanho, p.sabores) + ((p.borda && p.borda.preco) || 0)) * p.qty;
+        return (vozPrecoPizza(p.tamanho, p.sabores) + ((p.borda && p.borda.preco) || 0) +
+            vozTotalAdicionais(p.adicionais)) * p.qty;
+    }
+
+    // Observações que o cliente pode falar (vão para obs do item,
+    // aparecem no carrinho, WhatsApp e comanda).
+    var VOZ_OBS = [
+        { re: /\bsem cebola\b/, rotulo: 'Sem cebola' },
+        { re: /\bsem azeitonas?\b/, rotulo: 'Sem azeitona' },
+        { re: /\bsem tomate\b/, rotulo: 'Sem tomate' },
+        { re: /\bsem presunto\b/, rotulo: 'Sem presunto' },
+        { re: /\bsem bacon\b/, rotulo: 'Sem bacon' },
+        { re: /\bsem oregano\b/, rotulo: 'Sem orégano' },
+        { re: /\bsem pimenta\b/, rotulo: 'Sem pimenta' },
+        { re: /\bsem ovo\b/, rotulo: 'Sem ovo' },
+        { re: /\bsem milho\b/, rotulo: 'Sem milho' },
+        { re: /\bsem ervilha\b/, rotulo: 'Sem ervilha' },
+        { re: /\bsem catupiry\b/, rotulo: 'Sem catupiry' },
+        { re: /\bsem queijo\b/, rotulo: 'Sem queijo' },
+        { re: /\bbem assada\b/, rotulo: 'Bem assada' },
+        { re: /\bmal assada\b|\bpouco assada\b/, rotulo: 'Pouco assada' },
+        { re: /\bpouco queijo\b/, rotulo: 'Pouco queijo' },
+        { re: /\bmuito queijo\b|\bcapricha(?:r)? no queijo\b|\bcaprichada no queijo\b/, rotulo: 'Caprichar no queijo' },
+        { re: /\bmassa fina\b/, rotulo: 'Massa fina' },
+        { re: /\bmassa grossa\b/, rotulo: 'Massa grossa' },
+        { re: /\bsem molho\b/, rotulo: 'Sem molho' },
+        { re: /\bpouco molho\b/, rotulo: 'Pouco molho' }
+    ];
+    function vozAdicionaisCardapio() {
+        return (typeof ADICIONAIS !== 'undefined' ? ADICIONAIS : []);
+    }
+    function vozPrecoAdicional(adicional, quantidade) {
+        if (typeof calcularPrecoAdicional === 'function') {
+            try { return calcularPrecoAdicional(adicional, quantidade); } catch (e) {}
+        }
+        if (adicional.tipo === 'kg') return (quantidade / 1000) * (adicional.precoKg || 0);
+        if (adicional.tipo === 'unidade') return quantidade * (adicional.precoUnidade || 0);
+        return quantidade * (adicional.precoFixo || 0);
+    }
+    function vozAliasesAdicional(a) {
+        var set = {};
+        function add(x) { x = vozNorm(x); if (x.length >= 3) set[x] = true; }
+        add(a.nome);
+        if (a.id === 'mussarela') { add('queijo'); add('mucarela'); }
+        if (a.id === 'catupiry') add('catupiri');
+        if (a.id === 'ovo') add('ovos');
+        if (a.id === 'azeitonas') add('azeitona');
+        if (a.id === 'pimenta_calabresa') add('pimenta');
+        return Object.keys(set);
+    }
+    // Adicional falado: "com bacon extra", "adiciona catupiry",
+    // "coloca 100 gramas de bacon", "dois ovos". Sem "extra"/verbo/
+    // gramas não reivindica (pode ser sabor da pizza).
+    function vozAcharAdicional(texto) {
+        var lista = vozAdicionaisCardapio();
+        if (!lista.length) return null;
+        var achados = vozAchar(texto, lista, vozAliasesAdicional);
+        for (var i = 0; i < achados.length; i++) {
+            var a = achados[i];
+            var antes = texto.slice(Math.max(0, a.inicio - 45), a.inicio);
+            var depois = texto.slice(a.fim, a.fim + 20);
+            var gramas = antes.match(new RegExp('(' + VOZ_QTD_RE + '|\\d+)\\s*(gramas|g)\\s+(?:de\\s+)?$'));
+            var temExtra = /^\s*extra\b/.test(depois) || /\bextra\s+$/.test(antes);
+            var temVerbo = /\b(adiciona|adicionar|coloca|colocar|poe|botar|bota)\b[^]*$/.test(antes) &&
+                !/\bborda\b/.test(antes);
+            var comExtra = /\bcom\s+$/.test(antes) && temExtra;
+            if (!gramas && !temExtra && !temVerbo) continue;
+            var quantidade;
+            if (a.item.tipo === 'kg') {
+                quantidade = gramas ? vozQtdValor(gramas[1]) : 100; // padrão 100g (preset do site)
+                if (quantidade > (a.item.max || 1000)) quantidade = a.item.max || 1000;
+            } else {
+                var qAntes = vozQuantidadeAntes(texto, a.inicio);
+                quantidade = Math.min(qAntes, a.item.max || 10);
+            }
+            var fim = a.fim + (temExtra && /^\s*extra\b/.test(depois) ? depois.match(/^\s*extra\b/)[0].length : 0);
+            var inicio = a.inicio;
+            var mInicio = antes.match(/\b(com|adiciona|adicionar|coloca|colocar|poe|bota|botar)\s+(?:\d+\s*(?:gramas|g)\s+(?:de\s+)?)?$/);
+            if (mInicio) inicio = a.inicio - mInicio[0].length;
+            else if (gramas) inicio = a.inicio - gramas[0].length;
+            return {
+                adicional: a.item,
+                entrada: {
+                    id: a.item.id, nome: a.item.nome, tipo: a.item.tipo,
+                    quantidade: quantidade,
+                    precoTotal: vozPrecoAdicional(a.item, quantidade),
+                    icon: a.item.icon || ''
+                },
+                inicio: inicio, fim: fim
+            };
+        }
+        return null;
+    }
+    function vozDescricaoAdicional(a, falado) {
+        var unidade = a.tipo === 'kg' ? (falado ? ' gramas' : 'g') : (a.tipo === 'unidade' ? (falado ? ' unidades' : 'un') : 'x');
+        return a.nome + ' ' + a.quantidade + unidade + ' (' +
+            (falado ? vozDinheiroFalado(a.precoTotal) : vozDinheiro(a.precoTotal)) + ')';
     }
 
     // ---------- interpretação do pedido falado/digitado ----------
@@ -21326,21 +21439,47 @@ function closeLastOrdersModal() {
             texto = vozMascarar(texto, endFalado.inicio, endFalado.fim);
         }
 
+        // Negação no meio da frase: "não quero calabresa, quero
+        // portuguesa" — o trecho negado sai antes de achar sabores.
+        var mNeg = texto.match(/\bnao (?:quero|gosto de)\b[^]*?\bquero\b/);
+        if (mNeg && mNeg.index < 40) {
+            texto = vozMascarar(texto, mNeg.index, mNeg.index + mNeg[0].length - 5);
+        }
+
         // Borda: única, metade/metade ou "sem borda". O trecho da borda
         // é mascarado para o Chocolate/Cheddar dela não virar sabor.
         var borda = null, bordaDefinida = false, bordaPos = -1;
         var bordaFalada = vozInterpretarBorda(texto, true);
+        if (!bordaFalada && /\b(nao quero borda|nenhuma borda|sem borda recheada)\b/.test(texto)) {
+            var sb = vozBordasAtivas().filter(function (b) { return b.id === 'sem_borda'; })[0];
+            if (sb) bordaFalada = { borda: sb, inicio: texto.search(/\bnao quero borda\b/), fim: texto.search(/\bnao quero borda\b/) + 14 };
+        }
         if (bordaFalada) {
             borda = bordaFalada.borda; bordaDefinida = true; bordaPos = bordaFalada.inicio;
             texto = vozMascarar(texto, bordaFalada.inicio, bordaFalada.fim);
         }
 
-        // Observações simples: "sem cebola", "sem azeitona"...
+        // Observações faladas: "sem cebola", "bem assada", "pouco
+        // queijo"... O trecho é MASCARADO: "calabresa sem bacon" não
+        // pode virar metade Bacon.
         var obsPartes = [];
-        texto.replace(/\bsem (cebola|azeitona|azeitonas|tomate|presunto|bacon|oregano|pimenta)\b/g, function (_, o) {
-            obsPartes.push('Sem ' + o);
-            return _;
+        VOZ_OBS.forEach(function (o) {
+            var mObs;
+            var reObs = new RegExp(o.re.source, 'g');
+            while ((mObs = reObs.exec(texto))) {
+                if (obsPartes.indexOf(o.rotulo) < 0) obsPartes.push(o.rotulo);
+                texto = vozMascarar(texto, mObs.index, mObs.index + mObs[0].length);
+            }
         });
+
+        // Adicional falado junto do pedido: "com bacon extra",
+        // "100 gramas de catupiry" — mascarado para não virar sabor.
+        var adicionaisFalados = [];
+        var adicAchado = vozAcharAdicional(texto);
+        if (adicAchado) {
+            adicionaisFalados.push(adicAchado.entrada);
+            texto = vozMascarar(texto, adicAchado.inicio, adicAchado.fim);
+        }
 
         // Bebidas (com tamanho). Marca sem tamanho com várias opções
         // vira pergunta de tamanho, não chute.
@@ -21371,7 +21510,7 @@ function closeLastOrdersModal() {
                 if (resultado.pendenteBebida) return;
                 var apelidosMarca = [marca, marca + 's'];
                 if (marca === 'coca') apelidosMarca.push('coca cola');
-                if (marca === 'guarana') apelidosMarca.push('guarana antarctica');
+                if (marca === 'guarana') apelidosMarca.push('guarana antarctica', 'guarana antartica');
                 if (marca === 'fanta') apelidosMarca.push('fanta laranja');
                 for (var i = 0; i < apelidosMarca.length; i++) {
                     var pos = (' ' + texto + ' ').indexOf(' ' + apelidosMarca[i] + ' ');
@@ -21450,7 +21589,10 @@ function closeLastOrdersModal() {
             var sabores = grupo.map(function (a) { return a.item; });
             var desativado = sabores.filter(function (s) { return !vozItemAtivo(s); })[0];
             if (desativado) {
-                resultado.erros.push('O sabor ' + desativado.nome + ' está indisponível hoje. Escolha outro sabor, por favor.');
+                var sugestoes = vozPizzasCardapio().filter(vozItemAtivo).slice(0, 3)
+                    .map(function (s) { return s.nome; }).join(', ');
+                resultado.erros.push('O sabor ' + desativado.nome + ' está indisponível hoje.' +
+                    (sugestoes ? ' Temos por exemplo: ' + sugestoes + '.' : '') + ' Escolha outro sabor, por favor.');
                 return;
             }
             var limite = tamanho === 'media' ? 2 : 3;
@@ -21464,10 +21606,16 @@ function closeLastOrdersModal() {
                 sabores: sabores,
                 borda: bordaDesteGrupo ? borda : null,
                 bordaDefinida: !!bordaDesteGrupo,
+                adicionais: gi === 0 ? adicionaisFalados : [],
                 obs: obsPartes.join(', ')
             });
             resultado.entendeu = true;
         });
+
+        if (!resultado.bebidas.length && !resultado.pendenteBebida &&
+            /\b(refrigerante|refri)\b/.test(texto) && !saboresAchados.length) {
+            resultado.erros.push('Qual refrigerante você quer? Pode falar: coca, guaraná, fanta ou sprite, e o tamanho. Por exemplo: guaraná de dois litros.');
+        }
 
         return resultado;
     }
@@ -21686,6 +21834,14 @@ function closeLastOrdersModal() {
                 bebidaTamanho: 'Pode falar o tamanho.', mais: 'Pode falar.',
                 retirar: 'Pode falar o que quer retirar.', removerEscolha: 'Fale primeira ou segunda.',
                 removerTudo: 'Fale sim ou não.',
+                editarEscolha: 'Fale primeira ou segunda.',
+                trocarSabor: 'Pode falar o sabor.',
+                saborSaiTamanho: 'Pode falar qual sabor sai.',
+                bordaEdicao: 'Pode falar a borda.',
+                nomeCliente: 'Pode falar seu nome.',
+                telefoneCliente: 'Pode falar seu telefone.',
+                confirmarTelefone: 'Fale sim ou não.',
+                confirmarSugestao: 'Fale sim ou não.',
                 resumo: 'Fale sim ou não.' }[voz.etapa] || 'Pode falar seu pedido.';
             vozFalar(curta, true, false, true);
         } else {
@@ -21742,6 +21898,11 @@ function closeLastOrdersModal() {
             if (p.qty > 1) txt += falado ? ' em todas' : ' (em todas)';
         }
         else if (p.bordaDefinida) txt += falado ? ', sem borda' : ' (sem borda)';
+        if (p.adicionais && p.adicionais.length) {
+            txt += (falado ? ', com adicional de ' : ' + Adicionais: ') +
+                p.adicionais.map(function (a) { return vozDescricaoAdicional(a, falado); }).join(', ');
+        }
+        if (p.obs) txt += falado ? '. Observação: ' + p.obs : ' 📝 ' + p.obs;
         txt += ' — ' + (falado ? vozDinheiroFalado(vozTotalPizza(p)) : vozDinheiro(vozTotalPizza(p)));
         return txt;
     }
@@ -21769,7 +21930,12 @@ function closeLastOrdersModal() {
                 : '🛒 Já no carrinho: ' + vozDinheiro(noCarrinho));
             total += noCarrinho;
         }
-        if (voz.endereco) linhas.push(falado ? 'Entrega no endereço: ' + voz.endereco : '🚚 Entrega: ' + voz.endereco);
+        if (voz.tipoEntrega === 'pickup') linhas.push(falado ? 'Retirada no balcão' : '📦 Retirada no balcão');
+        else if (voz.endereco) linhas.push(falado ? 'Entrega no endereço: ' + voz.endereco : '🚚 Entrega: ' + voz.endereco);
+        if (voz.pagamento) {
+            var pagTxt = { pix: 'Pix', cartao: 'cartão', dinheiro: 'dinheiro' }[voz.pagamento];
+            linhas.push(falado ? 'Pagamento no ' + pagTxt : '💳 Pagamento: ' + pagTxt);
+        }
         linhas.push((falado ? 'Total dos itens: ' : 'Total: ') + (falado ? vozDinheiroFalado(total) : vozDinheiro(total)));
         return linhas.join(falado ? '. ' : '\n');
     }
@@ -21823,6 +21989,11 @@ function closeLastOrdersModal() {
                 txt += (falado ? ', com ' : ' + ') + entrada.bordaNome;
             }
         }
+        if (item.adicionais && item.adicionais.length) {
+            txt += (falado ? ', com adicional de ' : ' + Adicionais: ') +
+                item.adicionais.map(function (a) { return vozDescricaoAdicional(a, falado); }).join(', ');
+        }
+        if (item.obs) txt += falado ? '. Observação: ' + item.obs : ' 📝 ' + item.obs;
         return txt + ' — ' + (falado ? vozDinheiroFalado(valor) : vozDinheiro(valor));
     }
     function vozEntradasRemocao() {
@@ -21860,7 +22031,7 @@ function closeLastOrdersModal() {
         voz.pizzas.forEach(function (p) {
             entradas.push({
                 fonte: 'vozPizza', pizzaObj: p, qty: p.qty,
-                precoUnit: vozPrecoPizza(p.tamanho, p.sabores) + ((p.borda && p.borda.preco) || 0),
+                precoUnit: vozPrecoPizza(p.tamanho, p.sabores) + ((p.borda && p.borda.preco) || 0) + vozTotalAdicionais(p.adicionais),
                 saboresNomes: p.sabores.map(function (s) { return s.nome; }),
                 sabores: p.sabores.map(function (s) { return vozNorm(s.nome); }),
                 tamanho: p.tamanho || '',
@@ -21873,7 +22044,7 @@ function closeLastOrdersModal() {
             var pp = voz.pendenteTamanho;
             entradas.push({
                 fonte: 'vozPendente', pizzaObj: pp, qty: pp.qty,
-                precoUnit: vozPrecoPizza(pp.tamanho || 'grande', pp.sabores) + ((pp.borda && pp.borda.preco) || 0),
+                precoUnit: vozPrecoPizza(pp.tamanho || 'grande', pp.sabores) + ((pp.borda && pp.borda.preco) || 0) + vozTotalAdicionais(pp.adicionais),
                 saboresNomes: pp.sabores.map(function (s) { return s.nome; }),
                 sabores: pp.sabores.map(function (s) { return vozNorm(s.nome); }),
                 tamanho: pp.tamanho || '', bordaNome: pp.bordaDefinida && pp.borda ? pp.borda.nome : '',
@@ -21986,7 +22157,7 @@ function closeLastOrdersModal() {
             marca = vozMarcaBebida(bebidasAchadas[0].item);
             tamanhoBebida = vozTamanhoBebida(bebidasAchadas[0].item);
         } else {
-            ['coca cola', 'coca', 'guarana antarctica', 'guarana', 'fanta laranja', 'fanta', 'sprite'].forEach(function (m) {
+            ['coca cola', 'coca', 'guarana antarctica', 'guarana antartica', 'guarana', 'fanta laranja', 'fanta', 'sprite'].forEach(function (m) {
                 if (!marca && (' ' + texto + ' ').indexOf(' ' + m + ' ') >= 0) {
                     marca = m.split(' ')[0];
                 }
@@ -22147,7 +22318,7 @@ function closeLastOrdersModal() {
         voz.ultimaRemocao = null;
         voz.pendenteRemocao = null;
         vozRestaurarSnapshot(snap);
-        vozDepoisRemocao('Pronto, voltei o item para o carrinho. Seu total agora é ' +
+        vozDepoisRemocao('Pronto, desfiz a última mudança. Seu total agora é ' +
             vozDinheiroFalado(vozTotalGeral()) + '.');
         return true;
     }
@@ -22192,7 +22363,7 @@ function closeLastOrdersModal() {
             vozFalar('Pode falar a bebida. Por exemplo: um guaraná de dois litros. Ou uma coca lata.', true);
         }
     };
-    function vozEtapaTamanho() {
+    function vozEtapaTamanho(pergunta) {
         voz.etapa = 'tamanho';
         voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         var p = voz.pendenteTamanho;
@@ -22203,7 +22374,7 @@ function closeLastOrdersModal() {
             { rotulo: '🍕 Grande (8 fatias) — ' + vozDinheiro(grande), onclick: "vozEscolherTamanho('grande')", classe: 'principal' }
         ]);
         vozMostrarResumo('');
-        vozFalar('Pizza de ' + nomes + '. Você quer média, de seis fatias, ou grande, de oito fatias? Pode falar: média ou grande.', true);
+        vozFalar((pergunta ? pergunta + ' ' : '') + 'Pizza de ' + nomes + '. Você quer média, de seis fatias, ou grande, de oito fatias? Pode falar: média ou grande.', true);
     }
     window.vozEscolherTamanho = function (tamanho) {
         if (!voz.pendenteTamanho) return;
@@ -22245,7 +22416,7 @@ function closeLastOrdersModal() {
     function vozPizzaSemBorda() {
         return voz.pizzas.filter(function (p) { return !p.bordaDefinida; })[0] || null;
     }
-    function vozEtapaBorda() {
+    function vozEtapaBorda(pergunta) {
         voz.etapa = 'borda';
         voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         var p = vozPizzaSemBorda();
@@ -22260,7 +22431,7 @@ function closeLastOrdersModal() {
         opcoes.push({ rotulo: '↩️ Corrigir o pedido', onclick: 'vozCorrigir()' });
         document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml(opcoes);
         vozMostrarResumo(vozResumoTexto(false));
-        vozFalar('Entendi: ' + vozDescricaoPizza(p, true) + '. Quer borda recheada? Pode falar o sabor da borda, por exemplo catupiry, ou metade chocolate metade cheddar, ou falar: sem borda.', true);
+        vozFalar((pergunta ? pergunta + ' ' : 'Entendi: ') + vozDescricaoPizza(p, true) + '. Quer borda recheada? Pode falar o sabor da borda, por exemplo catupiry, ou metade chocolate metade cheddar, ou falar: sem borda.', true);
     }
     window.vozEscolherBorda = function (id) {
         var p = vozPizzaSemBorda();
@@ -22278,6 +22449,7 @@ function closeLastOrdersModal() {
             { rotulo: '🍕 Outra pizza', onclick: "vozEtapaPedidoBotao()" },
             { rotulo: '✅ Finalizar pedido', onclick: 'vozEtapaResumo()', classe: 'principal' },
             { rotulo: '🗑️ Retirar item', onclick: 'vozEtapaRetirar()' },
+            { rotulo: '🔁 Trocar sabor / corrigir falando', onclick: "vozResponder('quero trocar o sabor')" },
             { rotulo: '↩️ Corrigir', onclick: 'vozCorrigir()' }
         ]);
         vozMostrarResumo(vozResumoTexto(false));
@@ -22286,7 +22458,7 @@ function closeLastOrdersModal() {
     window.vozEtapaPedidoBotao = function () {
         vozEtapaPedido('Pode falar a outra pizza. Por exemplo: uma média de mussarela.');
     };
-    window.vozEtapaResumo = function () {
+    window.vozEtapaResumo = function (pergunta) {
         voz.etapa = 'resumo';
         voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
@@ -22294,7 +22466,7 @@ function closeLastOrdersModal() {
             { rotulo: '↩️ Não, corrigir', onclick: 'vozCorrigir()' }
         ]);
         vozMostrarResumo(vozResumoTexto(false));
-        vozFalar('Seu pedido ficou assim: ' + vozResumoTexto(true) + '. Posso finalizar? Fale sim ou não.', true);
+        vozFalar((pergunta ? pergunta + ' ' : '') + 'Seu pedido ficou assim: ' + vozResumoTexto(true) + '. Posso finalizar? Fale sim ou não.', true);
     };
     window.vozCorrigir = function () {
         if (voz.etapa === 'resumo') { vozEtapaMais(); return; }
@@ -22318,6 +22490,866 @@ function closeLastOrdersModal() {
         if (vozPizzaSemBorda()) { vozEtapaBorda(); return; }
         vozEtapaMais();
     }
+
+    // ---------- edição por voz (trocar sabor, tamanho, borda...) ----------
+    // O cliente corrige o pedido falando, na pizza em montagem ou já
+    // no carrinho: "troca a calabresa por portuguesa", "muda para
+    // grande", "tira a borda", "sem cebola", "coloca mais uma igual".
+    // Toda mudança confirma falado o que mudou e o novo total, uma
+    // vez só, e pode ser desfeita falando "volta".
+    function vozSaborPorNome(nome) {
+        var n = vozNorm(nome);
+        return vozPizzasCardapio().filter(function (p) { return vozNorm(p.nome) === n; })[0] || null;
+    }
+    function vozEhCombo(entrada) {
+        // Combo, montar do zero e promo têm preço próprio: sabor/tamanho/
+        // borda deles não se edita por voz (retirar e pedir de novo).
+        return entrada.fonte === 'carrinho' && !!(entrada.item.comboDetails || entrada.item.isMontarDoZero ||
+            entrada.item.isPromo || /combo/.test(entrada.nomeNorm));
+    }
+    function vozEntradasPizza() {
+        return vozEntradasRemocao().filter(function (e) { return e.pizza; });
+    }
+    function vozEntradasBebida() {
+        return vozEntradasRemocao().filter(function (e) { return e.bebida; });
+    }
+    function vozSnapshotEdicao() {
+        voz.ultimaRemocao = { snapshot: vozSnapshotRemocao(), edicao: true };
+    }
+    function vozSalvarCarrinhoSePreciso(entrada) {
+        if (entrada && entrada.fonte === 'carrinho') { try { saveCart(); renderCart(); } catch (e) {} }
+    }
+    function vozDepoisEdicao(mensagem) {
+        var antes = voz.etapaAntesEdicao || voz.etapa;
+        voz.etapaAntesEdicao = '';
+        voz.pendenteEdicao = null;
+        voz.pendenteTroca = null;
+        if (voz.pendenteTamanho && antes === 'tamanho') { vozEtapaTamanho(mensagem); return; }
+        if (antes === 'resumo' && vozEntradasRemocao().length) { vozEtapaResumo(mensagem); return; }
+        if (vozPizzaSemBorda() && (antes === 'borda' || antes === 'tamanho')) { vozEtapaBorda(mensagem); return; }
+        if (vozEntradasRemocao().length) {
+            vozEtapaMais(mensagem + ' Quer mais alguma coisa? Pode falar outro item, corrigir alguma coisa, ou falar: só isso, finalizar.');
+        } else {
+            vozEtapaPedido(mensagem + ' O que você quer pedir?');
+        }
+    }
+    // Pergunta numerando quando há mais de um item parecido.
+    function vozPerguntarQual(candidatos, acao, pergunta) {
+        voz.pendenteEdicao = { candidatos: candidatos, acao: acao };
+        voz.etapa = 'editarEscolha';
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+        document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml(candidatos.map(function (e, i) {
+            return { rotulo: (i + 1) + ' — ' + vozDescricaoEntrada(e, e.qty, false), onclick: 'vozEscolherEdicao(' + i + ')' };
+        }).concat([{ rotulo: '❌ Deixar como está', onclick: 'vozCancelarEdicao()' }]));
+        vozMostrarResumo(vozResumoTexto(false));
+        var lista = candidatos.map(function (e, i) {
+            return 'A ' + ['primeira', 'segunda', 'terceira', 'quarta', 'quinta'][i] + ': ' + vozDescricaoEntrada(e, e.qty, true);
+        }).join('. ');
+        vozFalar(pergunta + ' ' + lista + '. Fale primeira ou segunda, ou toque no botão.', true);
+    }
+    window.vozCancelarEdicao = function () {
+        vozDepoisEdicao('Tá bom, deixei como estava.');
+    };
+    window.vozEscolherEdicao = function (i) {
+        if (!voz.pendenteEdicao) return;
+        var entrada = voz.pendenteEdicao.candidatos[i];
+        var acao = voz.pendenteEdicao.acao;
+        voz.pendenteEdicao = null;
+        if (!entrada || !acao) return;
+        vozAplicarAcaoEdicao(entrada, acao);
+    };
+    // Resolve o alvo: 1 candidato (ou linhas idênticas) aplica direto;
+    // vários diferentes pergunta numerando.
+    function vozResolverAlvo(candidatos, acao, pergunta) {
+        if (!candidatos.length) return false;
+        var chaves = {};
+        candidatos.forEach(function (e) { chaves[vozDescricaoEntrada(e, 1, false) + '|' + e.precoUnit] = true; });
+        if (Object.keys(chaves).length === 1) { vozAplicarAcaoEdicao(candidatos[0], acao); return true; }
+        vozPerguntarQual(candidatos, acao, pergunta);
+        return true;
+    }
+    function vozDadosPizza(entrada) {
+        if (entrada.fonte === 'vozPizza' || entrada.fonte === 'vozPendente') {
+            var p = entrada.pizzaObj;
+            return {
+                sabores: p.sabores.slice(), tamanho: p.tamanho || '',
+                borda: p.bordaDefinida ? p.borda : null, bordaDefinida: !!p.bordaDefinida,
+                obs: p.obs || '', adicionais: (p.adicionais || []).slice(), qty: p.qty
+            };
+        }
+        var item = entrada.item;
+        return {
+            sabores: entrada.saboresNomes.map(vozSaborPorNome).filter(Boolean),
+            tamanho: entrada.tamanho || '',
+            borda: item.borda ? { nome: item.borda, preco: item.bordaPreco || 0, id: '' } : null,
+            bordaDefinida: true,
+            obs: item.obs || '', adicionais: (item.adicionais || []).slice(), qty: item.qty || 1
+        };
+    }
+    // Aplica a mudança na pizza (montagem ou carrinho) recalculando
+    // preço pelo maior sabor + borda + adicionais. Retorna descrição.
+    function vozAplicarMudancaPizza(entrada, mud) {
+        var dados = vozDadosPizza(entrada);
+        if (mud.sabores) dados.sabores = mud.sabores;
+        if (mud.tamanho) dados.tamanho = mud.tamanho;
+        if (mud.borda !== undefined) { dados.borda = mud.borda; dados.bordaDefinida = true; }
+        if (mud.obs !== undefined) dados.obs = mud.obs;
+        if (mud.adicionais) dados.adicionais = mud.adicionais;
+        var tamanho = dados.tamanho || 'grande';
+        var precoUnit = vozPrecoPizza(tamanho, dados.sabores) +
+            ((dados.borda && dados.borda.preco) || 0) + vozTotalAdicionais(dados.adicionais);
+        if (entrada.fonte === 'vozPizza' || entrada.fonte === 'vozPendente') {
+            var p = entrada.pizzaObj;
+            p.sabores = dados.sabores;
+            if (mud.tamanho) p.tamanho = mud.tamanho;
+            if (mud.borda !== undefined) { p.borda = dados.borda; p.bordaDefinida = true; }
+            if (mud.obs !== undefined) p.obs = dados.obs;
+            if (mud.adicionais) p.adicionais = dados.adicionais;
+        } else {
+            var item = entrada.item;
+            var nomes = dados.sabores.map(function (s) { return s.nome; });
+            var tamTxt = tamanho === 'media' ? 'Média' : 'Grande';
+            if (item.isMontarPizza && !item.isMontarDoZero) {
+                item.nome = 'Pizza Personalizada ' + tamTxt + ' - ' +
+                    nomes.join(nomes.length === 3 ? ' + ' : (nomes.length === 2 ? ' / ' : ''));
+            } else if (nomes.length === 1) {
+                item.nome = nomes[0] + ' (' + tamTxt + ' Inteira)';
+            } else {
+                item.nome = 'Pizza ' + tamTxt + ' - ' + nomes.join(nomes.length === 3 ? ' + ' : ' / ');
+            }
+            item.flavors = nomes;
+            if (item.flavorIds) item.flavorIds = dados.sabores.map(function (s) { return s.id; });
+            item.isMultiFlavors = nomes.length > 1;
+            item.isThreeFlavors = nomes.length === 3;
+            item.isPrecoFixo = tamanho === 'grande' && nomes.length === 3;
+            item.tamanho = tamTxt;
+            if (dados.sabores[0] && dados.sabores[0].imagem) item.imagem = dados.sabores[0].imagem;
+            if (mud.borda !== undefined) {
+                item.borda = dados.borda ? dados.borda.nome : 'Sem Borda Recheada';
+                item.bordaPreco = dados.borda ? (dados.borda.preco || 0) : 0;
+            }
+            if (mud.obs !== undefined) item.obs = dados.obs;
+            if (mud.adicionais) {
+                item.adicionais = dados.adicionais;
+                item.adicionaisPreco = vozTotalAdicionais(dados.adicionais);
+            }
+            item.preco = precoUnit;
+            vozSalvarCarrinhoSePreciso(entrada);
+        }
+        var desc = {
+            qty: dados.qty, tamanho: tamanho, sabores: dados.sabores,
+            borda: dados.borda, bordaDefinida: dados.bordaDefinida,
+            obs: dados.obs, adicionais: dados.adicionais
+        };
+        return vozDescricaoPizza(desc, true);
+    }
+    function vozConfirmarEdicao(prefixo, descricao) {
+        vozDepoisEdicao(prefixo + ' Ficou: ' + descricao + '. Seu total agora é ' +
+            vozDinheiroFalado(vozTotalGeral()) + '. Se errei, fale: volta.');
+    }
+    function vozAplicarAcaoEdicao(entrada, acao) {
+        if (acao.tipo === 'trocarSabor') {
+            var dados = vozDadosPizza(entrada);
+            var novos = dados.sabores.map(function (s) {
+                return vozNorm(s.nome) === vozNorm(acao.sai.nome) ? acao.entra : s;
+            });
+            // Trocou para um sabor que já estava: vira inteira dele.
+            var vistos = {};
+            novos = novos.filter(function (s) {
+                var n = vozNorm(s.nome);
+                if (vistos[n]) return false;
+                vistos[n] = true; return true;
+            });
+            vozSnapshotEdicao();
+            var desc = vozAplicarMudancaPizza(entrada, { sabores: novos });
+            vozConfirmarEdicao('Troquei ' + acao.sai.nome + ' por ' + acao.entra.nome + '.', desc);
+            return;
+        }
+        if (acao.tipo === 'tamanho') {
+            var d2 = vozDadosPizza(entrada);
+            if (acao.tamanho === 'media' && d2.sabores.length > 2) {
+                voz.pendenteEdicao = { candidatos: [entrada], acao: acao };
+                voz.etapa = 'saborSaiTamanho';
+                voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+                document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml(d2.sabores.map(function (s, i) {
+                    return { rotulo: 'Sair ' + s.nome, onclick: 'vozEscolherSaborSai(' + i + ')' };
+                }).concat([{ rotulo: '❌ Deixar grande', onclick: 'vozCancelarEdicao()' }]));
+                vozFalar('Na pizza média cabem só dois sabores, e essa tem ' + d2.sabores.length + ': ' +
+                    d2.sabores.map(function (s) { return s.nome; }).join(', ') +
+                    '. Qual sabor você quer tirar? Pode falar o nome dele.', true);
+                return;
+            }
+            vozSnapshotEdicao();
+            var desc2 = vozAplicarMudancaPizza(entrada, { tamanho: acao.tamanho });
+            vozConfirmarEdicao('Mudei o tamanho para ' + (acao.tamanho === 'media' ? 'média' : 'grande') + '.', desc2);
+            return;
+        }
+        if (acao.tipo === 'borda') {
+            vozSnapshotEdicao();
+            var desc3 = vozAplicarMudancaPizza(entrada, { borda: acao.borda });
+            vozConfirmarEdicao(acao.borda && acao.borda.id !== 'sem_borda'
+                ? 'Coloquei ' + acao.borda.nome.toLowerCase() + '.'
+                : 'Tirei a borda.', desc3);
+            return;
+        }
+        if (acao.tipo === 'obs') {
+            var d4 = vozDadosPizza(entrada);
+            var novaObs;
+            if (acao.limpar) novaObs = '';
+            else if (acao.removerRotulo) {
+                novaObs = (d4.obs || '').split(',').map(function (x) { return x.trim(); })
+                    .filter(function (x) { return x && vozNorm(x) !== vozNorm(acao.removerRotulo); }).join(', ');
+            } else {
+                var partes = (d4.obs || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+                acao.rotulos.forEach(function (r) { if (partes.indexOf(r) < 0) partes.push(r); });
+                novaObs = partes.join(', ');
+            }
+            vozSnapshotEdicao();
+            var desc4 = vozAplicarMudancaPizza(entrada, { obs: novaObs });
+            vozConfirmarEdicao(acao.limpar || acao.removerRotulo ? 'Tirei a observação.' : 'Anotei a observação.', desc4);
+            return;
+        }
+        if (acao.tipo === 'adicional') {
+            var d5 = vozDadosPizza(entrada);
+            var lista = d5.adicionais.slice();
+            var idx = -1;
+            lista.forEach(function (a, i) { if (a.id === acao.entradaAdicional.id) idx = i; });
+            if (acao.remover) {
+                if (idx < 0) {
+                    vozDepoisEdicao('Essa pizza não tem adicional de ' + acao.entradaAdicional.nome + '.');
+                    return;
+                }
+                lista.splice(idx, 1);
+            } else if (idx >= 0) {
+                var atual = lista[idx];
+                var novaQtd = atual.quantidade + acao.entradaAdicional.quantidade;
+                lista[idx] = {
+                    id: atual.id, nome: atual.nome, tipo: atual.tipo, quantidade: novaQtd,
+                    precoTotal: atual.precoTotal + acao.entradaAdicional.precoTotal, icon: atual.icon
+                };
+            } else lista.push(acao.entradaAdicional);
+            vozSnapshotEdicao();
+            var desc5 = vozAplicarMudancaPizza(entrada, { adicionais: lista });
+            vozConfirmarEdicao(acao.remover
+                ? 'Tirei o adicional de ' + acao.entradaAdicional.nome + '.'
+                : 'Adicionei ' + vozDescricaoAdicional(acao.entradaAdicional, true) + ' de adicional.', desc5);
+            return;
+        }
+        if (acao.tipo === 'quantidade') {
+            vozSnapshotEdicao();
+            if (entrada.fonte === 'carrinho') entrada.item.qty = acao.qty;
+            else if (entrada.fonte === 'vozPizza' || entrada.fonte === 'vozPendente') entrada.pizzaObj.qty = acao.qty;
+            else if (entrada.fonte === 'vozBebida') entrada.bebidaObj.qty = acao.qty;
+            vozSalvarCarrinhoSePreciso(entrada);
+            var entradas = vozEntradasRemocao();
+            var mesma = entradas.filter(function (e) { return e.fonte === entrada.fonte && e.indice === entrada.indice; })[0] || entrada;
+            vozConfirmarEdicao('Pronto, deixei ' + acao.qty + (acao.qty === 1 ? ' unidade' : ' unidades') + '.',
+                vozDescricaoEntrada(mesma, acao.qty, true));
+            return;
+        }
+        if (acao.tipo === 'trocarBebida') {
+            vozSnapshotEdicao();
+            if (entrada.fonte === 'vozBebida') entrada.bebidaObj.item = acao.nova;
+            else if (entrada.fonte === 'carrinho') {
+                entrada.item.nome = acao.nova.nome;
+                entrada.item.preco = acao.nova.preco;
+                entrada.item.imagem = acao.nova.imagem;
+                entrada.item.categoria = 'bebidas';
+                vozSalvarCarrinhoSePreciso(entrada);
+            }
+            vozConfirmarEdicao('Troquei a bebida.', entrada.qty + 'x ' + acao.nova.nome + ' — ' +
+                vozDinheiroFalado((acao.nova.preco || 0) * entrada.qty));
+            return;
+        }
+    }
+    window.vozEscolherSaborSai = function (i) {
+        if (!voz.pendenteEdicao) return;
+        var entrada = voz.pendenteEdicao.candidatos[0];
+        var dados = vozDadosPizza(entrada);
+        var sai = dados.sabores[i];
+        if (!sai) return;
+        var restantes = dados.sabores.filter(function (_, j) { return j !== i; });
+        voz.pendenteEdicao = null;
+        vozSnapshotEdicao();
+        var desc = vozAplicarMudancaPizza(entrada, { sabores: restantes, tamanho: 'media' });
+        vozConfirmarEdicao('Tirei ' + sai.nome + ' e mudei para média.', desc);
+    };
+    // Sabor parecido para quando o reconhecimento erra / sabor não existe.
+    function vozDistancia(a, b) {
+        var m = [];
+        for (var i = 0; i <= b.length; i++) m[i] = [i];
+        for (var j = 0; j <= a.length; j++) m[0][j] = j;
+        for (i = 1; i <= b.length; i++) {
+            for (j = 1; j <= a.length; j++) {
+                m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1,
+                    m[i - 1][j - 1] + (b.charAt(i - 1) === a.charAt(j - 1) ? 0 : 1));
+            }
+        }
+        return m[b.length][a.length];
+    }
+    function vozSaborParecido(palavra) {
+        var p = vozNorm(palavra);
+        if (p.length < 4) return null;
+        var melhor = null, melhorD = 99;
+        vozPizzasCardapio().filter(vozItemAtivo).forEach(function (s) {
+            vozNorm(s.nome).split(' ').forEach(function (parte) {
+                var d = vozDistancia(p, parte);
+                if (d < melhorD) { melhorD = d; melhor = s; }
+            });
+        });
+        return melhorD <= 2 ? melhor : null;
+    }
+    function vozSaboresNaFrase(texto) {
+        var end = vozExtrairEndereco(texto);
+        var t = end ? vozMascarar(texto, end.inicio, end.fim) : texto;
+        var b = vozInterpretarBorda(t, true);
+        if (b) t = vozMascarar(t, b.inicio, b.fim);
+        var ad = vozAcharAdicional(t);
+        if (ad) t = vozMascarar(t, ad.inicio, ad.fim);
+        VOZ_OBS.forEach(function (o) {
+            var m = t.match(o.re);
+            if (m) t = vozMascarar(t, m.index, m.index + m[0].length);
+        });
+        return vozAchar(t, vozPizzasCardapio(), vozAliasesPizza);
+    }
+    function vozAlvoPizzaPorSabor(saborNome) {
+        return vozEntradasPizza().filter(function (e) {
+            return !vozEhCombo(e) && e.sabores.indexOf(vozNorm(saborNome)) >= 0;
+        });
+    }
+    function vozAlvoPizzaGeral(texto) {
+        // Especificou sabor ("na calabresa...") ou "na última"?
+        var achados = vozSaboresNaFrase(texto);
+        if (achados.length) return vozAlvoPizzaPorSabor(achados[0].item.nome);
+        var pizzas = vozEntradasPizza().filter(function (e) { return !vozEhCombo(e); });
+        if (/\bultima\b/.test(texto) && pizzas.length) return [pizzas[pizzas.length - 1]];
+        return pizzas;
+    }
+
+    // --- trocar sabor ---
+    function vozExecutarTrocaSabor(texto, frase) {
+        var querTrocar = /\b(troca|trocar|troque|muda|mudar|mude|substitui|substituir)\b/.test(texto) ||
+            /\bno lugar d[aeo]\b/.test(texto) || /\bem vez d[aeo]\b/.test(texto) ||
+            (/\bna verdade\b/.test(texto) && /\bquero\b/.test(texto));
+        if (!querTrocar) return false;
+        // Troca de tamanho/borda/bebida têm dono próprio.
+        if (/\bborda\b/.test(texto)) return false;
+        if (/\b(coca|guarana|fanta|sprite)\b/.test(texto)) return false;
+        if (/\b(troca|muda|trocar|mudar)\b[^]*\b(para|pra|por)\s+(uma?\s+)?(media|grande)\b/.test(texto) &&
+            !vozSaboresNaFrase(texto).length) return false;
+        var pizzas = vozEntradasPizza().filter(function (e) { return !vozEhCombo(e); });
+        var achados = vozSaboresNaFrase(texto);
+        var sai = null, entra = null;
+        var mLugar = texto.match(/\bno lugar d[aeo]\s+(.+)$/);
+        var mVez = texto.match(/\bem vez d[aeo]\s+(.+?)(?:\bquero\b|$)/);
+        if (mLugar && achados.length >= 2) { entra = achados[0].item; sai = achados[achados.length - 1].item; }
+        else if (mVez && achados.length >= 2) { sai = achados[0].item; entra = achados[achados.length - 1].item; }
+        else if (achados.length >= 2) { sai = achados[0].item; entra = achados[1].item; }
+        else if (achados.length === 1) {
+            if (/\b(para|pra|por)\s+(a\s+|o\s+)?$/.test(texto.slice(0, achados[0].inicio).trimEnd() + ' ') ||
+                /\b(trocar|mudar|troca|muda)\b[^]*\bsabor\b[^]*\b(para|pra|por)\b/.test(texto.slice(0, achados[0].inicio)) ||
+                /\bna verdade\b/.test(texto)) entra = achados[0].item;
+            else sai = achados[0].item;
+        }
+        if (!pizzas.length) {
+            vozEtapaPedido('Ainda não tem pizza no pedido para trocar o sabor. O que você quer pedir?');
+            return true;
+        }
+        if (entra && !vozItemAtivo(entra)) {
+            vozFalar('O sabor ' + entra.nome + ' está indisponível hoje. Fale outro sabor para colocar no lugar.', true);
+            return true;
+        }
+        if (!sai && !entra) {
+            // Sabor falado não existe? Sugere o parecido.
+            var mPor = texto.match(/\b(?:por|para|pra)\s+([a-z]+)/);
+            var parecido = mPor ? vozSaborParecido(mPor[1]) : null;
+            if (parecido) {
+                vozFalar('Não achei esse sabor. Você quis dizer ' + parecido.nome + '? Se for, fale: troca por ' + parecido.nome + '.', true);
+                return true;
+            }
+            voz.pendenteTroca = {};
+            voz.etapa = 'trocarSabor';
+            voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+            vozFalar('Claro! Qual sabor sai e qual entra? Pode falar, por exemplo: troca calabresa por portuguesa.', true);
+            return true;
+        }
+        if (sai && !entra) {
+            voz.pendenteTroca = { sai: sai.nome };
+            voz.etapa = 'trocarSabor';
+            voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+            vozFalar('Trocar ' + sai.nome + ' por qual sabor? Pode falar o sabor novo.', true);
+            return true;
+        }
+        if (entra && !sai) {
+            if (pizzas.length === 1 && pizzas[0].sabores.length === 1) {
+                sai = vozSaborPorNome(pizzas[0].saboresNomes[0]);
+            } else if (pizzas.length === 1) {
+                voz.pendenteTroca = { entra: entra.nome };
+                voz.etapa = 'trocarSabor';
+                voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+                vozFalar('Colocar ' + entra.nome + ' no lugar de qual sabor? A pizza tem: ' +
+                    pizzas[0].saboresNomes.join(', ') + '. Pode falar qual sai.', true);
+                return true;
+            } else {
+                voz.pendenteTroca = { entra: entra.nome };
+                voz.etapa = 'trocarSabor';
+                voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+                vozFalar('Colocar ' + entra.nome + ' no lugar de qual sabor? Pode falar, por exemplo: no lugar da calabresa.', true);
+                return true;
+            }
+        }
+        if (vozNorm(sai.nome) === vozNorm(entra.nome)) {
+            vozDepoisEdicao('A pizza já é de ' + entra.nome + ', não mudei nada.');
+            return true;
+        }
+        var alvos = vozAlvoPizzaPorSabor(sai.nome);
+        if (!alvos.length) {
+            vozFalar('Não achei pizza de ' + sai.nome + ' no seu pedido. No pedido tem: ' +
+                vozListaCarrinhoFalada() + '. Qual sabor você quer trocar?', true);
+            return true;
+        }
+        vozResolverAlvo(alvos, { tipo: 'trocarSabor', sai: sai, entra: entra },
+            'Achei mais de uma pizza com ' + sai.nome + '. Em qual eu troco por ' + entra.nome + '?');
+        return true;
+    }
+    function vozResponderTrocaSabor(texto, frase) {
+        if (/\b(deixa assim|cancela|nao quero trocar|esquece)\b/.test(texto)) {
+            vozDepoisEdicao('Tá bom, não troquei nada.');
+            return;
+        }
+        var pend = voz.pendenteTroca || {};
+        // Resposta completa "calabresa por portuguesa" reaproveita o parser.
+        if (vozSaboresNaFrase(texto).length >= 2) {
+            voz.pendenteTroca = null;
+            if (vozExecutarTrocaSabor('troca ' + texto, frase)) return;
+        }
+        var achados = vozSaboresNaFrase(texto);
+        if (!achados.length) {
+            var parecido = vozSaborParecido(texto.split(' ').pop());
+            vozFalar(parecido
+                ? 'Não achei esse sabor. Você quis dizer ' + parecido.nome + '? Fale o sabor de novo, por favor.'
+                : 'Não entendi o sabor. Pode falar, por exemplo: troca calabresa por portuguesa.', true);
+            return;
+        }
+        var sabor = achados[0].item;
+        if (pend.sai && !pend.entra) {
+            voz.pendenteTroca = null;
+            vozExecutarTrocaSabor('troca ' + vozNorm(pend.sai) + ' por ' + vozNorm(sabor.nome), frase);
+            return;
+        }
+        if (pend.entra && !pend.sai) {
+            voz.pendenteTroca = null;
+            vozExecutarTrocaSabor('troca ' + vozNorm(sabor.nome) + ' por ' + vozNorm(pend.entra), frase);
+            return;
+        }
+        // Só falou um sabor: se a pizza é de um sabor só, ele entra.
+        var pizzas = vozEntradasPizza().filter(function (e) { return !vozEhCombo(e); });
+        if (pizzas.length === 1 && pizzas[0].sabores.length === 1) {
+            voz.pendenteTroca = null;
+            vozExecutarTrocaSabor('troca ' + pizzas[0].sabores[0] + ' por ' + vozNorm(sabor.nome), frase);
+            return;
+        }
+        voz.pendenteTroca = { entra: sabor.nome };
+        vozFalar('Colocar ' + sabor.nome + ' no lugar de qual sabor? Pode falar qual sai.', true);
+    }
+
+    // --- trocar tamanho ---
+    function vozExecutarTrocaTamanho(texto) {
+        var m = texto.match(/\b(troca|trocar|troque|muda|mudar|mude|aumenta|aumentar|diminui|diminuir|quero)\b/);
+        if (!m) return false;
+        if (/\bborda\b/.test(texto)) return false;
+        var alvo = null;
+        if (/\b(para|pra|por)\s+(uma?\s+)?(media|grande)\b/.test(texto)) {
+            alvo = /\b(para|pra|por)\s+(uma?\s+)?media\b/.test(texto) ? 'media' : 'grande';
+        } else if (/\bmenor\b/.test(texto) || (/\bdiminui/.test(texto) && /\btamanho\b/.test(texto))) alvo = 'media';
+        else if (/\bmaior\b/.test(texto) || (/\baumenta/.test(texto) && /\btamanho\b/.test(texto))) alvo = 'grande';
+        else if (/\btamanho\b/.test(texto) && /\bmedia\b/.test(texto)) alvo = 'media';
+        else if (/\btamanho\b/.test(texto) && /\bgrande\b/.test(texto)) alvo = 'grande';
+        if (!alvo) return false;
+        if (voz.pendenteTamanho && voz.etapa === 'tamanho') { vozEscolherTamanho(alvo); return true; }
+        var pizzas = vozAlvoPizzaGeral(texto);
+        // "troca a média por uma grande": alvo é quem está média.
+        var tamanhoAtualFalado = /\b(a|da|de)\s+media\b/.test(texto) && alvo === 'grande' ? 'media'
+            : (/\b(a|da|de)\s+grande\b/.test(texto) && alvo === 'media' ? 'grande' : '');
+        if (tamanhoAtualFalado) {
+            var filtradas = pizzas.filter(function (e) { return e.tamanho === tamanhoAtualFalado; });
+            if (filtradas.length) pizzas = filtradas;
+        }
+        if (!pizzas.length) {
+            vozFalar('Não achei essa pizza no pedido para mudar o tamanho. No pedido tem: ' + vozListaCarrinhoFalada() + '.', true);
+            return true;
+        }
+        var jaNesse = pizzas.filter(function (e) { return e.tamanho === alvo; });
+        if (jaNesse.length === pizzas.length) {
+            vozDepoisEdicao('A pizza já é ' + (alvo === 'media' ? 'média' : 'grande') + ', não mudei nada.');
+            return true;
+        }
+        pizzas = pizzas.filter(function (e) { return e.tamanho !== alvo; });
+        vozResolverAlvo(pizzas, { tipo: 'tamanho', tamanho: alvo },
+            'Em qual pizza eu mudo o tamanho para ' + (alvo === 'media' ? 'média' : 'grande') + '?');
+        return true;
+    }
+
+    // --- trocar bebida ---
+    function vozMarcasNaFrase(texto) {
+        var marcas = [];
+        [['coca cola', 'coca'], ['guarana antarctica', 'guarana'], ['guarana antartica', 'guarana'],
+         ['fanta laranja', 'fanta'], ['coca', 'coca'], ['guarana', 'guarana'],
+         ['fanta', 'fanta'], ['sprite', 'sprite']].forEach(function (par) {
+            var pos = (' ' + texto + ' ').indexOf(' ' + par[0] + ' ');
+            if (pos >= 0 && !marcas.some(function (x) { return x.marca === par[1]; })) {
+                marcas.push({ marca: par[1], pos: pos });
+            }
+        });
+        return marcas.sort(function (a, b) { return a.pos - b.pos; });
+    }
+    function vozTamanhoBebidaNaFrase(texto) {
+        if (/dois litros|2 litros|2l/.test(texto)) return '2l';
+        if (/litro e meio|1 5l|1,5/.test(texto)) return '1,5l';
+        if (/600|seiscentos/.test(texto)) return '600ml';
+        if (/\blata\b|\blatinha\b/.test(texto)) return 'lata';
+        return '';
+    }
+    function vozExecutarTrocaBebida(texto) {
+        var querTrocar = /\b(troca|trocar|troque|muda|mudar|mude|substitui)\b/.test(texto);
+        var marcas = vozMarcasNaFrase(texto);
+        var tamNovo = vozTamanhoBebidaNaFrase(texto);
+        if (!querTrocar) return false;
+        if (!marcas.length && !tamNovo) return false;
+        if (!marcas.length && !vozEntradasBebida().length) return false;
+        // "troca a calabresa por portuguesa" não é bebida.
+        if (marcas.length && vozSaboresNaFrase(texto).length && !/\b(bebida|refrigerante|refri)\b/.test(texto) &&
+            marcas.length < 2 && !tamNovo) return false;
+        var bebidas = vozEntradasBebida();
+        if (!bebidas.length) {
+            vozFalar('Ainda não tem bebida no pedido para trocar. Quer adicionar uma? Pode falar, por exemplo: um guaraná de dois litros.', true);
+            return true;
+        }
+        var marcaSai = marcas.length >= 2 ? marcas[0].marca : (marcas.length === 1 && tamNovo && !/\b(por|para|pra)\b[^]*\b(coca|guarana|fanta|sprite)\b/.test(texto) ? marcas[0].marca : '');
+        var marcaEntra = marcas.length >= 2 ? marcas[1].marca
+            : (marcas.length === 1 && marcaSai !== marcas[0].marca ? marcas[0].marca : marcaSai);
+        var alvos = marcaSai ? bebidas.filter(function (e) { return e.marca === marcaSai; }) : bebidas;
+        if (!alvos.length) {
+            vozFalar('Não achei essa bebida no pedido. No pedido tem: ' + vozListaCarrinhoFalada() + '.', true);
+            return true;
+        }
+        var tamAlvo = tamNovo || alvos[0].tamanhoBebida;
+        var nova = vozBebidasCardapio().filter(function (b) {
+            return vozMarcaBebida(b) === marcaEntra && vozTamanhoBebida(b) === tamAlvo && vozItemAtivo(b);
+        })[0];
+        if (!nova) {
+            var opcoes = vozBebidasCardapio().filter(function (b) {
+                return vozMarcaBebida(b) === marcaEntra && vozItemAtivo(b);
+            });
+            if (!opcoes.length) {
+                vozFalar('Essa bebida está indisponível hoje. Fale outra, por favor.', true);
+                return true;
+            }
+            vozFalar('Não tem ' + marcaEntra + ' nesse tamanho. Tem: ' +
+                opcoes.map(function (b) { return b.nome; }).join(', ') + '. Fale qual você quer.', true);
+            return true;
+        }
+        if (alvos.length === 1 && alvos[0].marca === marcaEntra && alvos[0].tamanhoBebida === tamAlvo) {
+            vozDepoisEdicao('A bebida já é ' + nova.nome + ', não mudei nada.');
+            return true;
+        }
+        vozResolverAlvo(alvos, { tipo: 'trocarBebida', nova: nova }, 'Qual bebida eu troco?');
+        return true;
+    }
+
+    // --- borda: trocar / colocar / tirar ---
+    function vozExecutarBordaEdicao(texto) {
+        var temBordaPalavra = /\bborda\b/.test(texto);
+        var semBorda = /\bsem borda\b|\bnao quero borda\b|\bnenhuma borda\b/.test(texto);
+        var verbo = /\b(troca|trocar|muda|mudar|coloca|colocar|poe|adiciona|tira|tirar|remove|remover|quero)\b/.test(texto);
+        var pizzas = vozEntradasPizza().filter(function (e) { return !vozEhCombo(e); });
+        if (!pizzas.length) return false;
+        if (!temBordaPalavra && !semBorda) return false;
+        // Na etapa da borda, a resposta simples ("sem borda", "borda de
+        // catupiry") é da pergunta atual — a etapa trata, sem ambiguidade.
+        if (voz.etapa === 'borda' && !/\b(troca|muda|tira|remove)\b/.test(texto)) return false;
+        if (!verbo && !semBorda && voz.etapa !== 'mais' && voz.etapa !== 'resumo') return false;
+        // Pedido novo com pizza e borda na mesma frase é adição, não edição.
+        if (/\b(uma?|outra|mais)\s+(pizza\s+)?(grande|media)\b/.test(texto) && vozSaboresNaFrase(texto).length &&
+            !/\b(troca|muda|tira|remove)\b/.test(texto)) return false;
+        var bordaFalada = vozInterpretarBorda(texto, false);
+        if (!bordaFalada && /\b(tira|tirar|remove|remover|nao quero|nenhuma)\b[^]*\bborda\b/.test(texto)) {
+            var sbEd = vozBordasAtivas().filter(function (b) { return b.id === 'sem_borda'; })[0];
+            if (sbEd) bordaFalada = { borda: sbEd, inicio: 0, fim: texto.length };
+        }
+        if (!bordaFalada && /\b(troca|muda|trocar|mudar)\b[^]*\bborda\b/.test(texto)) {
+            var alvos0 = vozAlvoPizzaGeral(texto);
+            voz.pendenteEdicao = { candidatos: alvos0, acao: { tipo: 'bordaPendente' } };
+            voz.etapa = 'bordaEdicao';
+            voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+            vozFalar('Trocar a borda por qual? Pode falar: catupiry, cheddar, chocolate, metade chocolate metade cheddar, ou sem borda.', true);
+            return true;
+        }
+        if (!bordaFalada) return false;
+        var alvos = vozAlvoPizzaGeral(texto);
+        if (!alvos.length) {
+            vozFalar('Não achei essa pizza no pedido. No pedido tem: ' + vozListaCarrinhoFalada() + '.', true);
+            return true;
+        }
+        vozResolverAlvo(alvos, { tipo: 'borda', borda: bordaFalada.borda }, 'Em qual pizza eu mexo na borda?');
+        return true;
+    }
+
+    // --- observações ---
+    function vozExecutarObs(texto) {
+        var pizzas = vozEntradasPizza().filter(function (e) { return !vozEhCombo(e); });
+        if (!pizzas.length) return false;
+        if (/\b(tira|tirar|remove|remover|apaga|apagar|sem)\b[^]*\bobservacao\b/.test(texto) ||
+            /\bsem observacao\b/.test(texto)) {
+            var alvos0 = vozAlvoPizzaGeral(texto);
+            if (!alvos0.length) return false;
+            vozResolverAlvo(alvos0, { tipo: 'obs', limpar: true }, 'De qual pizza eu tiro a observação?');
+            return true;
+        }
+        var rotulos = [];
+        var trechoObs = texto;
+        VOZ_OBS.forEach(function (o) {
+            if (o.re.test(texto) && rotulos.indexOf(o.rotulo) < 0) rotulos.push(o.rotulo);
+        });
+        if (!rotulos.length) return false;
+        // "tira o sem cebola" remove aquela observação.
+        // "tira o sem cebola" remove a observação; "tira a cebola" anota Sem cebola.
+        var removendo = /\b(tira|tirar|remove|remover|apaga|apagar)\s+(o|a)\s+sem\b/.test(texto);
+        // Pedido novo ("outra grande de portuguesa sem cebola") é adição.
+        if (/\b(uma?|outra|mais)\s+(pizza\s+)?(grande|media)\b/.test(texto) && vozSaboresNaFrase(texto).length &&
+            !/\b(coloca|anota|observacao)\b/.test(texto)) return false;
+        var alvos = vozAlvoPizzaGeral(texto);
+        if (!alvos.length) {
+            vozFalar('Não achei essa pizza no pedido para anotar a observação. No pedido tem: ' + vozListaCarrinhoFalada() + '.', true);
+            return true;
+        }
+        if (removendo) {
+            vozResolverAlvo(alvos, { tipo: 'obs', removerRotulo: rotulos[0] }, 'De qual pizza eu tiro essa observação?');
+        } else {
+            vozResolverAlvo(alvos, { tipo: 'obs', rotulos: rotulos }, 'Em qual pizza eu anoto a observação?');
+        }
+        return true;
+    }
+
+    // --- adicionais ---
+    function vozExecutarAdicional(texto) {
+        var pizzas = vozEntradasPizza().filter(function (e) { return !vozEhCombo(e); });
+        var removendo = /\b(tira|tirar|remove|remover)\b[^]*\b(extra|adicional)\b/.test(texto) ||
+            /\b(tira|tirar|remove|remover)\s+(o\s+|a\s+)?(bacon|catupiry|catupiri|queijo|mussarela|cheddar|presunto|frango|chocolate)\s+extra\b/.test(texto);
+        var achado = vozAcharAdicional(texto);
+        if (!achado && removendo) {
+            // "tira o adicional de bacon"
+            var lista = vozAdicionaisCardapio();
+            var ach = vozAchar(texto, lista, vozAliasesAdicional);
+            if (ach.length) {
+                achado = {
+                    adicional: ach[0].item,
+                    entrada: { id: ach[0].item.id, nome: ach[0].item.nome, tipo: ach[0].item.tipo,
+                        quantidade: 0, precoTotal: 0, icon: ach[0].item.icon || '' },
+                    inicio: ach[0].inicio, fim: ach[0].fim
+                };
+            }
+        }
+        if (!achado) return false;
+        if (!pizzas.length) return false; // pedido novo: interpretar anexa
+        // Pedido novo com sabor+tamanho é adição (interpretar anexa o adicional).
+        if (/\b(uma?|outra|mais)\s+(pizza\s+)?(grande|media)\b/.test(texto) && vozSaboresNaFrase(texto).length) return false;
+        var alvos = vozAlvoPizzaGeral(texto);
+        if (!alvos.length) {
+            vozFalar('Não achei essa pizza no pedido. No pedido tem: ' + vozListaCarrinhoFalada() + '.', true);
+            return true;
+        }
+        vozResolverAlvo(alvos, { tipo: 'adicional', entradaAdicional: achado.entrada, remover: removendo },
+            'Em qual pizza eu mexo no adicional?');
+        return true;
+    }
+
+    // --- quantidade: mais uma igual, diminui/aumenta para N ---
+    function vozExecutarQuantidade(texto) {
+        var entradas = vozEntradasRemocao();
+        if (!entradas.length) return false;
+        var mIgual = texto.match(new RegExp('\\b(?:mais|outra|outro|repete|repete essa|coloca mais)\\s+(?:(' + VOZ_QTD_RE + ')\\s+)?(igual|iguais|dessa|desse|da mesma|do mesmo|essa|esse)\\b')) ||
+            texto.match(/\bmais uma\b\s*$/);
+        if (mIgual) {
+            var qtyMais = mIgual[1] ? vozQtdValor(mIgual[1]) : 1;
+            var ultima = entradas[entradas.length - 1];
+            var totalPizzas = vozEntradasPizza().reduce(function (s, e) { return s + e.qty; }, 0);
+            if (ultima.pizza && totalPizzas + qtyMais > VOZ_LIMITE_QTD) {
+                vozFalar('Por aqui consigo até ' + VOZ_LIMITE_QTD + ' pizzas no pedido. Para um pedido maior, fale com a gente no WhatsApp, na parte de eventos.', true);
+                return true;
+            }
+            vozResolverAlvo([ultima], { tipo: 'quantidade', qty: ultima.qty + qtyMais }, '');
+            return true;
+        }
+        var mSet = texto.match(new RegExp('\\b(?:diminui|diminuir|reduz|reduzir|aumenta|aumentar|deixa|deixar|fica|quero|coloca|muda|troca)\\b[^]*?\\b(?:para|pra|so)\\s+(' + VOZ_QTD_RE + ')\\b')) ||
+            texto.match(new RegExp('\\bquero\\s+(' + VOZ_QTD_RE + ')\\s+(?:dessas|dessa|desses|desse|iguais|da mesma)\\b'));
+        if (!mSet) return false;
+        if (/\b(tamanho|media|grande|borda|sabor)\b/.test(texto) && !/\b(dessa|dessas|iguais)\b/.test(texto) &&
+            /\b(para|pra)\s+(media|grande)\b/.test(texto)) return false;
+        var novaQty = vozQtdValor(mSet[1]);
+        if (novaQty > VOZ_LIMITE_QTD) {
+            vozFalar('Por aqui consigo até ' + VOZ_LIMITE_QTD + ' de cada item. Para um pedido maior, fale com a gente no WhatsApp, na parte de eventos.', true);
+            return true;
+        }
+        var alvos = [];
+        var achados = vozSaboresNaFrase(texto);
+        var marcas = vozMarcasNaFrase(texto);
+        if (achados.length) alvos = vozAlvoPizzaPorSabor(achados[0].item.nome);
+        else if (marcas.length) alvos = vozEntradasBebida().filter(function (e) { return e.marca === marcas[0].marca; });
+        else alvos = [entradas[entradas.length - 1]];
+        if (!alvos.length) {
+            vozFalar('Não achei esse item no pedido. No pedido tem: ' + vozListaCarrinhoFalada() + '.', true);
+            return true;
+        }
+        if (novaQty === 0) {
+            vozAplicarRemocao(alvos, Infinity, true);
+            return true;
+        }
+        vozResolverAlvo(alvos, { tipo: 'quantidade', qty: novaQty }, 'De qual item eu mudo a quantidade?');
+        return true;
+    }
+
+    // --- comandos de fluxo: total, carrinho, repete, espera, ajuda ---
+    function vozFalarInfo(mensagem) {
+        vozFalar(mensagem, true, true, true);
+    }
+    function vozExecutarInfo(texto) {
+        if (/^(repete|repete ai|fala de novo|nao ouvi|o que voce falou)\b/.test(texto)) {
+            vozRepetir();
+            return true;
+        }
+        if (/^(espera|perai|pera ai|so um minuto|um momento|calma ai)\b/.test(texto)) {
+            voz.ouvindoAte = Date.now() + 120000;
+            vozFalarInfo('Tá bom, estou esperando. Quando quiser, é só falar.');
+            return true;
+        }
+        if (/\b(quanto ficou|quanto deu|quanto e|qual o total|quanto vai ficar|quanto custa|valor total)\b/.test(texto)) {
+            if (!vozEntradasRemocao().length) vozFalarInfo('Seu carrinho ainda está vazio. O que você quer pedir?');
+            else vozFalarInfo('O total dos itens é ' + vozDinheiroFalado(vozTotalGeral()) +
+                '. A taxa de entrega, se for entrega, aparece na finalização.');
+            return true;
+        }
+        if (/\b(o que eu pedi|o que tem no carrinho|le meu pedido|ler meu pedido|meu pedido ate agora|o que ja pedi|confere meu pedido)\b/.test(texto)) {
+            if (!vozEntradasRemocao().length) vozFalarInfo('Seu carrinho ainda está vazio. O que você quer pedir?');
+            else vozFalarInfo('No seu pedido tem: ' + vozListaCarrinhoFalada() +
+                '. Total dos itens: ' + vozDinheiroFalado(vozTotalGeral()) + '.');
+            return true;
+        }
+        if (/\b(ajuda|o que posso falar|como funciona|o que voce faz)\b/.test(texto)) {
+            vozFalarInfo('Você pode falar o pedido, por exemplo: uma pizza grande metade calabresa, metade portuguesa. ' +
+                'Pode corrigir falando: troca calabresa por portuguesa, muda para média, tira a borda, sem cebola, coloca mais uma igual, ' +
+                'tira a coca, quanto ficou, ou só isso, finalizar.');
+            return true;
+        }
+        if (/^(nao,?\s*)?(volta|corrigir|corrige)\b/.test(texto) && !voz.ultimaRemocao) {
+            vozCorrigir();
+            return true;
+        }
+        return false;
+    }
+    // --- entrega / retirada / pagamento falados ---
+    function vozExecutarEntregaPagamento(texto) {
+        if (/\b(retirar no balcao|retirada no balcao|vou buscar|buscar no local|retirar no local|pegar no balcao|vou retirar|quero retirar)\b/.test(texto) &&
+            !/\b(retirar|tira|tirar)\s+(a|o|uma|um|ultim)/.test(texto)) {
+            voz.tipoEntrega = 'pickup';
+            vozDepoisEdicao('Anotei: retirada no balcão, sem taxa de entrega.');
+            return true;
+        }
+        if (/\b(quero entrega|entrega em casa|entregar em casa|manda entregar|para entrega|e entrega)\b/.test(texto)) {
+            voz.tipoEntrega = 'delivery';
+            if (voz.endereco) vozDepoisEdicao('Anotei: entrega no endereço ' + voz.endereco + '.');
+            else {
+                voz.etapaAntesEdicao = '';
+                if (vozEntradasRemocao().length) vozEtapaMais('Anotei: entrega. Qual é o endereço? Pode falar, por exemplo: quadra 205, conjunto 8, lote 3. Ou falar depois, na finalização.');
+                else vozEtapaPedido('Anotei: entrega. O que você quer pedir?');
+            }
+            return true;
+        }
+        var pag = null;
+        if (/\b(pagar|pagamento|pago|troca|muda)\b[^]*\bpix\b/.test(texto) || /^no pix\b/.test(texto)) pag = 'pix';
+        else if (/\b(pagar|pagamento|pago|troca|muda)\b[^]*\bcartao\b/.test(texto) || /^no cartao\b/.test(texto)) pag = 'cartao';
+        else if (/\b(pagar|pagamento|pago|troca|muda)\b[^]*\bdinheiro\b/.test(texto) || /^em dinheiro\b/.test(texto)) pag = 'dinheiro';
+        if (pag) {
+            voz.pagamento = pag;
+            vozDepoisEdicao('Anotei: pagamento no ' + ({ pix: 'Pix', cartao: 'cartão', dinheiro: 'dinheiro' }[pag]) + '.');
+            return true;
+        }
+        return false;
+    }
+    // --- nome e telefone falados ---
+    function vozDigitosFalados(texto) {
+        var digitos = texto.replace(/\D/g, '');
+        if (digitos.length >= 10) return digitos;
+        var mapa = { zero: '0', um: '1', uma: '1', dois: '2', duas: '2', tres: '3', quatro: '4', cinco: '5', seis: '6', sete: '7', oito: '8', nove: '9' };
+        var seq = '';
+        texto.split(' ').forEach(function (t) { if (mapa[t] != null) seq += mapa[t]; });
+        return seq.length >= 10 ? seq : digitos;
+    }
+    function vozFormatarTelefoneFalado(d) {
+        d = String(d || '').replace(/\D/g, '');
+        if (d.length > 11 && d.indexOf('55') === 0) d = d.slice(2);
+        if (d.length === 11) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7);
+        if (d.length === 10) return '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6);
+        return d;
+    }
+    function vozDadosSalvos() {
+        var nome = voz.nomeFalado || '', tel = voz.telefoneFalado || '';
+        try {
+            if (!nome) nome = localStorage.getItem('pizzaria_nome_cliente') || '';
+            if (!tel) tel = (localStorage.getItem('pizzaria_whatsapp_cliente') || '').replace(/\D/g, '');
+        } catch (e) {}
+        return { nome: nome, tel: tel };
+    }
+    function vozExecutarNomeTelefone(texto, frase) {
+        var mNome = frase.match(/meu nome (?:é|e)\s+(.+)$/i);
+        if (mNome && mNome[1].trim().length >= 2) {
+            voz.nomeFalado = mNome[1].trim().replace(/[.!]+$/, '');
+            vozDepoisEdicao('Anotei seu nome: ' + voz.nomeFalado + '.');
+            return true;
+        }
+        if (/\b(meu telefone|meu whatsapp|meu numero|telefone e|whatsapp e)\b/.test(texto)) {
+            var digitos = vozDigitosFalados(texto);
+            if (digitos.length >= 10) {
+                voz.pendenteEdicao = { telefone: digitos };
+                voz.etapa = 'confirmarTelefone';
+                voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+                document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
+                    { rotulo: '✅ Sim, é esse', onclick: "vozResponder('sim')" , classe: 'principal' },
+                    { rotulo: '❌ Não, falar de novo', onclick: "vozResponder('não')" }
+                ]);
+                vozFalar('Seu telefone é ' + digitos.split('').join(' ') + '? Fale sim ou não.', true);
+                return true;
+            }
+            vozFalar('Não entendi o telefone. Pode falar devagar, número por número, com o DDD. Por exemplo: seis um, nove nove nove nove, oito oito oito oito.', true);
+            return true;
+        }
+        return false;
+    }
+    function vozPedirDadosFaltantes() {
+        var dados = vozDadosSalvos();
+        if (!dados.nome) {
+            voz.etapa = 'nomeCliente';
+            voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+            document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
+                { rotulo: '⏭️ Pular, digito na tela', onclick: 'vozPularDados()' }
+            ]);
+            vozFalar('Para finalizar, qual é o seu nome? Pode falar seu nome.', true);
+            return true;
+        }
+        if (!dados.tel || dados.tel.length < 10) {
+            voz.etapa = 'telefoneCliente';
+            voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+            document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
+                { rotulo: '⏭️ Pular, digito na tela', onclick: 'vozPularDados()' }
+            ]);
+            vozFalar('E qual é o seu telefone com DDD? Pode falar número por número.', true);
+            return true;
+        }
+        return false;
+    }
+    window.vozPularDados = function () {
+        vozFinalizar();
+    };
 
     // ---------- resposta falada/digitada por etapa ----------
     function vozEhSim(texto) {
@@ -22364,6 +23396,143 @@ function closeLastOrdersModal() {
             vozDesfazerRemocao();
             return;
         }
+        // Etapas da edição por voz.
+        if (voz.etapa === 'editarEscolha' && voz.pendenteEdicao) {
+            if (/deixa assim|nenhuma|nenhum|cancela|nao/.test(texto) && !/primeira|segunda|terceira|quarta|quinta/.test(texto)) {
+                vozCancelarEdicao(); return;
+            }
+            var ordinaisEd = { primeira: 0, primeiro: 0, segunda: 1, segundo: 1, terceira: 2, terceiro: 2, quarta: 3, quarto: 3, quinta: 4, quinto: 4 };
+            var escolhaEd = null;
+            Object.keys(ordinaisEd).forEach(function (k) { if (new RegExp('\\b' + k + '\\b').test(texto)) escolhaEd = ordinaisEd[k]; });
+            if (escolhaEd === null && /^\s*[1-5]\s*$/.test(texto)) escolhaEd = parseInt(texto, 10) - 1;
+            if (escolhaEd === null) {
+                var critEd = vozCriterioRemocao('tira ' + frase);
+                var filtradosEd = critEd ? voz.pendenteEdicao.candidatos.filter(function (e) {
+                    return vozCompativelRemocao(e, critEd);
+                }) : [];
+                if (filtradosEd.length === 1) escolhaEd = voz.pendenteEdicao.candidatos.indexOf(filtradosEd[0]);
+            }
+            if (escolhaEd !== null && voz.pendenteEdicao.candidatos[escolhaEd]) {
+                vozEscolherEdicao(escolhaEd); return;
+            }
+            vozFalar('Não entendi qual. Fale primeira ou segunda, ou toque no botão do item.', true);
+            return;
+        }
+        if (voz.etapa === 'trocarSabor') { vozResponderTrocaSabor(texto, frase); return; }
+        if (voz.etapa === 'saborSaiTamanho' && voz.pendenteEdicao) {
+            if (/deixa|grande|cancela|nao/.test(texto) && !vozSaboresNaFrase(texto).length) { vozCancelarEdicao(); return; }
+            var entradaSai = voz.pendenteEdicao.candidatos[0];
+            var dadosSai = vozDadosPizza(entradaSai);
+            var achadosSai = vozSaboresNaFrase(texto);
+            var idxSai = -1;
+            if (achadosSai.length) {
+                dadosSai.sabores.forEach(function (sb, i) {
+                    if (vozNorm(sb.nome) === vozNorm(achadosSai[0].item.nome)) idxSai = i;
+                });
+            }
+            var ordSai = { primeira: 0, primeiro: 0, segunda: 1, segundo: 1, terceira: 2, terceiro: 2 };
+            Object.keys(ordSai).forEach(function (k) { if (new RegExp('\\b' + k + '\\b').test(texto)) idxSai = ordSai[k]; });
+            if (idxSai >= 0 && dadosSai.sabores[idxSai]) { vozEscolherSaborSai(idxSai); return; }
+            vozFalar('Não entendi qual sabor sai. Pode falar o nome do sabor: ' +
+                dadosSai.sabores.map(function (sb) { return sb.nome; }).join(', ') + '.', true);
+            return;
+        }
+        if (voz.etapa === 'bordaEdicao' && voz.pendenteEdicao) {
+            if (/deixa assim|cancela/.test(texto)) { vozCancelarEdicao(); return; }
+            var bordaEd = vozInterpretarBorda(texto, false);
+            if (bordaEd && bordaEd.borda) {
+                var candidatosBorda = voz.pendenteEdicao.candidatos;
+                voz.pendenteEdicao = null;
+                vozResolverAlvo(candidatosBorda, { tipo: 'borda', borda: bordaEd.borda }, 'Em qual pizza eu mexo na borda?');
+                return;
+            }
+            vozFalar('Não entendi a borda. Pode falar: catupiry, cheddar, chocolate, ou sem borda.', true);
+            return;
+        }
+        if (voz.etapa === 'confirmarTelefone' && voz.pendenteEdicao) {
+            if (/\bnao\b/.test(texto)) {
+                voz.pendenteEdicao = null;
+                voz.etapa = 'telefoneCliente';
+                vozFalar('Tá bom. Fale seu telefone de novo, número por número, com o DDD.', true);
+                return;
+            }
+            if (vozEhSim(texto)) {
+                voz.telefoneFalado = voz.pendenteEdicao.telefone;
+                voz.pendenteEdicao = null;
+                if (voz.etapaAntesEdicao === 'finalizando') { voz.etapaAntesEdicao = ''; vozFinalizar(); return; }
+                vozDepoisEdicao('Anotei seu telefone: ' + vozFormatarTelefoneFalado(voz.telefoneFalado) + '.');
+                return;
+            }
+            vozFalar('Não entendi. O telefone está certo? Fale sim ou não.', true);
+            return;
+        }
+        if (voz.etapa === 'nomeCliente') {
+            if (/\b(pular|depois|na tela)\b/.test(texto)) { vozFinalizar(); return; }
+            var nomeResp = frase.replace(/meu nome (?:é|e)\s*/i, '').trim().replace(/[.!]+$/, '');
+            if (nomeResp.length >= 2 && !/\d/.test(nomeResp)) {
+                voz.nomeFalado = nomeResp;
+                voz.etapaAntesEdicao = 'finalizando';
+                if (!vozPedirDadosFaltantes()) { voz.etapaAntesEdicao = ''; vozFinalizar(); }
+                return;
+            }
+            vozFalar('Não entendi o nome. Pode falar seu nome de novo, ou tocar em pular.', true);
+            return;
+        }
+        if (voz.etapa === 'telefoneCliente') {
+            if (/\b(pular|depois|na tela)\b/.test(texto)) { vozFinalizar(); return; }
+            var digitosResp = vozDigitosFalados(texto);
+            if (digitosResp.length >= 10) {
+                voz.pendenteEdicao = { telefone: digitosResp };
+                voz.etapaAntesEdicao = 'finalizando';
+                voz.etapa = 'confirmarTelefone';
+                voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+                document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
+                    { rotulo: '✅ Sim, é esse', onclick: "vozResponder('sim')", classe: 'principal' },
+                    { rotulo: '❌ Não, falar de novo', onclick: "vozResponder('não')" }
+                ]);
+                vozFalar('Seu telefone é ' + digitosResp.split('').join(' ') + '? Fale sim ou não.', true);
+                return;
+            }
+            vozFalar('Não entendi o telefone. Pode falar número por número, com o DDD, ou tocar em pular.', true);
+            return;
+        }
+        if (voz.etapa === 'confirmarSugestao' && voz.pendenteEdicao) {
+            var sugestao = voz.pendenteEdicao.sabor;
+            voz.pendenteEdicao = null;
+            if (vozEhSim(texto) && sugestao) {
+                vozResponder('uma pizza de ' + vozNorm(sugestao.nome));
+                return;
+            }
+            vozEtapaPedido('Tá bom. O que você quer pedir? Pode falar o sabor e o tamanho.');
+            return;
+        }
+        // Comandos e correções faladas têm prioridade sobre a remoção
+        // ("tira a borda" não é retirar a pizza; "quero retirar no
+        // balcão" não é retirar item).
+        if (!voz.etapaAntesEdicao) voz.etapaAntesEdicao = voz.etapa;
+        if (/\b(troca|trocar|muda|mudar|corrige|corrigir)\b[^]*\bendereco\b/.test(texto)) {
+            var endTroca = vozExtrairEndereco(texto);
+            if (endTroca) {
+                voz.endereco = endTroca.endereco;
+                voz.tipoEntrega = 'delivery';
+                vozDepoisEdicao('Endereço trocado para: ' + voz.endereco + '.');
+                return;
+            }
+            vozFalar('Qual é o endereço novo? Pode falar, por exemplo: quadra 205, conjunto 8, lote 3.', true);
+            voz.etapaAntesEdicao = '';
+            return;
+        }
+        if (vozExecutarInfo(texto)) { voz.etapaAntesEdicao = ''; return; }
+        if (vozExecutarNomeTelefone(texto, frase)) return;
+        if (vozExecutarEntregaPagamento(texto)) return;
+        if (vozExecutarTrocaBebida(texto)) return;
+        if (vozExecutarTrocaTamanho(texto)) return;
+        if (vozExecutarBordaEdicao(texto)) return;
+        if (vozExecutarTrocaSabor(texto, frase)) return;
+        if (vozExecutarAdicional(texto)) return;
+        if (vozExecutarObs(texto)) return;
+        if (vozExecutarQuantidade(texto)) return;
+        voz.etapaAntesEdicao = '';
         if (voz.etapa === 'retirar' && !vozCriterioRemocao(frase)) {
             if (vozExecutarRemocao('tira ' + frase)) return;
         }
@@ -22374,12 +23543,16 @@ function closeLastOrdersModal() {
         // Endereço falado em qualquer etapa fica anotado sem perder
         // sabores/borda já falados (ex.: frase completa sem tamanho).
         var endFaladoResp = vozExtrairEndereco(texto);
-        if (endFaladoResp) voz.endereco = endFaladoResp.endereco;
+        if (endFaladoResp) { voz.endereco = endFaladoResp.endereco; voz.tipoEntrega = 'delivery'; }
 
         if (voz.etapa === 'resumo') {
             if (endFaladoResp && !vozEhSim(texto) && !vozEhNao(texto)) { vozEtapaResumo(); return; }
             if (vozEhNao(texto) && !/^\s*sim\b/.test(texto)) { vozCorrigir(); return; }
-            if (vozEhSim(texto)) { vozFinalizar(); return; }
+            if (vozEhSim(texto)) {
+                voz.etapaAntesEdicao = 'finalizando';
+                if (!vozPedirDadosFaltantes()) { voz.etapaAntesEdicao = ''; vozFinalizar(); }
+                return;
+            }
             vozFalar('Não entendi. Posso finalizar o pedido? Fale sim ou não.', true);
             return;
         }
@@ -22458,10 +23631,26 @@ function closeLastOrdersModal() {
             return;
         }
         if (!r.entendeu) {
+            if (/\b(finalizar|finaliza|so isso|pronto)\b/.test(texto) && vozEntradasRemocao().length) {
+                vozEtapaResumo(); return;
+            }
+            var palavraSabor = (texto.match(/\b(?:de|pizza)\s+([a-z]{4,})/) || [])[1];
+            var parecidoResp = palavraSabor ? vozSaborParecido(palavraSabor) : null;
+            if (parecidoResp && /pizza|quero|queria/.test(texto)) {
+                voz.pendenteEdicao = { sabor: parecidoResp };
+                voz.etapa = 'confirmarSugestao';
+                voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+                document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
+                    { rotulo: '✅ Sim, ' + parecidoResp.nome, onclick: "vozResponder('sim')", classe: 'principal' },
+                    { rotulo: '❌ Não', onclick: "vozResponder('não')" }
+                ]);
+                vozFalar('Não achei esse sabor. Você quis dizer ' + parecidoResp.nome + '? Fale sim ou não.', true);
+                return;
+            }
             vozFalar('Não entendi. Pode falar assim, por exemplo: uma pizza grande metade calabresa, metade portuguesa. Ou: um guaraná de dois litros.', true);
             return;
         }
-        if (r.endereco) voz.endereco = r.endereco;
+        if (r.endereco) { voz.endereco = r.endereco; voz.tipoEntrega = 'delivery'; }
         if (r.endereco && !r.pizzas.length && !r.bebidas.length && !r.pendenteBebida) {
             if (voz.pizzas.length || voz.bebidas.length) vozEtapaResumo();
             else vozEtapaPedido('Endereço anotado: ' + r.endereco + '. O que você quer pedir?');
@@ -22509,12 +23698,13 @@ function closeLastOrdersModal() {
             var tamanhoTxt = p.tamanho === 'media' ? 'Média' : 'Grande';
             var nomes = p.sabores.map(function (s) { return s.nome; });
             var borda = p.borda || vozBordasAtivas()[0];
-            var precoUnit = vozPrecoPizza(p.tamanho, p.sabores) + ((borda && borda.preco) || 0);
+            var precoUnit = vozPrecoPizza(p.tamanho, p.sabores) + ((borda && borda.preco) || 0) + vozTotalAdicionais(p.adicionais);
             if (p.sabores.length === 1) {
                 // Mesmo formato do modal simples (addPizzaToCart).
                 var nomeCompleto = nomes[0] + ' (' + tamanhoTxt + ' Inteira)';
                 var similar = AppState.cart.find(function (i) {
-                    return i.nome === nomeCompleto && i.borda === borda.nome && i.obs === (p.obs || '');
+                    return i.nome === nomeCompleto && i.borda === borda.nome && i.obs === (p.obs || '') &&
+                        JSON.stringify(i.adicionais || []) === JSON.stringify(p.adicionais || []);
                 });
                 if (similar) similar.qty += p.qty;
                 else AppState.cart.push({
@@ -22526,6 +23716,8 @@ function closeLastOrdersModal() {
                     obs: p.obs || '',
                     borda: borda.nome,
                     bordaPreco: borda.preco,
+                    adicionais: p.adicionais || [],
+                    adicionaisPreco: vozTotalAdicionais(p.adicionais),
                     tamanho: tamanhoTxt,
                     flavors: nomes
                 });
@@ -22544,7 +23736,9 @@ function closeLastOrdersModal() {
                     flavors: nomes,
                     tamanho: tamanhoTxt,
                     borda: borda.nome,
-                    bordaPreco: borda.preco
+                    bordaPreco: borda.preco,
+                    adicionais: p.adicionais || [],
+                    adicionaisPreco: vozTotalAdicionais(p.adicionais)
                 });
             }
         });
@@ -22553,7 +23747,11 @@ function closeLastOrdersModal() {
         });
         try { saveCart(); renderCart(); } catch (e) {}
         var nomeSalvo = '', telSalvo = '', endSalvo = '';
-        var enderecoFalado = voz.endereco || '';
+        var enderecoFalado = voz.tipoEntrega === 'pickup' ? '' : (voz.endereco || '');
+        var tipoFalado = voz.tipoEntrega || '';
+        var pagamentoFalado = voz.pagamento || '';
+        var nomeFalado = voz.nomeFalado || '';
+        var telefoneFalado = voz.telefoneFalado || '';
         try {
             nomeSalvo = localStorage.getItem('pizzaria_nome_cliente') || '';
             telSalvo = localStorage.getItem('pizzaria_whatsapp_cliente') || '';
@@ -22564,6 +23762,24 @@ function closeLastOrdersModal() {
         // dados salvos já entram preenchidos nela.
         setTimeout(function () {
             try { mostrarConfirmacao(); } catch (e) { try { toggleCart(); } catch (e2) {} }
+            if (nomeFalado) {
+                var campoNome = document.getElementById('nomeCliente');
+                if (campoNome) campoNome.value = nomeFalado;
+                try { localStorage.setItem('pizzaria_nome_cliente', nomeFalado); } catch (e) {}
+                nomeSalvo = nomeFalado;
+            }
+            if (telefoneFalado) {
+                var campoTel = document.getElementById('whatsappCliente');
+                if (campoTel) campoTel.value = vozFormatarTelefoneFalado(telefoneFalado);
+                try { localStorage.setItem('pizzaria_whatsapp_cliente', vozFormatarTelefoneFalado(telefoneFalado)); } catch (e) {}
+                telSalvo = telefoneFalado;
+            }
+            if (tipoFalado === 'pickup') {
+                try { selectDeliveryType('pickup', true); } catch (e) {}
+            }
+            if (pagamentoFalado && typeof selectPayment === 'function') {
+                try { selectPayment(pagamentoFalado, true); } catch (e) {}
+            }
             if (enderecoFalado) {
                 // Depois da finalização abrir (ela recarrega o endereço
                 // salvo): campo editável com o endereço falado e Entrega
@@ -22576,6 +23792,8 @@ function closeLastOrdersModal() {
             }
             if (nomeSalvo && telSalvo) {
                 vozFalarFora('Pronto!' + (enderecoFalado ? ' Endereço já preenchido para entrega: ' + enderecoFalado + '.' : '') +
+                    (tipoFalado === 'pickup' ? ' Retirada no balcão marcada.' : '') +
+                    (pagamentoFalado ? ' Pagamento no ' + ({ pix: 'Pix', cartao: 'cartão', dinheiro: 'dinheiro' }[pagamentoFalado]) + ' já marcado.' : '') +
                     ' Seu nome e telefone já estão preenchidos. Confira o pedido e toque no botão de enviar.', false);
             } else {
                 vozFalarFora('Pronto!' + (enderecoFalado ? ' Endereço já preenchido para entrega: ' + enderecoFalado + '.' : '') +
@@ -22611,6 +23829,13 @@ function closeLastOrdersModal() {
         voz.pendenteTamanho = null;
         voz.pendenteBebida = null;
         voz.pendenteRemocao = null;
+        voz.pendenteEdicao = null;
+        voz.pendenteTroca = null;
+        voz.etapaAntesEdicao = '';
+        voz.tipoEntrega = '';
+        voz.pagamento = '';
+        voz.nomeFalado = '';
+        voz.telefoneFalado = '';
         voz.ultimaRemocao = null;
         var overlay = document.getElementById('vozOverlay');
         if (overlay) overlay.classList.add('ativo');
@@ -22662,6 +23887,9 @@ function closeLastOrdersModal() {
         descricao: vozDescricaoPizza,
         resumo: vozResumoTexto,
         criterioRemocao: vozCriterioRemocao,
+        executarTrocaSabor: function (f) { return vozExecutarTrocaSabor(vozNorm(f), f); },
+        saborParecido: vozSaborParecido,
+        acharAdicional: function (f) { return vozAcharAdicional(vozNorm(f)); },
         executarRemocao: vozExecutarRemocao,
         entradasRemocao: vozEntradasRemocao,
         totalGeral: vozTotalGeral,
