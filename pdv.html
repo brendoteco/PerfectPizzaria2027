@@ -9646,7 +9646,7 @@
                             ${item.tipo === 'pizza' ? '🍕' : item.tipo === 'bebida' ? '🥤' : item.tipo === 'avulso' ? '💰' : item.tipo === 'obs' ? '⚠️' : '📍'} ${getItemDisplayName(item)}
                         </div>
                         <div class="pedido-em-andamento-item-detalhes">
-                            ${item.tamanho ? item.tamanho : ''} ${item.borda && item.borda !== 'Sem Borda' ? '• Borda: ' + item.borda : ''}
+                            ${item.tamanho ? item.tamanho : ''} ${item.borda && item.borda !== 'Sem Borda' ? (/^Borda[: ]/.test(item.borda) ? '• ' + item.borda : '• Borda: ' + item.borda) : ''}
                         </div>
                     </div>
                     <div class="pedido-em-andamento-item-preco">${item.gratis ? 'GRÁTIS' : formatMoney(item.preco)}</div>
@@ -9757,7 +9757,7 @@
             
             // Atualizar borda se selecionada
             if (state.tempSelectedBorda) {
-                const precoAntigoBorda = (state.bordas.find(b => b.nome === item.borda)?.preco || 0);
+                const precoAntigoBorda = precoBordaItemPDV(item.borda);
                 const precoNovoBorda = state.tempSelectedBorda.preco;
                 
                 // Ajustar preço: remover borda antiga, adicionar nova
@@ -9769,6 +9769,26 @@
             updatePedidoEmAndamentoUI();
             closeEditItemModal();
             showToast('Item atualizado!');
+        }
+
+
+        // Preço da borda que já está no item (para editar sem errar o
+        // delta): borda única do site ("Borda de Chocolate") e borda
+        // metade/metade ("Borda: metade Chocolate, metade Cheddar",
+        // cobrada pelo maior valor) vindas do Selo10.
+        function precoBordaItemPDV(nomeBorda) {
+            var nome = String(nomeBorda || '').trim();
+            if (!nome || nome === 'Sem Borda' || nome === 'Sem Borda Recheada') return 0;
+            function precoParte(parte) {
+                var alvo = parte.trim().toLowerCase().replace(/^borda de /, '').replace(/^borda: /, '');
+                var achada = (state.bordas || []).find(function (b) {
+                    return String(b.nome || '').toLowerCase() === alvo;
+                });
+                return achada ? (achada.preco || 0) : 0;
+            }
+            var m = nome.match(/^Borda: metade (.+), metade (.+)$/i);
+            if (m) return Math.max(precoParte(m[1]), precoParte(m[2]));
+            return precoParte(nome);
         }
 
         function deleteEditItem() {
@@ -9988,7 +10008,7 @@
                     }
                     
                     if (item.borda && item.borda !== 'Sem Borda') {
-                        content += `Borda: ${item.borda}\n`;
+                        content += (/^Borda[: ]/.test(item.borda) ? item.borda : 'Borda: ' + item.borda) + '\n';
                     }
                     content += `Valor: ${formatMoney(item.preco)}\n`;
                 } else if (item.tipo === 'bebida') {
