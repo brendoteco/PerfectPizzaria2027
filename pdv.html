@@ -5142,6 +5142,7 @@
                 <button class="tab" onclick="showConfigTab('seguranca')">Segurança</button>
                 <button class="tab" onclick="showConfigTab('promocoes')">Promoções</button>
                 <button class="tab" onclick="showConfigTab('visitas')">📊 Visitas</button>
+                <button class="tab" onclick="showConfigTab('balcao')">🖼️ Balcão</button>
             </div>
             
             <!-- Tab Geral -->
@@ -5609,6 +5610,25 @@
                     <div id="jogosPremiosPDV" style="margin-top:10px;font-size:13px;color:var(--text-muted);"></div>
 
                     <p style="color: var(--text-muted); font-size: 12px; margin-top: 14px;">⚠️ A mesma pessoa em dois celulares conta duas vezes, e os seus testes no site também entram na conta.</p>
+                </div>
+            </div>
+            <!-- Tab Cardápio de Balcão (cartaz A4 gerado do cardápio digital) -->
+            <div class="tab-content" id="tab-balcao">
+                <div class="settings-section">
+                    <div class="settings-title">🖼️ Cardápio de Balcão</div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Cartaz A4 para mostrar no balcão a quem não quer entrar no cardápio digital. Sabores, descrições e preços vêm sozinhos do cardápio deste PDV (o mesmo que publica no site): mudou o preço aqui, o cartaz já sai atualizado. Item desativado não aparece. Toque em qualquer texto do cartaz para ajustar à mão — salva sozinho neste aparelho e fica até você tocar em Restaurar padrão.</p>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+                        <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="balcaoBaixarPDF()">📄 Baixar PDF</button>
+                        <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="balcaoBaixarImagem()">🖼️ Baixar imagem</button>
+                        <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="balcaoImprimir()">🖨️ Imprimir</button>
+                        <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="balcaoCompartilhar()">📲 Compartilhar</button>
+                        <button type="button" style="width:auto;padding:10px 14px;border-radius:10px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);font-weight:600;cursor:pointer;" onclick="balcaoRestaurarPadrao()">↺ Restaurar padrão</button>
+                    </div>
+                    <div id="balcaoAviso" style="display:none;background:#7a2e0e;color:#fff;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;margin:8px 0;">⚠️ O texto passou do tamanho do cartaz. Encurte alguma descrição ou desative algum item para caber tudo na folha A4.</div>
+                    <div id="balcaoCartazWrap" style="width:100%;overflow:hidden;border-radius:12px;background:#1a0f08;">
+                        <div id="balcaoCartazEscala" style="transform-origin:top left;"></div>
+                    </div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: 10px;">O QR code do cartaz leva o cliente direto para o site de pedidos. Para imprimir em folha A4, use Baixar PDF ou Imprimir e escolha papel A4, sem margens.</p>
                 </div>
             </div>
         </section>
@@ -10019,6 +10039,7 @@
             if (tabName === 'financeiro') loadFinanceData();
             if (tabName === 'promocoes') { preencherConfigSelo10(); try { carregarCreditosConvitePDV(false); } catch (e) {} }
             if (tabName === 'visitas') { try { carregarEstatisticasVisitasPDV(); } catch (e) {} }
+            if (tabName === 'balcao') { try { balcaoRender(); } catch (e) {} }
         }
 
         // ==========================================
@@ -10050,6 +10071,380 @@
             renderPedidoBordaGrid();
             showToast(`Borda: ${borda.nome}`);
         }
+
+        // ==========================================
+        // CARDÁPIO DE BALCÃO (Config > 🖼️ Balcão)
+        // Cartaz A4 gerado dos dados do próprio PDV: sabores,
+        // descrições e preços Média/Grande do cardápio (o mesmo
+        // que publica no site), bordas de Config > Bordas e
+        // bebidas do cardápio. Item desativado não entra.
+        // Texto tocado à mão no cartaz vira ajuste salvo neste
+        // aparelho (autosave) e é preservado nas próximas
+        // aberturas — os demais itens continuam automáticos.
+        // "Restaurar padrão" apaga os ajustes e volta ao
+        // automático. Substitui o site antigo de gerar imagem
+        // do cardápio, que exigia digitar preço de novo.
+        // ==========================================
+        var BALCAO_LARGURA = 794;   // A4 a 96dpi
+        var BALCAO_ALTURA = 1123;
+        var balcaoQrPronto = false;
+
+        function balcaoChave() {
+            var prefixo = (typeof SELO10_CACHE_KEY !== 'undefined' && String(SELO10_CACHE_KEY).indexOf('pp2027_') === 0) ? 'pp2027_' : 'pp_';
+            return prefixo + 'balcao_cartaz_v1';
+        }
+        function balcaoUrlSite() {
+            if (typeof SELO10_BASE !== 'undefined' && SELO10_BASE) return SELO10_BASE + '/';
+            return location.origin + location.pathname.replace(/pdv\.html$/, '');
+        }
+        function balcaoAjustes() {
+            try { return JSON.parse(localStorage.getItem(balcaoChave()) || '{}') || {}; } catch (e) { return {}; }
+        }
+        function balcaoSalvarAjustes(ajustes) {
+            try { localStorage.setItem(balcaoChave(), JSON.stringify(ajustes || {})); } catch (e) {}
+        }
+        function balcaoPreco(v) {
+            var n = Number(v) || 0;
+            return 'R$' + n.toFixed(2).replace('.', ',');
+        }
+        // Monta os dados do cartaz a partir do estado do PDV.
+        // Separado da tela para poder simular fora do navegador.
+        function balcaoDados(estado) {
+            var cardapio = ((estado && estado.CARDAPIO) || []).filter(itemAtivo);
+            function daCategoria(cat) {
+                return cardapio.filter(function (p) { return p.categoria === cat; })
+                    .sort(function (a, b) { return ((a.num || 999) - (b.num || 999)) || String(a.nome).localeCompare(String(b.nome)); });
+            }
+            var tradicionais = daCategoria('pizzas');
+            var chef = daCategoria('chef');
+            var doces = daCategoria('doces');
+            var numero = 0;
+            [tradicionais, chef, doces].forEach(function (lista) {
+                lista.forEach(function (p) { numero++; p._balcaoNumero = numero; });
+            });
+            var bordas = ((estado && estado.bordas) || []).filter(function (b) {
+                return itemAtivo(b) && Number(b.preco) > 0;
+            });
+            var bebidas = daCategoria('bebidas');
+            return { tradicionais: tradicionais, chef: chef, doces: doces, bordas: bordas, bebidas: bebidas };
+        }
+        function balcaoCampo(ajustes, campo, automatico, estilo) {
+            var texto = (ajustes && typeof ajustes[campo] === 'string') ? ajustes[campo] : automatico;
+            return '<span contenteditable="true" spellcheck="false" data-balcao-campo="' + campo + '" style="outline:none;' + (estilo || '') + '">' + escapeHtml(texto) + '</span>';
+        }
+        function balcaoHtmlPizza(p, ajustes) {
+            var id = p.id;
+            return '<div style="margin:0 0 7px 0;">'
+                + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;">'
+                + '<div style="font-size:15px;font-weight:800;color:#ffd23f;letter-spacing:.3px;">' + p._balcaoNumero + '. '
+                + balcaoCampo(ajustes, 'pizza:' + id + ':nome', String(p.nome || '').toUpperCase()) + '</div>'
+                + '<div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;">'
+                + balcaoCampo(ajustes, 'pizza:' + id + ':media', balcaoPreco(p.preco))
+                + ' <span style="color:#ffb703;">|</span> '
+                + balcaoCampo(ajustes, 'pizza:' + id + ':grande', balcaoPreco(p.precoGrande != null ? p.precoGrande : p.preco))
+                + '</div></div>'
+                + '<div style="font-size:10.5px;line-height:1.25;color:#f3e5d8;">'
+                + balcaoCampo(ajustes, 'pizza:' + id + ':desc', p.descricao || '') + '</div></div>';
+        }
+        function balcaoFaixa(ajustes, campo, titulo) {
+            return '<div style="background:#1e7d32;color:#fff;font-size:16px;font-weight:800;letter-spacing:1px;text-align:center;padding:5px 4px;border-radius:6px;margin:0 0 8px 0;">'
+                + balcaoCampo(ajustes, campo, titulo) + '</div>';
+        }
+        function balcaoHtmlCartaz(dados, ajustes) {
+            ajustes = ajustes || {};
+            var tel = '(61) 99996-9637';
+            var html = '<div id="balcaoCartaz" style="width:' + BALCAO_LARGURA + 'px;height:' + BALCAO_ALTURA + 'px;background:linear-gradient(180deg,#2b1608 0%,#1a0f08 55%,#120a05 100%);color:#fff;font-family:Arial,Helvetica,sans-serif;position:relative;overflow:hidden;">'
+                + '<div id="balcaoCartazConteudo" style="padding:24px 28px 0 28px;">'
+                // Cabeçalho
+                + '<div style="display:flex;align-items:center;gap:16px;margin-bottom:12px;">'
+                + '<div style="flex:none;width:104px;height:104px;border-radius:50%;background:radial-gradient(circle at 50% 38%,#c62828 0%,#7f1414 70%);border:4px solid #ffd23f;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;">'
+                + '<div style="font-size:21px;font-weight:900;letter-spacing:1px;line-height:1;">' + balcaoCampo(ajustes, 'logo1', 'PIZZA') + '</div>'
+                + '<div style="font-size:30px;line-height:1;">🍕</div>'
+                + '<div style="font-size:17px;font-weight:900;letter-spacing:1px;line-height:1;">' + balcaoCampo(ajustes, 'logo2', 'PERFECT') + '</div></div>'
+                + '<div style="flex:1;text-align:center;">'
+                + '<div style="font-size:30px;font-weight:900;color:#ffd23f;letter-spacing:.5px;">' + balcaoCampo(ajustes, 'titulo', 'CARDÁPIO') + '</div>'
+                + '<div style="font-size:15px;font-weight:700;color:#fff;">' + balcaoCampo(ajustes, 'pecaWhats', 'PEÇA PELO WHATSAPP') + '</div>'
+                + '<div style="font-size:24px;font-weight:900;color:#7ee787;">' + balcaoCampo(ajustes, 'tel', tel) + '</div>'
+                + '<div style="font-size:12.5px;color:#f3e5d8;">' + balcaoCampo(ajustes, 'endereco', 'Avenida Potiguar, Quadra 205, Conjunto 3, Lote 8 — Recanto das Emas') + '</div>'
+                + '</div>'
+                + '<div style="flex:none;width:118px;text-align:center;">'
+                + '<div id="balcaoQr" style="width:104px;height:104px;background:#fff;border-radius:8px;margin:0 auto;padding:6px;box-sizing:border-box;"></div>'
+                + '<div style="font-size:10.5px;font-weight:700;color:#ffd23f;margin-top:4px;line-height:1.2;">' + balcaoCampo(ajustes, 'qrTexto', 'Aponte a câmera e peça pelo site') + '</div>'
+                + '</div></div>'
+                + '<div style="display:flex;justify-content:flex-end;gap:6px;font-size:11px;font-weight:800;color:#ffb703;margin-bottom:4px;"><span>MÉDIA</span><span>|</span><span>GRANDE</span></div>'
+                // Colunas
+                + '<div style="display:flex;gap:22px;">'
+                + '<div style="flex:1;">' + balcaoFaixa(ajustes, 'secaoTradicionais', 'PIZZAS TRADICIONAIS')
+                + dados.tradicionais.map(function (p) { return balcaoHtmlPizza(p, ajustes); }).join('')
+                + '</div>'
+                + '<div style="flex:1;">' + balcaoFaixa(ajustes, 'secaoChef', 'PIZZAS DO CHEF')
+                + dados.chef.map(function (p) { return balcaoHtmlPizza(p, ajustes); }).join('')
+                + balcaoFaixa(ajustes, 'secaoDoces', 'PIZZAS DOCES')
+                + dados.doces.map(function (p) { return balcaoHtmlPizza(p, ajustes); }).join('')
+                + '</div></div>';
+            // Bordas + bebidas
+            if (dados.bordas.length) {
+                html += '<div style="margin-top:10px;">' + balcaoFaixa(ajustes, 'secaoBordas', 'BORDA RECHEADA')
+                    + '<div style="display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center;font-size:14px;font-weight:700;">'
+                    + dados.bordas.map(function (b) {
+                        return '<span>' + balcaoCampo(ajustes, 'borda:' + b.id + ':nome', b.nome) + ' '
+                            + balcaoCampo(ajustes, 'borda:' + b.id + ':preco', balcaoPreco(b.preco), 'color:#7ee787;') + '</span>';
+                    }).join('')
+                    + '</div></div>';
+            }
+            if (dados.bebidas.length) {
+                html += '<div style="margin-top:10px;">' + balcaoFaixa(ajustes, 'secaoBebidas', 'BEBIDAS')
+                    + '<div style="display:flex;flex-wrap:wrap;gap:3px 16px;justify-content:center;font-size:12.5px;font-weight:700;">'
+                    + dados.bebidas.map(function (b) {
+                        return '<span>' + balcaoCampo(ajustes, 'bebida:' + b.id + ':nome', b.nome) + ' '
+                            + balcaoCampo(ajustes, 'bebida:' + b.id + ':preco', balcaoPreco(b.preco), 'color:#7ee787;') + '</span>';
+                    }).join('')
+                    + '</div></div>';
+            }
+            html += '<div style="text-align:center;font-size:13px;font-weight:800;color:#7ee787;margin-top:10px;">'
+                + balcaoCampo(ajustes, 'telRodape', 'WhatsApp ' + tel) + '</div>'
+                + '</div>'
+                + '<div style="position:absolute;left:0;right:0;bottom:0;background:#b71c1c;color:#fff;text-align:center;font-size:19px;font-weight:900;letter-spacing:1px;padding:10px 6px;">'
+                + balcaoCampo(ajustes, 'rodape', 'WWW.PIZZARIAPERFECT.COM') + '</div>'
+                + '</div>';
+            return html;
+        }
+        function balcaoRender() {
+            var escala = document.getElementById('balcaoCartazEscala');
+            var wrap = document.getElementById('balcaoCartazWrap');
+            if (!escala || !wrap) return;
+            escala.innerHTML = balcaoHtmlCartaz(balcaoDados(state), balcaoAjustes());
+            balcaoAjustarEscala();
+            balcaoLigarEdicao();
+            balcaoGerarQr();
+            balcaoChecarEstouro();
+        }
+        function balcaoAjustarEscala() {
+            var escala = document.getElementById('balcaoCartazEscala');
+            var wrap = document.getElementById('balcaoCartazWrap');
+            if (!escala || !wrap) return;
+            var largura = wrap.clientWidth || BALCAO_LARGURA;
+            var fator = Math.min(1, largura / BALCAO_LARGURA);
+            escala.style.transform = 'scale(' + fator + ')';
+            escala.style.width = BALCAO_LARGURA + 'px';
+            escala.style.height = BALCAO_ALTURA + 'px';
+            wrap.style.height = Math.round(BALCAO_ALTURA * fator) + 'px';
+        }
+        function balcaoChecarEstouro() {
+            var conteudo = document.getElementById('balcaoCartazConteudo');
+            var aviso = document.getElementById('balcaoAviso');
+            if (!conteudo || !aviso) return;
+            aviso.style.display = (conteudo.scrollHeight > BALCAO_ALTURA - 70) ? 'block' : 'none';
+        }
+        var balcaoAutosaveTimer = null;
+        function balcaoLigarEdicao() {
+            var cartaz = document.getElementById('balcaoCartaz');
+            if (!cartaz) return;
+            cartaz.querySelectorAll('[data-balcao-campo]').forEach(function (el) {
+                el.addEventListener('input', function () {
+                    var campo = el.getAttribute('data-balcao-campo');
+                    var texto = el.textContent.replace(/\s+/g, ' ').trim();
+                    // Telefone único: o campo do rodapé acompanha o do cabeçalho.
+                    if (campo === 'tel') {
+                        cartaz.querySelectorAll('[data-balcao-campo="telRodape"]').forEach(function (outro) {
+                            outro.textContent = 'WhatsApp ' + texto;
+                        });
+                    }
+                    clearTimeout(balcaoAutosaveTimer);
+                    balcaoAutosaveTimer = setTimeout(function () {
+                        var ajustes = balcaoAjustes();
+                        ajustes[campo] = texto;
+                        if (campo === 'tel') ajustes['telRodape'] = 'WhatsApp ' + texto;
+                        balcaoSalvarAjustes(ajustes);
+                        balcaoChecarEstouro();
+                    }, 400);
+                });
+                el.addEventListener('keydown', function (ev) {
+                    if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); }
+                });
+            });
+        }
+        function balcaoGerarQr() {
+            var alvo = document.getElementById('balcaoQr');
+            if (!alvo) return;
+            function desenhar() {
+                try {
+                    alvo.innerHTML = '';
+                    new QRCode(alvo, { text: balcaoUrlSite(), width: 92, height: 92, correctLevel: QRCode.CorrectLevel.M });
+                    balcaoQrPronto = true;
+                } catch (e) { alvo.style.display = 'none'; }
+            }
+            if (typeof QRCode !== 'undefined') { desenhar(); return; }
+            var script = document.createElement('script');
+            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+            script.onload = desenhar;
+            script.onerror = function () { alvo.style.display = 'none'; };
+            document.head.appendChild(script);
+        }
+        // Fotografa o cartaz num canvas (SVG foreignObject, sem
+        // biblioteca de captura). Estilos do cartaz são todos
+        // inline justamente para a foto sair igual à tela.
+        function balcaoFotografar(callback) {
+            var cartaz = document.getElementById('balcaoCartaz');
+            if (!cartaz) { callback(null); return; }
+            var clone = cartaz.cloneNode(true);
+            clone.querySelectorAll('[contenteditable]').forEach(function (el) { el.removeAttribute('contenteditable'); });
+            var qrClone = clone.querySelector('#balcaoQr');
+            var qrOriginal = cartaz.querySelector('#balcaoQr');
+            if (qrClone && qrOriginal) {
+                var canvasQr = qrOriginal.querySelector('canvas');
+                var imgQr = qrOriginal.querySelector('img');
+                var fonte = (canvasQr && canvasQr.toDataURL) ? canvasQr.toDataURL('image/png') : (imgQr ? imgQr.src : '');
+                qrClone.innerHTML = fonte ? '<img src="' + fonte + '" style="width:92px;height:92px;display:block;">' : '';
+            }
+            var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + BALCAO_LARGURA + '" height="' + BALCAO_ALTURA + '">'
+                + '<foreignObject width="100%" height="100%">'
+                + '<div xmlns="http://www.w3.org/1999/xhtml">' + new XMLSerializer().serializeToString(clone) + '</div>'
+                + '</foreignObject></svg>';
+            var img = new Image();
+            img.onload = function () {
+                var canvas = document.createElement('canvas');
+                canvas.width = BALCAO_LARGURA * 2;
+                canvas.height = BALCAO_ALTURA * 2;
+                var ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#1a0f08';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                callback(canvas);
+            };
+            img.onerror = function () { callback(null); };
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+        function balcaoBaixarArquivo(blob, nome) {
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = nome;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 4000);
+        }
+        function balcaoBaixarImagem() {
+            balcaoFotografar(function (canvas) {
+                if (!canvas) { showToast('Não consegui gerar a imagem. Tente de novo.', 'error'); return; }
+                canvas.toBlob(function (blob) {
+                    if (blob) { balcaoBaixarArquivo(blob, 'cardapio-balcao-pizzaria-perfect.png'); showToast('Imagem do cardápio baixada! 🖼️'); }
+                }, 'image/png');
+            });
+        }
+        // PDF A4 mínimo com a foto do cartaz embutida (JPEG),
+        // sem biblioteca: objetos catalog/pages/page/image.
+        function balcaoMontarPdf(jpegBytes) {
+            var objetos = [];
+            function objeto(n, conteudo) { objetos[n] = conteudo; }
+            objeto(1, '<< /Type /Catalog /Pages 2 0 R >>');
+            objeto(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+            objeto(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>');
+            var conteudo = 'q 595 0 0 842 0 0 cm /Im1 Do Q';
+            objeto(5, '<< /Length ' + conteudo.length + ' >>\nstream\n' + conteudo + '\nendstream');
+            var partes = [];
+            var tamanho = 0;
+            function empurrar(bytes) { partes.push(bytes); tamanho += bytes.length; }
+            function texto(s) { return new TextEncoder().encode(s); }
+            empurrar(texto('%PDF-1.4\n'));
+            var offsets = {};
+            [1, 2, 3].forEach(function (n) {
+                offsets[n] = tamanho;
+                empurrar(texto(n + ' 0 obj\n' + objetos[n] + '\nendobj\n'));
+            });
+            offsets[4] = tamanho;
+            empurrar(texto('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + (BALCAO_LARGURA * 2) + ' /Height ' + (BALCAO_ALTURA * 2) + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpegBytes.length + ' >>\nstream\n'));
+            empurrar(jpegBytes);
+            empurrar(texto('\nendstream\nendobj\n'));
+            offsets[5] = tamanho;
+            empurrar(texto('5 0 obj\n' + objetos[5] + '\nendobj\n'));
+            var xrefPos = tamanho;
+            var xref = 'xref\n0 6\n0000000000 65535 f \n';
+            [1, 2, 3, 4, 5].forEach(function (n) {
+                xref += String(offsets[n]).padStart(10, '0') + ' 00000 n \n';
+            });
+            xref += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF';
+            empurrar(texto(xref));
+            return new Blob(partes, { type: 'application/pdf' });
+        }
+        function balcaoBaixarPDF() {
+            balcaoFotografar(function (canvas) {
+                if (!canvas) { showToast('Não consegui gerar o PDF. Tente de novo.', 'error'); return; }
+                canvas.toBlob(function (blob) {
+                    if (!blob) { showToast('Não consegui gerar o PDF. Tente de novo.', 'error'); return; }
+                    blob.arrayBuffer().then(function (buffer) {
+                        balcaoBaixarArquivo(balcaoMontarPdf(new Uint8Array(buffer)), 'cardapio-balcao-pizzaria-perfect.pdf');
+                        showToast('PDF do cardápio baixado! 📄');
+                    });
+                }, 'image/jpeg', 0.92);
+            });
+        }
+        function balcaoImprimir() {
+            var cartaz = document.getElementById('balcaoCartaz');
+            if (!cartaz) return;
+            var clone = cartaz.cloneNode(true);
+            clone.querySelectorAll('[contenteditable]').forEach(function (el) { el.removeAttribute('contenteditable'); });
+            var qrClone = clone.querySelector('#balcaoQr');
+            var qrOriginal = cartaz.querySelector('#balcaoQr');
+            if (qrClone && qrOriginal) {
+                var canvasQr = qrOriginal.querySelector('canvas');
+                if (canvasQr && canvasQr.toDataURL) qrClone.innerHTML = '<img src="' + canvasQr.toDataURL('image/png') + '" style="width:92px;height:92px;display:block;">';
+            }
+            var iframe = document.createElement('iframe');
+            iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+            document.body.appendChild(iframe);
+            var doc = iframe.contentWindow.document;
+            doc.open();
+            doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cardápio de Balcão</title>'
+                + '<style>@page{size:A4;margin:0}html,body{margin:0;padding:0}'
+                + '#balcaoCartaz{width:210mm !important;height:297mm !important;transform-origin:top left;}'
+                + '*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>'
+                + clone.outerHTML + '</body></html>');
+            doc.close();
+            setTimeout(function () {
+                try { iframe.contentWindow.focus(); iframe.contentWindow.print(); } catch (e) {}
+                setTimeout(function () { iframe.remove(); }, 60000);
+            }, 350);
+        }
+        function balcaoCompartilhar() {
+            balcaoFotografar(function (canvas) {
+                if (!canvas) { showToast('Não consegui gerar a imagem. Tente de novo.', 'error'); return; }
+                canvas.toBlob(function (blob) {
+                    if (!blob) return;
+                    var arquivo = new File([blob], 'cardapio-balcao-pizzaria-perfect.png', { type: 'image/png' });
+                    if (navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+                        navigator.share({ files: [arquivo], title: 'Cardápio Pizzaria Perfect' }).catch(function () {});
+                    } else {
+                        balcaoBaixarArquivo(blob, 'cardapio-balcao-pizzaria-perfect.png');
+                        showToast('Este celular não compartilha direto daqui — baixei a imagem para você enviar. 📲');
+                    }
+                }, 'image/png');
+            });
+        }
+        function balcaoRestaurarPadrao() {
+            var fundo = document.createElement('div');
+            fundo.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30000;display:flex;align-items:center;justify-content:center;padding:20px;';
+            fundo.innerHTML = '<div style="background:var(--surface,#222);color:var(--text,#fff);border-radius:16px;padding:22px;max-width:360px;width:100%;font-family:Poppins,Arial,sans-serif;">'
+                + '<div style="font-size:17px;font-weight:800;margin-bottom:8px;">Restaurar o cartaz padrão?</div>'
+                + '<div style="font-size:13px;color:var(--text-muted,#bbb);margin-bottom:18px;">Os textos que você ajustou à mão no cartaz serão apagados e tudo volta aos dados automáticos do cardápio. Os preços e sabores do PDV não mudam.</div>'
+                + '<div style="display:flex;gap:10px;">'
+                + '<button type="button" id="balcaoRestaurarCancelar" style="flex:1;padding:12px;border-radius:10px;border:1px solid var(--surface-light,#444);background:transparent;color:var(--text,#fff);font-weight:700;cursor:pointer;">Cancelar</button>'
+                + '<button type="button" id="balcaoRestaurarConfirmar" style="flex:1;padding:12px;border-radius:10px;border:0;background:#c62828;color:#fff;font-weight:700;cursor:pointer;">Restaurar</button>'
+                + '</div></div>';
+            document.body.appendChild(fundo);
+            fundo.querySelector('#balcaoRestaurarCancelar').onclick = function () { fundo.remove(); };
+            fundo.addEventListener('click', function (ev) { if (ev.target === fundo) fundo.remove(); });
+            fundo.querySelector('#balcaoRestaurarConfirmar').onclick = function () {
+                try { localStorage.removeItem(balcaoChave()); } catch (e) {}
+                fundo.remove();
+                balcaoRender();
+                showToast('Cartaz restaurado para os dados automáticos! ↺');
+            };
+        }
+        window.addEventListener('resize', function () {
+            var aba = document.getElementById('tab-balcao');
+            if (aba && aba.classList.contains('active')) balcaoAjustarEscala();
+        });
 
         // ==========================================
         // CRONÔMETRO DA COMANDA + ESTATÍSTICAS DE VISITAS
