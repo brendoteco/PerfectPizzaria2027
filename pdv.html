@@ -4138,6 +4138,17 @@
         #telaBloqueio button { width: 100%; margin-top: 14px; background: #FF6B35; color: #fff; border: none; border-radius: 10px; padding: 14px; font-size: 17px; font-weight: 800; cursor: pointer; }
         #telaBloqueio button:active { opacity: .85; }
         #erroBloqueio { color: #FF6B6B; font-size: 13px; font-weight: 700; margin-top: 12px; }
+
+        /* ÁREA DO MOTOBOY: só entregas, sem o resto do PDV */
+        body.papel-motoboy .header, body.papel-motoboy .main-content,
+        body.papel-motoboy .bottom-nav, body.papel-motoboy #printerBar,
+        body.papel-motoboy #calcFloatBtn, body.papel-motoboy .calc-float-panel,
+        body.papel-motoboy #fixo-banner-sticky { display: none !important; }
+        #areaMotoboy { position: fixed; inset: 0; z-index: 99990; background: #141414; display: none; flex-direction: column; }
+        #areaMotoboy .motoboy-topo { display: flex; justify-content: space-between; align-items: center; padding: 16px; background: #1f1f1f; }
+        #areaMotoboy .motoboy-titulo { color: #fff; font-size: 20px; font-weight: 800; }
+        #motoboyLista { flex: 1; overflow-y: auto; padding: 16px 16px 110px; }
+        #motoboyBtnCaminho { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 99991; border: none; border-radius: 14px; padding: 18px; font-size: 18px; font-weight: 800; color: #fff; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
     </style>
 </head>
 <body>
@@ -4151,7 +4162,24 @@
             <input type="password" id="senhaBloqueio" placeholder="Senha" autocomplete="off" onkeydown="if(event.key==='Enter') desbloquearPDV()">
             <button onclick="desbloquearPDV()">Entrar</button>
             <div id="erroBloqueio" style="display:none;">Senha incorreta. Tente de novo.</div>
+            <button onclick="mostrarCampoMotoboy()" style="background:#2E5A88;">🛵 Sou motoboy</button>
+            <div id="campoMotoboyBloqueio" style="display:none;">
+                <input type="password" id="senhaMotoboyBloqueio" placeholder="Senha do motoboy" autocomplete="off" style="margin-top:14px;" onkeydown="if(event.key==='Enter') desbloquearMotoboy()">
+                <button onclick="desbloquearMotoboy()" style="background:#27AE60;">Entrar como motoboy</button>
+            </div>
         </div>
+    </div>
+
+
+    <!-- ÁREA DO MOTOBOY: só as entregas (endereço, taxa, telefone,
+         valor a receber). Sem comandas, itens, config ou caixa. -->
+    <div id="areaMotoboy">
+        <div class="motoboy-topo">
+            <span class="motoboy-titulo">🛵 Entregas</span>
+            <button onclick="sairMotoboy()" style="background:#444;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-size:15px;font-weight:800;cursor:pointer;">Sair</button>
+        </div>
+        <div id="motoboyLista"></div>
+        <button id="motoboyBtnCaminho" onclick="motoboyEstouACaminho()">🛵 Estou a caminho da pizzaria</button>
     </div>
 
     <!-- Auto-save Indicator -->
@@ -4224,6 +4252,8 @@
         <!-- PRESENÇA AO VIVO: clientes olhando o site agora (some quando é zero) -->
         <div id="presencaFaixa" style="display:none;" onclick="alternarResumoPresencaPDV()" role="button" title="Toque para ver o resumo de visitas"></div>
         <div id="presencaResumo" style="display:none;"></div>
+        <div id="motoboyFaixa" style="display:none;align-items:center;gap:8px;justify-content:space-between;background:#2E5A88;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;border-radius:10px;"><span id="motoboyFaixaTexto">🛵 Motoboy a caminho</span><button onclick="dispensarFaixaMotoboy()" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer;">✕</button></div>
+        <div id="comandasSyncAviso" style="display:none;background:#B9770E;color:#fff;font-weight:700;font-size:13px;padding:10px 14px;margin-bottom:12px;border-radius:10px;">⚠️ Comanda ainda não sincronizou com os outros celulares (sem internet?). Ela vai sozinha quando a internet voltar.</div>
         <div id="firebaseAlerta" style="display:none;position:sticky;top:calc(var(--fixo-sticky-top, 71px) + var(--presenca-faixa-h, 0px) + var(--presenca-painel-h, 0px) + 12px);z-index:950;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;background:#C0392B;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;"><span id="firebaseAlertaTexto" style="min-width:0;flex:1 1 auto;">⚠️ Pedido aguardando impressora</span> <span style="display:flex;gap:8px;flex-shrink:0;"><button onclick="tentarImprimirPendentesFirebase()" style="background:#fff;color:#C0392B;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">🖨️ Tentar imprimir agora</button> <button onclick="document.getElementById('firebaseAlerta').style.display='none'" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;">✕</button></span></div>
 
         <!-- DASHBOARD SECTION -->
@@ -5426,6 +5456,21 @@
                     <button class="btn-primary" onclick="changePassword()">
                         <i class="fas fa-key"></i> Alterar Senha
                     </button>
+                    <div style="border-top:1px solid var(--border, #444);margin-top:20px;padding-top:16px;">
+                        <div class="settings-title">🛵 Senha do Motoboy</div>
+                        <p style="color: var(--text-muted); font-size: 12px;">O motoboy entra pelo botão "Sou motoboy" na tela inicial e só vê as entregas. A senha nova vale em todos os celulares.</p>
+                        <div class="input-group">
+                            <label>Nova Senha do Motoboy</label>
+                            <input type="password" class="input-field" id="novaSenhaMotoboy" placeholder="••••" autocomplete="new-password">
+                        </div>
+                        <div class="input-group">
+                            <label>Confirmar Nova Senha do Motoboy</label>
+                            <input type="password" class="input-field" id="confirmSenhaMotoboy" placeholder="••••" autocomplete="new-password">
+                        </div>
+                        <button class="btn-primary" onclick="alterarSenhaMotoboy()">
+                            <i class="fas fa-motorcycle"></i> Alterar Senha do Motoboy
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -6394,7 +6439,9 @@
             // não foram sincronizadas (backfill, uma vez por comanda) e apaga
             // daqui as que foram apagadas no histórico em outro celular.
             try { sincronizarVendasAntigas(); } catch (e) {}
-            if (pdvEstaBloqueado()) {
+            if (papelAtualPDV() === 'motoboy') {
+                entrarAreaMotoboy();
+            } else if (pdvEstaBloqueado()) {
                 mostrarTelaBloqueio();
             } else {
                 esconderTelaBloqueio();
@@ -6508,6 +6555,7 @@
                     _financeUnificado: state._financeUnificado
                 }));
                 showAutosave();
+                try { if (typeof comandasSyncAgendar === 'function') comandasSyncAgendar(); } catch (e2) {}
                 agendarSyncMenuFirebase();
             } catch (e) {
                 console.error('Erro ao salvar dados:', e);
@@ -8558,9 +8606,16 @@
                 showToast('Pedido #' + String(comanda.numero).padStart(3, '0') + ' aguardando impressora.', 'error');
                 return false;
             }
+            // Dois PDVs abertos: só quem reivindicar imprime.
+            var reivindicou = await comandasSyncReivindicarImpressao(comanda);
+            if (!reivindicou) {
+                removerPendenteFirebase(pushId);
+                return true; // outro celular está imprimindo / já imprimiu
+            }
             var ok = false;
             try { ok = await printComandaOptimized(comanda); } catch (e) { ok = false; }
             if (ok) {
+                comandasSyncMarcarImpresso(comanda);
                 await atualizarStatusPedidoFirebase(pushId, 'impresso', { impressoEm: new Date().toISOString() });
                 removerPendenteFirebase(pushId);
                 showToast('🖨️ Pedido #' + String(comanda.numero).padStart(3, '0') + ' impresso automaticamente!');
@@ -9299,11 +9354,581 @@
                 // a abertura (lista pronta e migração dos antigos).
                 try { iniciarRelatoriosCaixaPDV(); } catch (e) {}
                 try { iniciarPdvSync(); } catch (e) {}
+                try { iniciarComandasSync(); } catch (e) {}
+                try { iniciarMotoboyPresenca(); } catch (e) {}
             } catch (e) {
                 console.warn('[Firebase] Falha ao ligar o ouvinte:', e);
                 atualizarBadgeFirebase('erro');
             }
         }
+
+
+        // ==========================================
+        // COMANDAS EM TODOS OS CELULARES + ÁREA DO MOTOBOY
+        // Pedido do Bruno (12/12/2026): todas as vendas/comandas
+        // aparecem em todos os celulares; motoboy entra com senha
+        // própria (botão na tela de bloqueio) e só vê as entregas
+        // (endereço, taxa, telefone, valor a receber), com
+        // "Pedido aceito", "Pedido entregue" (pausa o cronômetro)
+        // e "Estou a caminho".
+        // Comandas abertas vivem também no Firebase
+        // (comandasAbertas/<chave>; 2027 isolado em
+        // perfectpizzaria2027/comandasAbertas): criou/editou/
+        // finalizou num celular, reflete nos outros ao vivo.
+        // Pedido Selo10 deduplica pelo pedidoSelo10Id (a mesma
+        // chave nos dois aparelhos) e a impressão automática é
+        // reivindicada por transação — dois PDVs abertos não
+        // imprimem o mesmo pedido duas vezes. Remoção vira
+        // lápide (não ressuscita). Offline: fila persistente com
+        // aviso visível, reenvia sozinha quando a internet volta.
+        // Senha do motoboy: só hash SHA-256 (padrão abaixo; admin
+        // troca em Config > Segurança e o hash sincroniza pela
+        // configuração geral — nunca texto puro).
+        // ==========================================
+        // === MOTOBOY-COMANDAS-SYNC INICIO ===
+        var MOTOBOY_SENHA_HASH_PADRAO = '9d4e09940a9063030a589856ddde1a3e25f59b3fe9b447063e2b408ba628a1f5';
+        var comandasSync = {
+            pronto: false, iniciou: false, aplicando: false,
+            snapshot: {}, lapides: {}, timerVigiar: null, avisoEm: 0
+        };
+        var motoboyPresencaAtual = null;
+        var motoboyPresencaPrimeira = true;
+
+        function comandasSyncNo() { return pdvSyncEh2027() ? 'perfectpizzaria2027/comandasAbertas' : 'comandasAbertas'; }
+        function motoboyPresencaNo() { return pdvSyncEh2027() ? 'perfectpizzaria2027/motoboyPresenca' : 'motoboyPresenca'; }
+        function comandasSyncFilaChave() { return pdvSyncPrefixo() + 'comandas_sync_fila_v1'; }
+        function comandasSyncSanitizar(s) { return String(s || '').replace(/[.#$\[\]\/]/g, '_'); }
+        function comandasSyncChave(c) {
+            if (!c) return '';
+            if (c.syncChave) return c.syncChave;
+            var chave;
+            if (c.pedidoSelo10Id) chave = 'selo_' + comandasSyncSanitizar(c.pedidoSelo10Id);
+            else if (c.agendamentoCod) chave = 'agd_' + comandasSyncSanitizar(c.agendamentoCod);
+            else chave = 'c_' + comandasSyncSanitizar(c.id) + '_' + comandasSyncSanitizar(pdvSyncAparelho()).slice(-6);
+            c.syncChave = chave;
+            return chave;
+        }
+        function comandasSyncHashComanda(c) {
+            var copia = {};
+            Object.keys(c || {}).forEach(function(k) { if (k !== 'atualizadoEm') copia[k] = c[k]; });
+            return pdvSyncHash(copia);
+        }
+        function comandasSyncFilaLer() {
+            try { return JSON.parse(localStorage.getItem(comandasSyncFilaChave()) || '{}') || {}; } catch (e) { return {}; }
+        }
+        function comandasSyncFilaGravar(fila) {
+            try { localStorage.setItem(comandasSyncFilaChave(), JSON.stringify(fila || {})); } catch (e) {}
+        }
+        function comandasSyncAvisarPendente() {
+            var agora = Date.now();
+            var banner = null;
+            try { banner = document.getElementById('comandasSyncAviso'); } catch (e) {}
+            if (banner) banner.style.display = 'block';
+            if (agora - comandasSync.avisoEm < 60000) return;
+            comandasSync.avisoEm = agora;
+            try { showToast('⚠️ Comanda salva neste celular, mas ainda NÃO sincronizou com os outros (sem internet?). Vai sozinha quando a internet voltar.', 'error'); } catch (e) {}
+        }
+        function comandasSyncEsconderAviso() {
+            try {
+                var banner = document.getElementById('comandasSyncAviso');
+                if (banner && !Object.keys(comandasSyncFilaLer()).length) banner.style.display = 'none';
+            } catch (e) {}
+        }
+        function comandasSyncEnviar(chave, registro) {
+            var fila = comandasSyncFilaLer();
+            fila[chave] = registro;
+            comandasSyncFilaGravar(fila);
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (!db) { comandasSyncAvisarPendente(); return; }
+            var terminou = false;
+            var relogio = setTimeout(function() { if (!terminou) comandasSyncAvisarPendente(); }, 8000);
+            db.ref(comandasSyncNo() + '/' + chave).set(registro).then(function() {
+                terminou = true; clearTimeout(relogio);
+                var f = comandasSyncFilaLer();
+                if (f[chave] && f[chave].em === registro.em) { delete f[chave]; comandasSyncFilaGravar(f); }
+                comandasSyncEsconderAviso();
+            }).catch(function(err) {
+                terminou = true; clearTimeout(relogio);
+                console.warn('[comandasSync] Falha ao sincronizar:', err);
+                comandasSyncAvisarPendente();
+            });
+        }
+        function comandasSyncDescarregarFila() {
+            var fila = comandasSyncFilaLer();
+            Object.keys(fila).forEach(function(chave) { comandasSyncEnviar(chave, fila[chave]); });
+        }
+        // Vigia as comandas locais (qualquer caminho de salvamento:
+        // criar, editar, imprimir, status do motoboy, finalizar,
+        // excluir) e sobe o que mudou; o que sumiu vira lápide.
+        function comandasSyncVigiar() {
+            if (!comandasSync.pronto || comandasSync.aplicando) return;
+            var vistas = {};
+            (state.comandas || []).forEach(function(c) {
+                var chave = comandasSyncChave(c);
+                vistas[chave] = true;
+                var h = comandasSyncHashComanda(c);
+                var snap = comandasSync.snapshot[chave];
+                if (!snap || snap.hash !== h) {
+                    c.atualizadoEm = Date.now();
+                    comandasSync.snapshot[chave] = { hash: comandasSyncHashComanda(c), em: c.atualizadoEm };
+                    delete comandasSync.lapides[chave];
+                    comandasSyncEnviar(chave, {
+                        comanda: pdvSyncClone(c), em: c.atualizadoEm, origem: pdvSyncAparelho()
+                    });
+                }
+            });
+            Object.keys(comandasSync.snapshot).forEach(function(chave) {
+                if (vistas[chave]) return;
+                var em = Date.now();
+                delete comandasSync.snapshot[chave];
+                comandasSync.lapides[chave] = em;
+                comandasSyncEnviar(chave, { excluida: true, em: em, origem: pdvSyncAparelho() });
+            });
+        }
+        function comandasSyncAgendar() {
+            if (comandasSync.timerVigiar) clearTimeout(comandasSync.timerVigiar);
+            comandasSync.timerVigiar = setTimeout(comandasSyncVigiar, 400);
+        }
+        function comandasSyncEncontrarLocal(chave, comandaRemota) {
+            return (state.comandas || []).find(function(c) {
+                if (comandasSyncChave(c) === chave) return true;
+                if (comandaRemota && comandaRemota.pedidoSelo10Id && c.pedidoSelo10Id === comandaRemota.pedidoSelo10Id) return true;
+                if (comandaRemota && comandaRemota.id !== undefined && String(c.id) === String(comandaRemota.id)) return true;
+                return false;
+            }) || null;
+        }
+        function comandasSyncProcessarRemoto(nuvem, primeira) {
+            nuvem = nuvem || {};
+            var mudou = false;
+            comandasSync.aplicando = true;
+            try {
+                Object.keys(nuvem).forEach(function(chave) {
+                    var reg = nuvem[chave];
+                    if (!reg || typeof reg !== 'object') return;
+                    // Poda de lápides velhas (7 dias): some da nuvem.
+                    if (reg.excluida && reg.em && (Date.now() - reg.em) > 7 * 24 * 3600 * 1000) {
+                        try {
+                            var dbPoda = firebaseAppPDV();
+                            if (dbPoda) dbPoda.ref(comandasSyncNo() + '/' + chave).remove();
+                        } catch (e) {}
+                        return;
+                    }
+                    var local = comandasSyncEncontrarLocal(chave, reg.comanda);
+                    if (reg.excluida) {
+                        comandasSync.lapides[chave] = reg.em || 0;
+                        if (local && (reg.em || 0) >= (local.atualizadoEm || 0)) {
+                            state.comandas = (state.comandas || []).filter(function(c) { return c !== local; });
+                            delete comandasSync.snapshot[chave];
+                            mudou = true;
+                        } else if (local && (local.atualizadoEm || 0) > (reg.em || 0)) {
+                            // Editada aqui depois da remoção: a edição vence.
+                            delete comandasSync.snapshot[chave];
+                        }
+                        return;
+                    }
+                    if (!reg.comanda || typeof reg.comanda !== 'object') return;
+                    if (!local) {
+                        if (comandasSync.lapides[chave] && comandasSync.lapides[chave] >= (reg.em || 0)) return;
+                        var nova = pdvSyncClone(reg.comanda);
+                        nova.syncChave = chave;
+                        nova.atualizadoEm = reg.em || nova.atualizadoEm || 0;
+                        state.comandas.push(nova);
+                        comandasSync.snapshot[chave] = { hash: comandasSyncHashComanda(nova), em: nova.atualizadoEm };
+                        mudou = true;
+                        return;
+                    }
+                    if ((reg.em || 0) > (local.atualizadoEm || 0)) {
+                        var statusAntes = local.motoboyStatus || 'aguardando';
+                        var idLocal = local.id, numeroLocal = local.numero;
+                        var remota = pdvSyncClone(reg.comanda);
+                        Object.keys(local).forEach(function(k) { if (!(k in remota)) delete local[k]; });
+                        Object.assign(local, remota);
+                        local.id = idLocal; local.numero = numeroLocal;
+                        local.syncChave = chave;
+                        local.atualizadoEm = reg.em || 0;
+                        comandasSync.snapshot[chave] = { hash: comandasSyncHashComanda(local), em: local.atualizadoEm };
+                        mudou = true;
+                        if (!primeira && reg.origem !== pdvSyncAparelho() && papelAtualPDV() === 'admin') {
+                            var statusDepois = local.motoboyStatus || 'aguardando';
+                            if (statusDepois !== statusAntes) {
+                                var rotulo = '#' + String(local.numero || '?').padStart(3, '0');
+                                if (statusDepois === 'aceito') { showToast('🛵 Motoboy aceitou a entrega ' + rotulo + ' às ' + horaCurtaPDV(local.motoboyAceitoEm) + '.'); biparAlertaFirebase(1); }
+                                if (statusDepois === 'entregue') { showToast('🏁 Motoboy entregou o pedido ' + rotulo + ' às ' + horaCurtaPDV(local.motoboyEntregueEm) + '.'); biparAlertaFirebase(1); }
+                            }
+                        }
+                    } else if (primeira && (local.atualizadoEm || 0) > (reg.em || 0)) {
+                        delete comandasSync.snapshot[chave]; // local mais novo sobe na vigia
+                    } else if (!comandasSync.snapshot[chave]) {
+                        comandasSync.snapshot[chave] = { hash: comandasSyncHashComanda(local), em: local.atualizadoEm || reg.em || 0 };
+                    }
+                });
+                if (primeira) {
+                    // Migração: comanda aberta que já existia neste
+                    // aparelho e não está na nuvem sobe (sem duplicar:
+                    // Selo10/agendamento têm a mesma chave em todos).
+                    // Aparelho novo/vazio não apaga nada: só recebe.
+                    (state.comandas || []).forEach(function(c) {
+                        var chave = comandasSyncChave(c);
+                        if (nuvem[chave]) return;
+                        if (comandasSync.lapides[chave] && comandasSync.lapides[chave] >= (c.atualizadoEm || 0)) return;
+                        delete comandasSync.snapshot[chave];
+                    });
+                }
+            } finally {
+                comandasSync.aplicando = false;
+            }
+            if (mudou) {
+                try { saveData(); } catch (e) {}
+                try { updateComandaList(); } catch (e) {}
+                try { atualizarDashCustos(); } catch (e) {}
+                try { renderMotoboy(); } catch (e) {}
+            }
+            comandasSyncVigiar();
+        }
+        function iniciarComandasSync() {
+            if (comandasSync.iniciou) return;
+            comandasSync.iniciou = true;
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (!db) return;
+            var primeira = true;
+            db.ref(comandasSyncNo()).on('value', function(snap) {
+                comandasSyncProcessarRemoto(snap.val() || {}, primeira);
+                primeira = false;
+                comandasSync.pronto = true;
+                comandasSyncDescarregarFila();
+                comandasSyncVigiar();
+            }, function(err) {
+                console.warn('[comandasSync] Ouvinte cancelado:', err);
+                try { showToast('⚠️ Comandas entre celulares indisponíveis agora (permissão/rede). Elas ficam neste celular até voltar.', 'error'); } catch (e) {}
+            });
+            setInterval(comandasSyncVigiar, 1500);
+            setInterval(comandasSyncDescarregarFila, 30000);
+            try { window.addEventListener('online', comandasSyncDescarregarFila); } catch (e) {}
+            if (Object.keys(comandasSyncFilaLer()).length) comandasSyncAvisarPendente();
+        }
+        // Impressão automática reivindicada: só um celular imprime.
+        // Sem rede/sem banco, imprime local (não trava a cozinha).
+        function comandasSyncReivindicarImpressao(comanda) {
+            return new Promise(function(resolve) {
+                var db = null;
+                try { db = firebaseAppPDV(); } catch (e) { db = null; }
+                if (!db || !comanda) { resolve(true); return; }
+                var chave = comandasSyncChave(comanda);
+                var resolvido = false;
+                var fim = function(v) { if (!resolvido) { resolvido = true; resolve(v); } };
+                setTimeout(function() { fim(true); }, 2500);
+                try {
+                    db.ref(comandasSyncNo() + '/' + chave).transaction(function(atual) {
+                        var agora = Date.now();
+                        if (atual && atual.comanda && atual.comanda.printed) return; // já impresso
+                        if (atual && atual.impressaoClaim && atual.impressaoClaim.aparelho !== pdvSyncAparelho() &&
+                            (agora - (atual.impressaoClaim.em || 0)) < 120000) return; // outro imprimindo
+                        var base = (atual && atual.comanda) ? atual : {
+                            comanda: pdvSyncClone(comanda), em: comanda.atualizadoEm || agora, origem: pdvSyncAparelho()
+                        };
+                        base.impressaoClaim = { aparelho: pdvSyncAparelho(), em: agora };
+                        return base;
+                    }, function(erro, confirmado) {
+                        if (erro) { fim(true); return; }
+                        fim(!!confirmado);
+                    });
+                } catch (e) { fim(true); }
+            });
+        }
+        function comandasSyncMarcarImpresso(comanda) {
+            if (!comanda) return;
+            comanda.printed = true;
+            comanda.impressoPor = pdvSyncAparelho();
+            comanda.impressoEm = new Date().toISOString();
+            try { saveData(); } catch (e) {}
+            comandasSyncAgendar();
+        }
+
+        // ---------- Papel: admin x motoboy ----------
+        function papelAtualPDV() {
+            try {
+                if (sessionStorage.getItem(pdvSyncPrefixo() + 'papel_v1') === 'motoboy') return 'motoboy';
+            } catch (e) {}
+            return 'admin';
+        }
+        function horaCurtaPDV(iso) {
+            if (!iso) return '';
+            try { return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
+        }
+        function mostrarCampoMotoboy() {
+            var campo = document.getElementById('campoMotoboyBloqueio');
+            if (campo) campo.style.display = 'block';
+            var input = document.getElementById('senhaMotoboyBloqueio');
+            if (input) setTimeout(function() { try { input.focus(); } catch (e) {} }, 50);
+        }
+        async function desbloquearMotoboy() {
+            var input = document.getElementById('senhaMotoboyBloqueio');
+            var erro = document.getElementById('erroBloqueio');
+            var senha = input ? input.value : '';
+            var mostrarErro = function(texto) {
+                if (erro) { erro.textContent = texto; erro.style.display = 'block'; }
+                if (input) { input.value = ''; try { input.focus(); } catch (e) {} }
+            };
+            if (!window.crypto || !crypto.subtle) { mostrarErro('Não foi possível verificar a senha neste navegador. Abra o PDV pelo link https.'); return; }
+            if (!senha) { mostrarErro('Digite a senha do motoboy.'); return; }
+            var esperado = (state.config && /^[0-9a-f]{64}$/.test(state.config.senhaMotoboyHash || ''))
+                ? state.config.senhaMotoboyHash : MOTOBOY_SENHA_HASH_PADRAO;
+            var ok = false;
+            try { ok = (await hashSenhaPDV(senha)) === esperado; } catch (e) { ok = false; }
+            if (!ok) { mostrarErro('Senha do motoboy incorreta. Tente de novo.'); return; }
+            try {
+                sessionStorage.setItem(pdvSyncPrefixo() + 'papel_v1', 'motoboy');
+                sessionStorage.removeItem(PDV_DESBLOQUEIO_KEY);
+            } catch (e) {}
+            if (input) input.value = '';
+            if (erro) erro.style.display = 'none';
+            entrarAreaMotoboy();
+        }
+        function entrarAreaMotoboy() {
+            try { document.body.classList.add('papel-motoboy'); } catch (e) {}
+            esconderTelaBloqueio();
+            var area = document.getElementById('areaMotoboy');
+            if (area) area.style.display = 'flex';
+            iniciarFirebasePDV();
+            renderMotoboy();
+        }
+        function sairMotoboy() {
+            try {
+                sessionStorage.removeItem(pdvSyncPrefixo() + 'papel_v1');
+                sessionStorage.removeItem(PDV_DESBLOQUEIO_KEY);
+            } catch (e) {}
+            try { document.body.classList.remove('papel-motoboy'); } catch (e) {}
+            var area = document.getElementById('areaMotoboy');
+            if (area) area.style.display = 'none';
+            mostrarTelaBloqueio();
+        }
+        async function alterarSenhaMotoboy() {
+            var nova = document.getElementById('novaSenhaMotoboy');
+            var conf = document.getElementById('confirmSenhaMotoboy');
+            var v1 = nova ? nova.value : '', v2 = conf ? conf.value : '';
+            if (!v1 || v1.length < 4) { showToast('Nova senha do motoboy deve ter pelo menos 4 caracteres.', 'error'); return; }
+            if (v1 !== v2) { showToast('A confirmação não confere com a nova senha do motoboy.', 'error'); return; }
+            state.config.senhaMotoboyHash = await hashSenhaPDV(v1);
+            saveData(); // sincroniza (só o hash) pela configuração geral
+            if (nova) nova.value = '';
+            if (conf) conf.value = '';
+            showToast('🛵 Senha do motoboy alterada e sincronizada com os outros celulares!');
+        }
+
+        // ---------- Entregas do motoboy ----------
+        function enderecoComandaPDV(c) {
+            var end = String((c && c.endereco) || '').replace(/^\s*Endereço:\s*/i, '').trim();
+            if (end) return end;
+            var m = String((c && c.conteudo) || '').match(/Endereço:\s*([^\n]+)/i);
+            return m ? m[1].trim() : '';
+        }
+        function comandaEhEntregaPDV(c) {
+            if (!c) return false;
+            if ((Number(c.taxa) || 0) > 0) return true;
+            if (enderecoComandaPDV(c)) return true;
+            if (c.quadra) return true;
+            return false;
+        }
+        function entregasMotoboy() {
+            return (state.comandas || []).filter(comandaEhEntregaPDV).slice().sort(function(a, b) {
+                var ia = inicioCronometroComanda(a) || 0, ib = inicioCronometroComanda(b) || 0;
+                return ia - ib;
+            });
+        }
+        function renderMotoboy() {
+            var lista = document.getElementById('motoboyLista');
+            if (!lista) return;
+            var entregas = entregasMotoboy();
+            var btnCaminho = document.getElementById('motoboyBtnCaminho');
+            if (btnCaminho) {
+                if (motoboyPresencaAtual && motoboyPresencaAtual.aCaminho) {
+                    btnCaminho.textContent = '✅ Você avisou: estou a caminho (' + horaCurtaPDV(motoboyPresencaAtual.emISO) + ') — toque ao chegar';
+                    btnCaminho.style.background = '#1E8449';
+                } else {
+                    btnCaminho.textContent = '🛵 Estou a caminho da pizzaria';
+                    btnCaminho.style.background = '#FF6B35';
+                }
+            }
+            if (!entregas.length) {
+                lista.innerHTML = '<div style="text-align:center;color:#bbb;padding:40px 16px;font-size:18px;">🛵<br><br>Nenhuma entrega agora.<br>Quando entrar pedido de entrega, aparece aqui sozinho.</div>';
+                return;
+            }
+            lista.innerHTML = entregas.map(function(c) {
+                var status = c.motoboyStatus || 'aguardando';
+                var end = enderecoComandaPDV(c);
+                var tel = String(c.telefone || '').replace(/\D/g, '');
+                var telBR = tel && tel.length <= 11 ? '55' + tel : tel;
+                var receber = '';
+                if (c.payment === 'dinheiro') {
+                    receber = '💰 Receber: <b>' + formatMoney(c.total || 0) + '</b>';
+                    if ((c.valorRecebido || 0) > (c.total || 0)) {
+                        receber += ' (cliente paga ' + formatMoney(c.valorRecebido) + ' — troco ' + formatMoney(c.valorRecebido - c.total) + ')';
+                    }
+                } else {
+                    receber = '💳 Pagamento: <b>' + escapeHtml(getPaymentLabel(c.payment)) + '</b> — ' + formatMoney(c.total || 0);
+                }
+                var seloStatus = status === 'entregue'
+                    ? '<span style="background:#1E8449;color:#fff;border-radius:10px;padding:3px 10px;font-weight:800;">🏁 Entregue às ' + horaCurtaPDV(c.motoboyEntregueEm) + '</span>'
+                    : status === 'aceito'
+                        ? '<span style="background:#B9770E;color:#fff;border-radius:10px;padding:3px 10px;font-weight:800;">✅ Aceito às ' + horaCurtaPDV(c.motoboyAceitoEm) + '</span>'
+                        : '<span style="background:#C0392B;color:#fff;border-radius:10px;padding:3px 10px;font-weight:800;">⏳ Aguardando motoboy</span>';
+                var botoes = '';
+                if (status === 'aguardando') {
+                    botoes = '<button onclick="motoboyAceitar(' + c.id + ')" style="flex:1;background:#27AE60;color:#fff;border:none;border-radius:12px;padding:16px;font-size:18px;font-weight:800;cursor:pointer;">✅ Pedido aceito</button>';
+                } else if (status === 'aceito') {
+                    botoes = '<button onclick="motoboyEntregue(' + c.id + ')" style="flex:1;background:#1E8449;color:#fff;border:none;border-radius:12px;padding:16px;font-size:18px;font-weight:800;cursor:pointer;">🏁 Pedido entregue</button>' +
+                        '<button onclick="motoboyDesfazer(' + c.id + ')" style="background:#444;color:#fff;border:none;border-radius:12px;padding:16px 14px;font-size:15px;font-weight:700;cursor:pointer;">↩️ Desfazer</button>';
+                } else {
+                    botoes = '<button onclick="motoboyDesfazer(' + c.id + ')" style="flex:1;background:#444;color:#fff;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:700;cursor:pointer;">↩️ Desfazer entrega (toquei errado)</button>';
+                }
+                return '<div style="background:#262626;border-radius:14px;padding:16px;margin:0 0 14px;">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                        '<span style="font-size:20px;font-weight:800;color:#fff;">#' + String(c.numero || '?').padStart(3, '0') + '</span>' +
+                        htmlCronometroComanda(c) + seloStatus +
+                    '</div>' +
+                    '<div style="font-size:19px;font-weight:700;color:#fff;margin-top:12px;line-height:1.35;">📍 ' +
+                        (end ? escapeHtml(end) : '<span style="color:#FF6B6B;">Endereço não informado — confirme com a pizzaria!</span>') +
+                        (c.quadra ? ' <span style="color:#FFB27A;">(' + escapeHtml(c.quadra) + ')</span>' : '') + '</div>' +
+                    (c.nome ? '<div style="font-size:16px;color:#ddd;margin-top:6px;">👤 ' + escapeHtml(c.nome) + '</div>' : '') +
+                    '<div style="font-size:16px;color:#ddd;margin-top:6px;">🛵 Taxa de entrega: <b>' + formatMoney(c.taxa || 0) + '</b></div>' +
+                    '<div style="font-size:16px;color:#ddd;margin-top:4px;">' + receber + '</div>' +
+                    (telBR ? '<div style="display:flex;gap:10px;margin-top:12px;">' +
+                        '<a href="tel:+' + telBR + '" style="flex:1;text-align:center;background:#2E5A88;color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:800;text-decoration:none;">📞 Ligar</a>' +
+                        '<a href="https://wa.me/' + telBR + '" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#25D366;color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:800;text-decoration:none;">💬 WhatsApp</a></div>' : '') +
+                    '<div style="display:flex;gap:10px;margin-top:12px;">' + botoes + '</div>' +
+                '</div>';
+            }).join('');
+        }
+        function motoboyDefinirStatus(c, status) {
+            c.motoboyStatus = status;
+            if (status === 'aceito') { c.motoboyAceitoEm = new Date().toISOString(); delete c.motoboyEntregueEm; }
+            if (status === 'entregue') {
+                c.motoboyEntregueEm = new Date().toISOString();
+                if (!c.motoboyAceitoEm) c.motoboyAceitoEm = c.motoboyEntregueEm;
+            }
+            if (status === 'aguardando') { delete c.motoboyAceitoEm; delete c.motoboyEntregueEm; }
+            c.atualizadoEm = Date.now();
+            saveData();
+            comandasSyncVigiar();
+            try { updateComandaList(); } catch (e) {}
+            renderMotoboy();
+        }
+        function motoboyAceitar(id) {
+            var c = (state.comandas || []).find(function(x) { return x.id === id; });
+            if (!c) return;
+            motoboyDefinirStatus(c, 'aceito');
+            if (motoboyPresencaAtual && motoboyPresencaAtual.aCaminho) motoboyGravarPresenca(false);
+            showToast('✅ Entrega #' + String(c.numero || '?').padStart(3, '0') + ' aceita. Boa viagem!');
+        }
+        function motoboyEntregue(id) {
+            var c = (state.comandas || []).find(function(x) { return x.id === id; });
+            if (!c) return;
+            motoboyDefinirStatus(c, 'entregue');
+            showToast('🏁 Pedido #' + String(c.numero || '?').padStart(3, '0') + ' entregue. Cronômetro parado!');
+        }
+        function motoboyDesfazer(id) {
+            var c = (state.comandas || []).find(function(x) { return x.id === id; });
+            if (!c) return;
+            var status = c.motoboyStatus || 'aguardando';
+            var voltarPara = status === 'entregue' ? 'aceito' : 'aguardando';
+            showConfirm('Desfazer?', 'Voltar o pedido #' + String(c.numero || '?').padStart(3, '0') + ' para "' +
+                (voltarPara === 'aceito' ? 'aceito' : 'aguardando motoboy') + '"?', function() {
+                motoboyDefinirStatus(c, voltarPara);
+                showToast('↩️ Status corrigido.');
+            }, 'Desfazer', '#B9770E');
+        }
+        function adminCorrigirStatusMotoboy(id) {
+            var c = (state.comandas || []).find(function(x) { return x.id === id; });
+            if (!c) return;
+            var status = c.motoboyStatus || 'aguardando';
+            if (status === 'aguardando') {
+                showConfirm('Marcar aceito?', 'Marcar a entrega #' + String(c.numero || '?').padStart(3, '0') + ' como aceita pelo motoboy?', function() {
+                    motoboyDefinirStatus(c, 'aceito');
+                }, 'Marcar aceito', '#27AE60');
+            } else if (status === 'aceito') {
+                showConfirm('Marcar entregue?', 'Marcar a entrega #' + String(c.numero || '?').padStart(3, '0') + ' como entregue (para o cronômetro)?', function() {
+                    motoboyDefinirStatus(c, 'entregue');
+                }, 'Marcar entregue', '#1E8449');
+            } else {
+                showConfirm('Corrigir status?', 'Voltar a entrega #' + String(c.numero || '?').padStart(3, '0') + ' para "aceito" (cronômetro volta a contar)?', function() {
+                    motoboyDefinirStatus(c, 'aceito');
+                }, 'Voltar para aceito', '#B9770E');
+            }
+        }
+        function htmlStatusMotoboyAdmin(c) {
+            if (!comandaEhEntregaPDV(c)) return '';
+            var status = c.motoboyStatus || 'aguardando';
+            var texto = status === 'entregue'
+                ? '🏁 Motoboy: <b>entregue às ' + horaCurtaPDV(c.motoboyEntregueEm) + '</b>'
+                : status === 'aceito'
+                    ? '🛵 Motoboy: <b>aceito às ' + horaCurtaPDV(c.motoboyAceitoEm) + '</b>'
+                    : '🛵 Motoboy: <b>aguardando</b>';
+            var rotuloBtn = status === 'aguardando' ? '✅ Aceito' : status === 'aceito' ? '🏁 Entregue' : '↩️ Corrigir';
+            return '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+                '<span>' + texto + '</span>' +
+                '<button onclick="adminCorrigirStatusMotoboy(' + c.id + ')" style="background:var(--surface-light);border:1px solid var(--border, #444);border-radius:8px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer;color:var(--text);">' + rotuloBtn + '</button></div>';
+        }
+        // ---------- "Estou a caminho" ----------
+        function motoboyGravarPresenca(aCaminho) {
+            var registro = {
+                aCaminho: !!aCaminho, em: Date.now(), emISO: new Date().toISOString(),
+                origem: pdvSyncAparelho()
+            };
+            motoboyPresencaAtual = registro;
+            renderMotoboy();
+            atualizarFaixaMotoboyAdmin();
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (!db) { showToast('⚠️ Sem conexão agora — o aviso vai quando a internet voltar.', 'error'); return; }
+            var terminou = false;
+            setTimeout(function() {
+                if (!terminou) showToast('⚠️ Aviso ainda não confirmado (sem internet?). Ele vai sozinho quando voltar.', 'error');
+            }, 8000);
+            db.ref(motoboyPresencaNo()).set(registro).then(function() { terminou = true; })
+                .catch(function(err) {
+                    terminou = true;
+                    console.warn('[motoboy] Falha ao gravar presença:', err);
+                    showToast('⚠️ Não consegui avisar agora — confira a internet e toque de novo.', 'error');
+                });
+        }
+        function motoboyEstouACaminho() {
+            var atual = !!(motoboyPresencaAtual && motoboyPresencaAtual.aCaminho);
+            motoboyGravarPresenca(!atual);
+            showToast(atual ? '✅ Chegada avisada. Bom trabalho!' : '🛵 Avisado: você está a caminho da pizzaria.');
+        }
+        function dispensarFaixaMotoboy() { motoboyGravarPresenca(false); }
+        function atualizarFaixaMotoboyAdmin() {
+            var faixa = document.getElementById('motoboyFaixa');
+            if (!faixa) return;
+            if (motoboyPresencaAtual && motoboyPresencaAtual.aCaminho && papelAtualPDV() === 'admin') {
+                faixa.style.display = 'flex';
+                var texto = document.getElementById('motoboyFaixaTexto');
+                if (texto) texto.textContent = '🛵 Motoboy a caminho da pizzaria (avisou às ' + horaCurtaPDV(motoboyPresencaAtual.emISO) + ')';
+            } else {
+                faixa.style.display = 'none';
+            }
+        }
+        function iniciarMotoboyPresenca() {
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (!db) return;
+            db.ref(motoboyPresencaNo()).on('value', function(snap) {
+                var novo = snap.val() || null;
+                var eraCaminho = !!(motoboyPresencaAtual && motoboyPresencaAtual.aCaminho);
+                motoboyPresencaAtual = novo;
+                atualizarFaixaMotoboyAdmin();
+                renderMotoboy();
+                if (!motoboyPresencaPrimeira && novo && novo.aCaminho && !eraCaminho &&
+                    novo.origem !== pdvSyncAparelho() && papelAtualPDV() === 'admin') {
+                    showToast('🛵 Motoboy está a caminho da pizzaria (avisou às ' + horaCurtaPDV(novo.emISO) + ').');
+                    biparAlertaFirebase(1);
+                }
+                motoboyPresencaPrimeira = false;
+            }, function(err) { console.warn('[motoboy] Ouvinte de presença cancelado:', err); });
+        }
+        // === MOTOBOY-COMANDAS-SYNC FIM ===
 
         // ==========================================
         // SISTEMA DE IMPRESSÃO MPT-II OTIMIZADO
@@ -11004,6 +11629,13 @@
         function htmlCronometroComanda(c) {
             var inicio = inicioCronometroComanda(c);
             if (!inicio) return '';
+            // Entregue pelo motoboy: cronômetro PAUSA e mostra o tempo total.
+            if (c && c.motoboyEntregueEm) {
+                var fimEntrega = new Date(c.motoboyEntregueEm).getTime();
+                if (isFinite(fimEntrega) && fimEntrega >= inicio) {
+                    return '<span class="cronometro-comanda cron-finalizado" title="Tempo até a entrega">⏱️ levou ' + formatarDuracaoCronometro(fimEntrega - inicio) + '</span>';
+                }
+            }
             var decorrido = Date.now() - inicio;
             return '<span class="cronometro-comanda ' + faixaCronometro(decorrido) + '" data-inicio="' + inicio + '" title="Tempo desde que o pedido chegou">⏱️ ' + formatarDuracaoCronometro(decorrido) + '</span>';
         }
@@ -11014,6 +11646,8 @@
             if (!c) return '';
             var inicio = inicioCronometroComanda(c);
             var fimBruto = c.finalizadoEm || c.completedAt || null;
+            // Entrega do motoboy pausa o cronômetro: vale o menor dos dois.
+            if (c.motoboyEntregueEm && (!fimBruto || new Date(c.motoboyEntregueEm).getTime() < new Date(fimBruto).getTime())) fimBruto = c.motoboyEntregueEm;
             if (!inicio || !fimBruto) return '';
             var fim = (typeof fimBruto === 'number') ? fimBruto : new Date(fimBruto).getTime();
             if (!isFinite(fim) || fim < inicio) return '';
@@ -12371,6 +13005,7 @@
                         ${c.taxa > 0 ? '| Taxa' + (c.quadra ? ' ' + c.quadra : '') + ': R$ ' + c.taxa + ',00' : ''}
                         ${(c.payment === 'dinheiro' && (c.valorRecebido || 0) > 0) ? '| Troco: ' + formatMoney((c.valorRecebido || 0) - (c.total || 0)) : ''}
                     </div>
+                    ${htmlStatusMotoboyAdmin(c)}
                     <div class="comanda-footer">
                         <span class="comanda-total">${formatMoney(c.total)}</span>
                         <div class="comanda-actions">
@@ -13563,17 +14198,18 @@
 
 
         function deleteComanda(id) {
-            if (!confirm('Excluir este pedido?')) return;
-            var comanda = (state.comandas || []).find(function(c){ return c.id === id; });
-            if (comanda) {
-                if (comanda.pedidoSelo10Id) marcarPedidoCanceladoLocal(comanda.pedidoSelo10Id);
-                cancelarPedidoFirebaseDaComanda(comanda);
-            }
-            state.comandas = state.comandas.filter(c => c.id !== id);
-            saveData();
-            updateComandaList();
-            atualizarDashCustos();
-            showToast('Pedido removido');
+            showConfirm('Excluir pedido?', 'Excluir este pedido da comanda em todos os celulares?', function() {
+                var comanda = (state.comandas || []).find(function(c){ return c.id === id; });
+                if (comanda) {
+                    if (comanda.pedidoSelo10Id) marcarPedidoCanceladoLocal(comanda.pedidoSelo10Id);
+                    cancelarPedidoFirebaseDaComanda(comanda);
+                }
+                state.comandas = state.comandas.filter(c => c.id !== id);
+                saveData();
+                updateComandaList();
+                atualizarDashCustos();
+                showToast('Pedido removido');
+            });
         }
 
         function clearAllComandas() {
@@ -13587,7 +14223,11 @@
                 msg += '1 pedido em andamento. ';
             }
             
-            if (!confirm(`${msg}\n\nFinalizar e mover para histórico?`)) return;
+            showConfirm('Finalizar comandas?', msg + 'Finalizar e mover para histórico?', function() { finalizarTodasComandasPDV(); }, 'Finalizar', '#27AE60');
+            return;
+        }
+
+        function finalizarTodasComandasPDV() {
             
             if (state.comandas.length > 0) {
                 var finalizadoEmAgora = new Date().toISOString();
