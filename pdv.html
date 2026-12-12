@@ -10193,6 +10193,12 @@
         var presencaUltimoBipEm = 0;
         var presencaUltimaLimpezaEm = 0;
         var presencaEscutando = false;
+        // Aviso de entrada no site (visitasLog, mais abaixo): o
+        // toast de entrada é o principal; o da presença espera
+        // um pouco e só aparece se nenhum aviso de entrada saiu
+        // (ex.: cliente voltou para a aba). Bip com trava única.
+        var ultimoAvisoEntradaSiteEm = 0;
+        var presencaAvisoTimer = null;
 
         function resumirPresencaPDV(dados, agoraMs) {
             var r = { total: 0, olhando: 0, carrinho: 0, finalizando: 0, expirados: [] };
@@ -10273,15 +10279,35 @@
             } catch (e) {}
         }
 
+        // O aviso de entrada (visitasLog) tem nome e quantas
+        // vezes a pessoa entrou, então ele tem prioridade: o
+        // toast da presença espera 6s e some se o de entrada
+        // já tiver saído. A faixa verde continua imediata.
+        function deveSuprimirAvisoPresencaPDV(agoraMs, ultimoAvisoEntradaEm) {
+            return !!ultimoAvisoEntradaEm && (agoraMs - ultimoAvisoEntradaEm < 15000);
+        }
+        function agendarAvisoPresencaPDV(total) {
+            try {
+                if (presencaAvisoTimer) clearTimeout(presencaAvisoTimer);
+                presencaAvisoTimer = setTimeout(function() {
+                    presencaAvisoTimer = null;
+                    var agora = Date.now();
+                    if (deveSuprimirAvisoPresencaPDV(agora, ultimoAvisoEntradaSiteEm)) return;
+                    showToast(total === 1 ? '👀 Um cliente entrou no site' : '👀 ' + total + ' clientes olhando o site agora');
+                    if (somPresencaLigadoPDV() && agora - presencaUltimoBipEm >= 30000) {
+                        presencaUltimoBipEm = agora;
+                        biparAlertaFirebase(1);
+                    }
+                }, 6000);
+            } catch (e) {}
+        }
+
         function atualizarPresencaPDV() {
             try {
                 var agora = Date.now();
                 var r = resumirPresencaPDV(presencaDadosAtual, agora);
                 var decisao = decidirAvisoPresenca(presencaTotalAnterior, r.total, agora, presencaUltimoBipEm, somPresencaLigadoPDV());
-                if (decisao.avisar) {
-                    showToast(r.total === 1 ? '👀 Um cliente entrou no site' : '👀 ' + r.total + ' clientes olhando o site agora');
-                    if (decisao.bipar) { presencaUltimoBipEm = agora; biparAlertaFirebase(1); }
-                }
+                if (decisao.avisar) agendarAvisoPresencaPDV(r.total);
                 presencaTotalAnterior = r.total;
                 renderPresencaPDV(r);
                 limparPresencaExpiradaPDV(r.expirados, agora);
@@ -10696,6 +10722,97 @@
         var visitasPessoaExpandida = '';
         var visitasPessoaLimiteEntradas = {}; // deviceId -> qtd mostrada
         var visitasLogUltimaLimpezaEm = 0;
+        // Aviso a cada entrada nova: escuta o visitasLog desde a
+        // abertura do PDV (mesmo bloqueado); carga inicial não
+        // avisa. Entradas juntas numa janela de 3s viram um
+        // aviso só; bip curto com trava de 30s (a mesma da
+        // presença) e a mesma chave de som da aba Visitas.
+        var VISITAS_AVISO_AGRUPA_MS = 3000;
+        var visitasLogIdsConhecidos = null; // null = carga inicial
+        var visitasAvisoFila = [];
+        var visitasAvisoTimer = null;
+
+        // Separa as entradas novas do log (função pura): na
+        // carga inicial (conhecidos = null) nada é novo.
+        function detectarEntradasNovasPDV(conhecidos, log) {
+            var mapa = (log && typeof log === 'object') ? log : {};
+            var ids = Object.keys(mapa);
+            if (conhecidos === null || conhecidos === undefined) {
+                var base = {};
+                ids.forEach(function(id) { base[id] = true; });
+                return { conhecidos: base, novas: [] };
+            }
+            var atualizados = {};
+            Object.keys(conhecidos).forEach(function(id) { atualizados[id] = true; });
+            var novas = ids.filter(function(id) { return !atualizados[id]; });
+            novas.sort(function(a, b) { return (Number((mapa[a] || {}).ts) || 0) - (Number((mapa[b] || {}).ts) || 0); });
+            novas.forEach(function(id) { atualizados[id] = true; });
+            return {
+                conhecidos: atualizados,
+                novas: novas.map(function(id) { return mapa[id] || {}; })
+            };
+        }
+        // Entrada guardada na fila do site (offline) pode chegar
+        // atrasada: só avisa se for recente (últimos 10 min).
+        function entradaRecenteParaAvisoPDV(entrada, agoraMs) {
+            var ts = Number(entrada && entrada.ts);
+            if (!isFinite(ts) || ts <= 0) return true;
+            return (agoraMs - ts) <= 10 * 60 * 1000;
+        }
+        // Quantas vezes a pessoa já entrou, contando esta: usa o
+        // total de visitasPessoas; se o log chegou antes da
+        // atualização da pessoa, soma esta entrada. Sem registro
+        // da pessoa, 0 = não sabe (avisa sem o número).
+        function resolverTotalEntradaPDV(entrada, pessoa) {
+            if (!pessoa || typeof pessoa !== 'object') return 0;
+            var total = Number(pessoa.totalEntradas) || 0;
+            if (total <= 0) return 0;
+            var ultima = Number(pessoa.ultimaEntrada) || 0;
+            var ts = Number(entrada && entrada.ts) || 0;
+            if (ts > 0 && ultima > 0 && ultima < ts - 2000) total += 1;
+            return total;
+        }
+        function textoAvisoEntradaPDV(entrada, pessoa) {
+            var nome = String((entrada && entrada.nome) || (pessoa && pessoa.nome) || '').trim();
+            var total = resolverTotalEntradaPDV(entrada, pessoa);
+            var texto = nome ? ('👀 ' + nome + ' entrou no site') : '👀 Cliente entrou no site';
+            if (total > 1) texto += ' (' + total + 'ª vez)';
+            else if (total === 1 && nome) texto += ' (primeira vez)';
+            return texto;
+        }
+        // Uma entrada: aviso com nome/vez. Várias juntas: um só.
+        function textoAvisoEntradasPDV(entradas, pessoas) {
+            var lista = Array.isArray(entradas) ? entradas : [];
+            if (!lista.length) return '';
+            if (lista.length > 1) return '👀 ' + lista.length + ' clientes entraram no site';
+            var entrada = lista[0] || {};
+            var pessoa = (pessoas && entrada.deviceId) ? pessoas[entrada.deviceId] : null;
+            return textoAvisoEntradaPDV(entrada, pessoa);
+        }
+        function decidirBipEntradaPDV(agoraMs, ultimoBipEm, somLigado) {
+            return !!somLigado && (agoraMs - (ultimoBipEm || 0) >= 30000);
+        }
+        function dispararAvisoEntradasPDV() {
+            visitasAvisoTimer = null;
+            var fila = visitasAvisoFila;
+            visitasAvisoFila = [];
+            if (!fila.length) return;
+            var texto = textoAvisoEntradasPDV(fila, visitasPessoasAtual || {});
+            if (!texto) return;
+            showToast(texto);
+            var agora = Date.now();
+            ultimoAvisoEntradaSiteEm = agora;
+            if (decidirBipEntradaPDV(agora, presencaUltimoBipEm, somPresencaLigadoPDV())) {
+                presencaUltimoBipEm = agora;
+                biparAlertaFirebase(1);
+            }
+        }
+        function enfileirarAvisoEntradaPDV(entrada) {
+            visitasAvisoFila.push(entrada);
+            if (!visitasAvisoTimer) {
+                visitasAvisoTimer = setTimeout(dispararAvisoEntradasPDV, VISITAS_AVISO_AGRUPA_MS);
+            }
+        }
 
         function formatarDataHoraVisitaPDV(ts) {
             var n = Number(ts);
@@ -10865,6 +10982,12 @@
                 });
                 db.ref(VISITAS_LOG_NODE_PDV).on('value', function(snap) {
                     visitasLogAtual = (snap && snap.val()) || {};
+                    var deteccao = detectarEntradasNovasPDV(visitasLogIdsConhecidos, visitasLogAtual);
+                    visitasLogIdsConhecidos = deteccao.conhecidos;
+                    var agoraAviso = Date.now();
+                    deteccao.novas.forEach(function(entrada) {
+                        if (entradaRecenteParaAvisoPDV(entrada, agoraAviso)) enfileirarAvisoEntradaPDV(entrada);
+                    });
                     renderVisitasPessoasPDV();
                     limparLogVisitasAntigoPDV(visitasLogAtual, Date.now());
                 }, function() {});
