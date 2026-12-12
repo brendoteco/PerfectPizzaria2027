@@ -201,7 +201,10 @@
             min-width: 0;
             font-size: 9px;
             position: relative;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
         }
+        .nav-item * { pointer-events: none; }
 
         .nav-item i {
             font-size: 16px;
@@ -1514,7 +1517,9 @@
             font-size: 13px;
             z-index: 20000;
             opacity: 0;
-            transition: all 0.3s ease;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s;
             display: flex;
             align-items: center;
             gap: 10px;
@@ -1529,6 +1534,7 @@
         .toast.show {
             transform: translateX(-50%) translateY(0);
             opacity: 1;
+            visibility: visible;
         }
         
         .toast.success { border-color: var(--success); background: rgba(39, 174, 96, 0.95); }
@@ -1542,6 +1548,40 @@
         body.on-config .calc-float-panel,
         body.on-config .add-more-container { display: none !important; }
         body.on-config .toast { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+
+        /* Avisos dos jogos: ficam na tela até o Bruno tocar neles */
+        #jogosAvisosFixos {
+            position: fixed;
+            bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 20001;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: max-content;
+            max-width: 92vw;
+            pointer-events: none;
+        }
+        body.on-config #jogosAvisosFixos { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+        .jogo-aviso-fixo {
+            pointer-events: auto;
+            cursor: pointer;
+            background: var(--surface);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 24px;
+            font-weight: 600;
+            font-size: 13px;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--surface-light);
+            white-space: normal;
+            max-width: 92vw;
+            text-align: center;
+        }
+        .jogo-aviso-fixo.vitoria { border-color: var(--success); background: rgba(39, 174, 96, 0.97); }
+        .jogo-aviso-fixo .jogo-aviso-fechar { display: block; font-size: 11px; font-weight: 500; opacity: 0.85; margin-top: 4px; }
 
         /* Printer Status - BOLA FLUTUANTE (arrastável) */
         .printer-bar {
@@ -3106,6 +3146,7 @@
             font-weight: 600;
             z-index: 999;
             opacity: 0;
+            pointer-events: none;
             transition: opacity 0.3s ease;
             display: flex;
             align-items: center;
@@ -5995,6 +6036,7 @@
 
     <!-- Toast -->
     <div class="toast" id="toast"></div>
+    <div id="jogosAvisosFixos" aria-live="polite"></div>
 
     <!-- Modal de Confirmação Customizado -->
     <div class="modal-overlay" id="modalConfirm" style="z-index:9999;">
@@ -9927,26 +9969,25 @@
         function showSection(section) {
             document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-            
-            document.getElementById(`section-${section}`).classList.add('active');
-            event.currentTarget.classList.add('active');
+            var secao = document.getElementById('section-' + section);
+            if (secao) secao.classList.add('active');
+            var botaoNav = document.getElementById('nav-' + section);
+            if (botaoNav) botaoNav.classList.add('active');
             document.body.classList.toggle('on-config', section === 'config');
-            if (typeof ajustarFixoBarAltura === 'function') ajustarFixoBarAltura();
+            try { if (typeof ajustarFixoBarAltura === 'function') ajustarFixoBarAltura(); } catch (e) {}
             if (section === 'config') window.scrollTo(0, 0);
-            
-            if (section === 'pedidos') loadPedidos();
-            if (section === 'agenda') iniciarAgendaPDV();
-            if (section === 'contatos') iniciarContatosPDV();
-            if (section === 'relatorios') updateStats();
-            if (section === 'config') {
-                renderCardapioList();
-                renderBebidasConfig();
-            }
-            if (section === 'custos') {
-                renderCustosFixos();
-                renderIngredientes();
-                renderFichas();
-                atualizarDashCustos();
+            // Render de uma aba com erro não pode travar a navegação:
+            // a aba já trocou; o erro fica no console para investigar.
+            var renders = {
+                pedidos: function() { loadPedidos(); },
+                agenda: function() { iniciarAgendaPDV(); },
+                contatos: function() { iniciarContatosPDV(); },
+                relatorios: function() { updateStats(); },
+                config: function() { renderCardapioList(); renderBebidasConfig(); },
+                custos: function() { renderCustosFixos(); renderIngredientes(); renderFichas(); atualizarDashCustos(); }
+            };
+            if (renders[section]) {
+                try { renders[section](); } catch (e) { console.error('Erro ao abrir a aba ' + section, e); }
             }
         }
 
@@ -10887,6 +10928,63 @@
             }
             return '';
         }
+        // Avisos dos jogos NÃO somem sozinhos: ficam empilhados
+        // (máx. 3) até o Bruno tocar em cada um. Vitória com
+        // código nunca sai por um aviso comum novo: ao passar do
+        // limite, sai o aviso comum mais antigo; se só houver
+        // vitórias, um aviso comum novo é descartado e uma
+        // vitória nova substitui a vitória mais antiga.
+        var avisosJogoFixosPDV = [];
+        var avisosJogoSeqPDV = 0;
+        function empilharAvisoJogoPDV(pilha, novo, limite) {
+            var lista = (pilha || []).slice();
+            lista.push(novo);
+            var max = limite || 3;
+            while (lista.length > max) {
+                var idxComum = -1;
+                for (var i = 0; i < lista.length; i++) {
+                    if (!lista[i].vitoria) { idxComum = i; break; }
+                }
+                if (idxComum >= 0) lista.splice(idxComum, 1);
+                else lista.shift();
+            }
+            return lista;
+        }
+        function renderAvisosJogoFixosPDV() {
+            var caixa = document.getElementById('jogosAvisosFixos');
+            if (!caixa) return;
+            caixa.innerHTML = '';
+            avisosJogoFixosPDV.forEach(function(aviso) {
+                var el = document.createElement('div');
+                el.className = 'jogo-aviso-fixo' + (aviso.vitoria ? ' vitoria' : '');
+                el.setAttribute('role', 'button');
+                el.title = 'Toque para fechar';
+                var texto = document.createElement('span');
+                texto.textContent = aviso.texto;
+                var dica = document.createElement('span');
+                dica.className = 'jogo-aviso-fechar';
+                dica.textContent = '✕ toque para fechar';
+                el.appendChild(texto);
+                el.appendChild(dica);
+                el.addEventListener('click', function(evento) {
+                    evento.preventDefault();
+                    evento.stopPropagation();
+                    avisosJogoFixosPDV = avisosJogoFixosPDV.filter(function(a) { return a.id !== aviso.id; });
+                    renderAvisosJogoFixosPDV();
+                });
+                caixa.appendChild(el);
+            });
+        }
+        function mostrarAvisoJogoPDV(texto, vitoria) {
+            if (!texto) return;
+            avisosJogoSeqPDV++;
+            avisosJogoFixosPDV = empilharAvisoJogoPDV(
+                avisosJogoFixosPDV,
+                { id: avisosJogoSeqPDV, texto: texto, vitoria: !!vitoria },
+                3
+            );
+            renderAvisosJogoFixosPDV();
+        }
         function decidirAvisoJogoPDV(cargaInicial, ev, agoraMs, ultimoBipEm, somLigado) {
             if (cargaInicial || !ev) return { avisar: false, bipar: false, bips: 0 };
             if (ev.tipo === 'resultado' && ev.ganhou) return { avisar: true, bipar: true, bips: 3 };
@@ -11021,7 +11119,7 @@
                             var ev = dados[id] || {};
                             var decisao = decidirAvisoJogoPDV(false, ev, agora, jogosUltimoBipEm, somPresencaLigadoPDV());
                             if (!decisao.avisar) return;
-                            showToast(textoAvisoJogoPDV(ev), (ev.tipo === 'resultado' && ev.ganhou) ? 'success' : undefined);
+                            mostrarAvisoJogoPDV(textoAvisoJogoPDV(ev), ev.tipo === 'resultado' && !!ev.ganhou);
                             if (decisao.bipar) {
                                 if (ev.tipo === 'jogando') jogosUltimoBipEm = agora;
                                 biparAlertaFirebase(decisao.bips === 1 ? 1 : undefined);
