@@ -1882,6 +1882,37 @@
             color: var(--primary);
             font-size: clamp(14px, 3.5vw, 16px);
         }
+
+        /* Preço com desconto no cardápio (cupom/convite — só exibição) */
+        .preco-original-riscado {
+            text-decoration: line-through;
+            opacity: 0.55;
+            font-weight: 600;
+            font-size: 0.88em;
+        }
+        .preco-com-desconto {
+            color: var(--success, #27AE60);
+            font-weight: 800;
+        }
+        .selo-desconto-preco {
+            display: inline-block;
+            background: var(--success, #27AE60);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 800;
+            line-height: 1;
+            padding: 3px 7px;
+            border-radius: 999px;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+        .cart-desconto-nota {
+            display: none;
+            color: var(--success, #27AE60);
+            font-size: 13px;
+            font-weight: 700;
+            margin: 6px 0;
+        }
         
         .btn-group {
             display: flex;
@@ -7065,7 +7096,7 @@
             <div class="combo-config-header">
                 <h2><i class="fas fa-fire"></i> Configurar Combo Família</h2>
                 <p>Monte seu combo perfeito! Escolha as opções abaixo:</p>
-                <div class="combo-price-tag">R$ 100,00</div>
+                <div class="combo-price-tag" data-preco-cardapio="1" data-preco-valor="100" data-preco-tipo="combo" data-preco-original="R%24%20100%2C00">R$ 100,00</div>
             </div>
             
             <!-- Passo 1: Quantidade de Sabores -->
@@ -7604,7 +7635,7 @@
                     </div>
                 </div>
                 <div class="combo-familia-banner-right">
-                    <div class="combo-familia-banner-price">
+                    <div class="combo-familia-banner-price" data-preco-cardapio="1" data-preco-valor="100" data-preco-tipo="combo" data-preco-original="%3Csmall%3ER%24%3C%2Fsmall%3E%3Cstrong%3E100%2C00%3C%2Fstrong%3E">
                         <small>R$</small>
                         <strong>100,00</strong>
                     </div>
@@ -7628,7 +7659,7 @@
                     <div class="promo-dia-text">
                         <strong>Pizza Grande 3 Sabores</strong>
                         <small>Escolha 3 sabores do cardápio que você quiser</small>
-                        <div class="promo-dia-price">
+                        <div class="promo-dia-price" data-preco-cardapio="1" data-preco-valor="75.9" data-preco-tipo="pizza" data-preco-original="%3Cspan%20class%3D%22currency%22%3ER%24%3C%2Fspan%3E%3Cspan%20class%3D%22amount%22%3E75%2C90%3C%2Fspan%3E">
                             <span class="currency">R$</span>
                             <span class="amount">75,90</span>
                         </div>
@@ -8039,6 +8070,7 @@
                 <i class="fas fa-info-circle"></i> Taxa de entrega: Consulte valor com nossos atendentes
             </div>
             <div id="upsellBordaInline"></div>
+            <div class="cart-desconto-nota" id="cartDescontoNota"></div>
             <div class="cart-total">
                 <span>Total:</span>
                 <span id="cartTotal">R$ 0,00</span>
@@ -10336,7 +10368,7 @@
             
             option.innerHTML = `
                 <span class="borda-name" style="${isCompact ? 'font-size: 12px;' : ''}">${borda.nome}</span>
-                <span class="borda-price" style="${isCompact ? 'font-size: 11px;' : ''}">${priceText}</span>
+                <span class="borda-price" style="${isCompact ? 'font-size: 11px;' : ''}">${htmlPrecoCardapio(borda.preco, 'borda', priceText)}</span>
             `;
             
             option.addEventListener('keypress', (e) => {
@@ -10516,7 +10548,7 @@
                 <div class="size-row">
                     <div class="size-info">
                         <span class="size-name">🍕 Média <small style="color: var(--text-muted); font-weight: 400;">(6 fatias)</small></span>
-                        <span class="size-price">${Utils.formatCurrency(item.preco)}</span>
+                        <span class="size-price">${htmlPrecoCardapio(item.preco, 'pizza')}</span>
                     </div>
                     <div class="btn-group">
                         <button class="btn-add-size" onclick="openModalWithSize(${item.id}, 'media', 'inteira')" aria-label="Adicionar pizza média inteira">
@@ -10530,7 +10562,7 @@
                 <div class="size-row">
                     <div class="size-info">
                         <span class="size-name">🍕 Grande <small style="color: var(--text-muted); font-weight: 400;">(8 fatias)</small></span>
-                        <span class="size-price">${Utils.formatCurrency(item.precoGrande)}</span>
+                        <span class="size-price">${htmlPrecoCardapio(item.precoGrande, 'pizza')}</span>
                     </div>
                     <div class="btn-group">
                         <button class="btn-add-size" onclick="openModalWithSize(${item.id}, 'grande', 'inteira')" aria-label="Adicionar pizza grande inteira">
@@ -10552,7 +10584,7 @@
         return `
             <div class="pizza-actions">
                 <div class="size-row" style="justify-content: space-between;">
-                    <span class="size-price">${Utils.formatCurrency(item.preco)}</span>
+                    <span class="size-price">${htmlPrecoCardapio(item.preco, item.categoria === 'bebidas' ? 'bebida' : 'pizza')}</span>
                     <button class="btn-add-size" onclick="addToCartSimple(${item.id})" aria-label="Adicionar ao carrinho">
                         <i class="fas fa-plus"></i> Adicionar
                     </button>
@@ -10602,10 +10634,9 @@
         document.getElementById('modalTitle').textContent = item.nome;
         
         const preco = tamanho === 'media' ? item.preco : item.precoGrande;
-        document.getElementById('modalPrice').innerHTML = `
-            ${Utils.formatCurrency(preco)} 
-            <span>(${tamanho === 'media' ? 'Média' : 'Grande'})</span>
-        `;
+        document.getElementById('modalPrice').innerHTML =
+            htmlPrecoCardapio(preco, 'pizza') +
+            ' <span>(' + (tamanho === 'media' ? 'Média' : 'Grande') + ')</span>';
         document.getElementById('modalDescription').textContent = item.descricao;
         document.getElementById('modalObs').value = '';
         
@@ -10654,14 +10685,15 @@
             maxFlavors === 3 ? 'Monte sua Pizza (até 3 sabores)' : 'Escolha 2 Sabores';
         
         if (maxFlavors === 3 && tamanho === 'grande') {
-            document.getElementById('modalFlavorSubtitle').textContent = 
-                `Grande 3 sabores: ${Utils.formatCurrency(CONFIG.precoTresSaboresGrande)} + borda`;
+            document.getElementById('modalFlavorSubtitle').innerHTML =
+                'Grande 3 sabores: ' + htmlPrecoCardapio(CONFIG.precoTresSaboresGrande, 'pizza') + ' + borda';
         } else {
             document.getElementById('modalFlavorSubtitle').textContent = 'Valor do Sabor maior + borda';
         }
         
-        document.getElementById('baseFlavorDisplay').textContent = 
-            `${baseItem.nome} - ${Utils.formatCurrency(tamanho === 'media' ? baseItem.preco : baseItem.precoGrande)}`;
+        document.getElementById('baseFlavorDisplay').innerHTML =
+            Utils.escapeHtml(baseItem.nome) + ' - ' +
+            htmlPrecoCardapio(tamanho === 'media' ? baseItem.preco : baseItem.precoGrande, 'pizza');
         
         document.getElementById('step1').className = 'flavor-step completed';
         document.getElementById('step2').className = 'flavor-step active';
@@ -10712,7 +10744,7 @@
             flavorCard.innerHTML = `
                 <h4>${pizza.nome}</h4>
                 <p>${pizza.descricao.substring(0, 60)}${pizza.descricao.length > 60 ? '...' : ''}</p>
-                <div class="price">${Utils.formatCurrency(price)}</div>
+                <div class="price">${htmlPrecoCardapio(price, 'pizza')}</div>
             `;
             
             flavorCard.addEventListener('keypress', (e) => {
@@ -10774,7 +10806,7 @@
         
         if (AppState.multiFlavorsState.tamanho === 'grande' && AppState.multiFlavorsState.maxFlavors === 3) {
             pizzaPrice = CONFIG.precoTresSaboresGrande;
-            calcHtml = `Pizza Grande 3 Sabores (preço fixo): ${Utils.formatCurrency(pizzaPrice)}<br>`;
+            calcHtml = `Pizza Grande 3 Sabores (preço fixo): ${htmlPrecoCardapio(pizzaPrice, 'pizza')}<br>`;
         } else {
             const basePrice = AppState.multiFlavorsState.tamanho === 'media' ? 
                 AppState.multiFlavorsState.baseItem.preco : AppState.multiFlavorsState.baseItem.precoGrande;
@@ -10793,16 +10825,16 @@
                 }
             }
             
-            calcHtml = `Pizza (sabor maior: ${highestFlavor}): ${Utils.formatCurrency(pizzaPrice)}<br>`;
+            calcHtml = `Pizza (sabor maior: ${highestFlavor}): ${htmlPrecoCardapio(pizzaPrice, 'pizza')}<br>`;
         }
         
         const bordaPrice = AppState.multiFlavorsState.borda.preco;
-        calcHtml += `Borda (${AppState.multiFlavorsState.borda.nome}): ${bordaPrice > 0 ? Utils.formatCurrency(bordaPrice) : 'Grátis'}<br>`;
+        calcHtml += `Borda (${AppState.multiFlavorsState.borda.nome}): ${bordaPrice > 0 ? htmlPrecoCardapio(bordaPrice, 'borda') : 'Grátis'}<br>`;
         
         const finalPrice = pizzaPrice + bordaPrice;
-        calcHtml += `<strong style="color: var(--success); font-size: 18px; margin-top: 8px; display: inline-block;">Total: ${Utils.formatCurrency(finalPrice)}</strong>`;
+        calcHtml += `<strong style="color: var(--success); font-size: 18px; margin-top: 8px; display: inline-block;">Total: ${htmlTotalComDescontoPreco(finalPrice, { pizza: pizzaPrice, borda: bordaPrice })}</strong>`;
         
-        document.getElementById('finalPrice').textContent = Utils.formatCurrency(finalPrice);
+        document.getElementById('finalPrice').innerHTML = htmlTotalComDescontoPreco(finalPrice, { pizza: pizzaPrice, borda: bordaPrice });
         document.getElementById('priceCalculation').innerHTML = calcHtml;
         
         const ruleText = AppState.multiFlavorsState.tamanho === 'grande' && AppState.multiFlavorsState.maxFlavors === 3
@@ -10948,7 +10980,7 @@
         document.getElementById('mpFlavorSlotsSection').style.display = 'none';
         document.getElementById('mpZeroInfoSection').style.display = 'none';
         document.getElementById('mpFlavorSlots').innerHTML = '';
-        document.getElementById('mpZeroPrecoBaseTexto').textContent = Utils.formatCurrency(CONFIG.precoBaseMontarDoZero);
+        document.getElementById('mpZeroPrecoBaseTexto').innerHTML = htmlPrecoCardapio(CONFIG.precoBaseMontarDoZero, 'pizza');
         document.getElementById('mpObs').value = '';
         document.getElementById('mpSummary').style.display = 'none';
         document.getElementById('mpBtnConfirmar').disabled = true;
@@ -10979,7 +11011,7 @@
         CARDAPIO.filter(item => item.categoria === 'bebidas').forEach(bebida => {
             const opt = document.createElement('option');
             opt.value = bebida.id;
-            opt.textContent = `${bebida.nome} - ${Utils.formatCurrency(bebida.preco)}`;
+            opt.textContent = `${bebida.nome} - ${textoPrecoOpcaoDesconto(bebida.preco, 'bebida')}`;
             select.appendChild(opt);
         });
     }
@@ -11132,7 +11164,7 @@
                 const preco = MontarPizzaState.tamanho === 'media' ? pizza.preco : pizza.precoGrande;
                 const opt = document.createElement('option');
                 opt.value = pizza.id;
-                opt.textContent = `${pizza.nome} - ${Utils.formatCurrency(preco)}`;
+                opt.textContent = `${pizza.nome} - ${textoPrecoOpcaoDesconto(preco, 'pizza')}`;
                 select.appendChild(opt);
             });
 
@@ -11160,7 +11192,7 @@
         if (modo === 'zero') {
             // Modo "Montar do Zero": preço inicial fixo de preparo + tudo que o cliente adicionar
             pizzaPrice = CONFIG.precoBaseMontarDoZero;
-            calcLinhas.push(`Pizza Montada do Zero (massa + molho): ${Utils.formatCurrency(pizzaPrice)}`);
+            calcLinhas.push(`Pizza Montada do Zero (massa + molho): ${htmlPrecoCardapio(pizzaPrice, 'pizza')}`);
             completo = !!MontarPizzaState.tamanho;
         } else if (modo === 'sabores') {
             saboresEscolhidos = MontarPizzaState.sabores.slice(0, MontarPizzaState.qtdSabores || 0).filter(Boolean);
@@ -11168,7 +11200,7 @@
             if (MontarPizzaState.tamanho && saboresEscolhidos.length === (MontarPizzaState.qtdSabores || 0) && saboresEscolhidos.length > 0) {
                 if (MontarPizzaState.tamanho === 'grande' && MontarPizzaState.qtdSabores === 3) {
                     pizzaPrice = CONFIG.precoTresSaboresGrande;
-                    calcLinhas.push(`Pizza Grande 3 Sabores (preço fixo): ${Utils.formatCurrency(pizzaPrice)}`);
+                    calcLinhas.push(`Pizza Grande 3 Sabores (preço fixo): ${htmlPrecoCardapio(pizzaPrice, 'pizza')}`);
                 } else {
                     let maior = saboresEscolhidos[0];
                     let maiorPreco = MontarPizzaState.tamanho === 'media' ? maior.preco : maior.precoGrande;
@@ -11179,7 +11211,7 @@
                     });
 
                     pizzaPrice = maiorPreco;
-                    calcLinhas.push(`Pizza (sabor maior: ${maior.nome}): ${Utils.formatCurrency(pizzaPrice)}`);
+                    calcLinhas.push(`Pizza (sabor maior: ${maior.nome}): ${htmlPrecoCardapio(pizzaPrice, 'pizza')}`);
                 }
                 completo = true;
             }
@@ -11189,12 +11221,12 @@
         const adicionaisTotal = getAdicionaisPrecoTotal();
 
         if (adicionaisAtuais.length > 0) {
-            calcLinhas.push(`Adicionais: ${Utils.formatCurrency(adicionaisTotal)}`);
+            calcLinhas.push(`Adicionais: ${htmlPrecoCardapio(adicionaisTotal, 'adicional')}`);
         }
 
         const bordaPrice = MontarPizzaState.borda ? MontarPizzaState.borda.preco : 0;
         if (bordaPrice > 0) {
-            calcLinhas.push(`Borda (${MontarPizzaState.borda.nome}): ${Utils.formatCurrency(bordaPrice)}`);
+            calcLinhas.push(`Borda (${MontarPizzaState.borda.nome}): ${htmlPrecoCardapio(bordaPrice, 'borda')}`);
         }
 
         let bebida = null;
@@ -11203,7 +11235,7 @@
             bebida = CARDAPIO.find(b => b.id === parseInt(MontarPizzaState.bebidaId, 10));
             if (bebida) {
                 bebidaPrice = bebida.preco;
-                calcLinhas.push(`Bebida (${bebida.nome}): ${Utils.formatCurrency(bebidaPrice)}`);
+                calcLinhas.push(`Bebida (${bebida.nome}): ${htmlPrecoCardapio(bebidaPrice, 'bebida')}`);
             }
         }
 
@@ -11229,7 +11261,7 @@
             return;
         }
 
-        document.getElementById('mpFinalPrice').textContent = Utils.formatCurrency(resultado.total);
+        document.getElementById('mpFinalPrice').innerHTML = htmlTotalComDescontoPreco(resultado.total, { pizza: resultado.pizzaPrice, adicional: resultado.adicionaisTotal, borda: resultado.bordaPrice, bebida: resultado.bebidaPrice });
 
         let html = resultado.calcLinhas.join('<br>');
         if (resultado.adicionaisAtuais.length > 0) {
@@ -11240,7 +11272,7 @@
                 }).join(' • ') +
                 '</small>';
         }
-        html += `<br><strong style="color: var(--success); font-size: 18px; margin-top: 6px; display: inline-block;">Total: ${Utils.formatCurrency(resultado.total)}</strong>`;
+        html += `<br><strong style="color: var(--success); font-size: 18px; margin-top: 6px; display: inline-block;">Total: ${htmlTotalComDescontoPreco(resultado.total, { pizza: resultado.pizzaPrice, adicional: resultado.adicionaisTotal, borda: resultado.bordaPrice, bebida: resultado.bebidaPrice })}</strong>`;
 
         document.getElementById('mpPriceCalculation').innerHTML = html;
         summary.style.display = 'block';
@@ -11469,8 +11501,7 @@
             cartItems.appendChild(cartItem);
         });
         
-        const total = AppState.cart.reduce((sum, item) => sum + (item.preco * item.qty), 0);
-        document.getElementById('cartTotal').textContent = Utils.formatCurrency(total);
+        atualizarTotalCarrinhoDesconto();
         
         // Atualizar notificação de fidelidade no carrinho
         updateFidelityCartNotice();
@@ -11491,7 +11522,7 @@
 
         let bordaHtml = '';
         if (item.borda && item.borda !== 'Sem Borda Recheada') {
-            bordaHtml = `<div class="cart-item-borda"><i class="fas fa-cheese"></i> ${item.borda} ${item.bordaPreco > 0 ? `(+ ${Utils.formatCurrency(item.bordaPreco)})` : ''}</div>`;
+            bordaHtml = `<div class="cart-item-borda"><i class="fas fa-cheese"></i> ${item.borda} ${item.bordaPreco > 0 ? htmlPrecoCardapio(item.bordaPreco, 'borda', '(+ ' + Utils.formatCurrency(item.bordaPreco) + ')') : ''}</div>`;
         }
         
         let precoFixoHtml = '';
@@ -11523,7 +11554,7 @@
                 ${item.tamanho ? `<div class="cart-item-size"><i class="fas fa-ruler"></i> ${item.tamanho}</div>` : ''}
                 ${bordaHtml}
                 ${precoFixoHtml}
-                <div class="cart-item-price">${Utils.formatCurrency(item.preco * item.qty)}</div>
+                <div class="cart-item-price">${htmlPrecoLinhaCarrinho(item)}</div>
                 ${item.obs ? `<small style="color: var(--text-muted); display: block; margin-top: 8px; font-size: 12px;"><i class="fas fa-comment"></i> ${Utils.escapeHtml(item.obs)}</small>` : ''}
                 <div class="cart-item-actions">
                     <button class="qty-btn" onclick="updateQty(${index}, -1)" aria-label="Diminuir quantidade"><i class="fas fa-minus"></i></button>
@@ -13734,6 +13765,241 @@
         return base + '?convite=' + encodeURIComponent(codigo);
     }
 
+
+    // ==========================================
+    // PREÇO COM DESCONTO NO CARDÁPIO (só exibição)
+    // O cliente com benefício vê no cardápio/configurador/carrinho
+    // o preço já com desconto (original riscado + selo). Isto NÃO
+    // muda a matemática: o desconto continua calculado uma única
+    // vez no fechamento (recalcularTotalPedidoConvite), sobre a
+    // mesma base de sempre. Sem benefício, tudo como antes.
+    // Benefício exibido: cupom aplicado manda; sem cupom, vale o
+    // crédito de convite disponível (programa ativo, percentual
+    // do crédito mais antigo — o mesmo que o checkout usa).
+    // Elegibilidade espelha a base real de cada desconto:
+    //  - cupom: subtotal de TODOS os itens (pizza, combo, bebida,
+    //    borda e adicionais; taxa de entrega fora);
+    //  - convite: só pizzas e combo pelo preço cheio (borda e
+    //    bebida fora; adicionais dentro do preço da pizza entram).
+    // ==========================================
+    function beneficioPrecoCardapio() {
+        try {
+            if (typeof cupomAplicadoValido === 'function' && cupomAplicadoValido()) {
+                var pc = Number(CONFIG.cupomDesconto);
+                if (isFinite(pc) && pc > 0 && pc < 1) return { origem: 'cupom', percentual: pc };
+            }
+            if (CONFIG.conviteAtivo && Array.isArray(creditosConviteCliente) && creditosConviteCliente.length) {
+                var p = Number(creditosConviteCliente[0].percentual);
+                if (isFinite(p) && p > 0 && p <= 0.90) return { origem: 'convite', percentual: p };
+            }
+        } catch (e) {}
+        return null;
+    }
+
+    function tipoElegivelDescontoPreco(tipo, beneficio) {
+        if (!beneficio) return false;
+        if (beneficio.origem === 'cupom') return true;
+        return tipo === 'pizza' || tipo === 'combo' || tipo === 'adicional';
+    }
+
+    function valorComDescontoPreco(preco, percentual) {
+        return Math.round((Number(preco) || 0) * (1 - percentual) * 100) / 100;
+    }
+
+    function percentualDescontoPrecoTexto(percentual) {
+        return Math.round(percentual * 100) + '%';
+    }
+
+    function seloDescontoPrecoHtml(beneficio) {
+        return '<span class="selo-desconto-preco">' + (beneficio.origem === 'cupom' ? '🎟️' : '🎁') +
+            ' -' + percentualDescontoPrecoTexto(beneficio.percentual) + '</span>';
+    }
+
+    // Conteúdo de um preço: sem benefício/elegibilidade devolve o
+    // HTML original intacto; com benefício, riscado + novo + selo.
+    function conteudoPrecoDescontoHtml(preco, tipo, htmlOriginal) {
+        var valor = Number(preco) || 0;
+        var beneficio = beneficioPrecoCardapio();
+        if (!beneficio || !(valor > 0) || !tipoElegivelDescontoPreco(tipo, beneficio)) return htmlOriginal;
+        var novo = valorComDescontoPreco(valor, beneficio.percentual);
+        if (!(novo < valor)) return htmlOriginal;
+        return '<span class="preco-original-riscado">' + Utils.formatCurrency(valor) + '</span> ' +
+            '<span class="preco-com-desconto">' + Utils.formatCurrency(novo) + '</span> ' +
+            seloDescontoPrecoHtml(beneficio);
+    }
+
+    // Preço marcado: guarda valor/tipo/original para a atualização
+    // no lugar (sem re-renderizar cardápio nem fechar modal).
+    function htmlPrecoCardapio(preco, tipo, htmlOriginal) {
+        var original = (htmlOriginal !== undefined && htmlOriginal !== null)
+            ? String(htmlOriginal) : Utils.formatCurrency(Number(preco) || 0);
+        return '<span data-preco-cardapio="1" data-preco-valor="' + (Number(preco) || 0) +
+            '" data-preco-tipo="' + tipo + '" data-preco-original="' + encodeURIComponent(original) + '">' +
+            conteudoPrecoDescontoHtml(preco, tipo, original) + '</span>';
+    }
+
+    // Para <option> (texto puro, sem HTML): "R$ 50,00 → R$ 35,00 (🎁 -30%)"
+    function textoPrecoOpcaoDesconto(preco, tipo) {
+        var valor = Number(preco) || 0;
+        var beneficio = beneficioPrecoCardapio();
+        if (!beneficio || !(valor > 0) || !tipoElegivelDescontoPreco(tipo, beneficio)) {
+            return Utils.formatCurrency(valor);
+        }
+        var novo = valorComDescontoPreco(valor, beneficio.percentual);
+        if (!(novo < valor)) return Utils.formatCurrency(valor);
+        return Utils.formatCurrency(valor) + ' → ' + Utils.formatCurrency(novo) +
+            ' (' + (beneficio.origem === 'cupom' ? '🎟️' : '🎁') + ' -' +
+            percentualDescontoPrecoTexto(beneficio.percentual) + ')';
+    }
+
+    // Base elegível de um total de configurador, por partes.
+    function baseElegivelDescontoPreco(partes) {
+        var beneficio = beneficioPrecoCardapio();
+        if (!beneficio || !partes) return 0;
+        if (beneficio.origem === 'cupom') {
+            return (Number(partes.pizza) || 0) + (Number(partes.combo) || 0) +
+                (Number(partes.adicional) || 0) + (Number(partes.borda) || 0) +
+                (Number(partes.bebida) || 0);
+        }
+        return (Number(partes.pizza) || 0) + (Number(partes.combo) || 0) +
+            (Number(partes.adicional) || 0);
+    }
+
+    // Total de configurador com desconto só na parte elegível
+    // (ex.: crédito desconta a pizza, a borda continua cheia).
+    function htmlTotalComDescontoPreco(total, partes) {
+        var valor = Number(total) || 0;
+        var beneficio = beneficioPrecoCardapio();
+        var base = baseElegivelDescontoPreco(partes);
+        if (!beneficio || !(valor > 0) || !(base > 0)) return Utils.formatCurrency(valor);
+        var desconto = Math.round(base * beneficio.percentual * 100) / 100;
+        var novo = Math.max(0, Math.round((valor - desconto) * 100) / 100);
+        if (!(desconto > 0) || !(novo < valor)) return Utils.formatCurrency(valor);
+        return '<span class="preco-original-riscado">' + Utils.formatCurrency(valor) + '</span> ' +
+            '<span class="preco-com-desconto">' + Utils.formatCurrency(novo) + '</span> ' +
+            seloDescontoPrecoHtml(beneficio);
+    }
+
+    function tipoItemDescontoPreco(item) {
+        if (!item) return 'pizza';
+        if (item.isPromo || item.promo) return 'combo';
+        if (item.isBordaUpsell) return 'borda';
+        if (item.categoria === 'bebidas') return 'bebida';
+        if (typeof itemEhPizzaContato === 'function' && !itemEhPizzaContato(item)) {
+            var nome = (typeof textoSemAcentoContato === 'function')
+                ? textoSemAcentoContato(item.nome || '') : String(item.nome || '').toLowerCase();
+            return /^borda\b/.test(nome) ? 'borda' : 'bebida';
+        }
+        return 'pizza';
+    }
+
+    // Linha do carrinho: desconto só na parte elegível da linha
+    // (crédito: preço da pizza sem a borda, igual à base real).
+    function htmlPrecoLinhaCarrinho(item) {
+        var preco = Number(item && item.preco) || 0;
+        var qty = parseInt(item && item.qty, 10);
+        if (!isFinite(qty) || qty <= 0) qty = 1;
+        var totalLinha = Math.round(preco * qty * 100) / 100;
+        var beneficio = beneficioPrecoCardapio();
+        if (!beneficio || !(totalLinha > 0)) return Utils.formatCurrency(totalLinha);
+        var tipo = tipoItemDescontoPreco(item);
+        if (!tipoElegivelDescontoPreco(tipo, beneficio)) return Utils.formatCurrency(totalLinha);
+        var baseUnit = beneficio.origem === 'cupom'
+            ? preco
+            : Math.max(0, preco - ((item.isPromo || item.promo) ? 0 : (Number(item.bordaPreco) || 0)));
+        var desconto = Math.round(baseUnit * qty * beneficio.percentual * 100) / 100;
+        var novo = Math.max(0, Math.round((totalLinha - desconto) * 100) / 100);
+        if (!(desconto > 0) || !(novo < totalLinha)) return Utils.formatCurrency(totalLinha);
+        return '<span class="preco-original-riscado">' + Utils.formatCurrency(totalLinha) + '</span> ' +
+            '<span class="preco-com-desconto">' + Utils.formatCurrency(novo) + '</span> ' +
+            seloDescontoPrecoHtml(beneficio);
+    }
+
+    // Total do carrinho espelhando o fechamento: cupom sobre o
+    // subtotal inteiro; crédito via calcularDescontoConvite.
+    function totalCarrinhoExibicaoDesconto() {
+        var itens = (typeof AppState !== 'undefined' && Array.isArray(AppState.cart)) ? AppState.cart : [];
+        var subtotal = Math.round(itens.reduce(function(soma, item) {
+            return soma + ((Number(item.preco) || 0) * (parseInt(item.qty, 10) || 1));
+        }, 0) * 100) / 100;
+        var beneficio = beneficioPrecoCardapio();
+        if (!beneficio || !(subtotal > 0)) {
+            return { subtotal: subtotal, desconto: 0, total: subtotal, beneficio: null };
+        }
+        var desconto = beneficio.origem === 'cupom'
+            ? Math.round(subtotal * beneficio.percentual * 100) / 100
+            : calcularDescontoConvite(itens, beneficio.percentual);
+        return {
+            subtotal: subtotal,
+            desconto: desconto,
+            total: Math.max(0, Math.round((subtotal - desconto) * 100) / 100),
+            beneficio: desconto > 0 ? beneficio : null
+        };
+    }
+
+    function atualizarTotalCarrinhoDesconto() {
+        var el = document.getElementById('cartTotal');
+        if (!el) return;
+        var r = totalCarrinhoExibicaoDesconto();
+        var nota = document.getElementById('cartDescontoNota');
+        if (!r.beneficio) {
+            el.textContent = Utils.formatCurrency(r.subtotal);
+            if (nota) nota.style.display = 'none';
+            return;
+        }
+        el.innerHTML = '<span class="preco-original-riscado">' + Utils.formatCurrency(r.subtotal) + '</span> ' +
+            '<span class="preco-com-desconto">' + Utils.formatCurrency(r.total) + '</span>';
+        if (nota) {
+            nota.textContent = (r.beneficio.origem === 'cupom'
+                ? '🎟️ Cupom de ' + percentualDescontoPrecoTexto(r.beneficio.percentual) + ' aplicado'
+                : '🎁 Desconto de convite de ' + percentualDescontoPrecoTexto(r.beneficio.percentual) +
+                    ' nas pizzas — toque em "Usar neste pedido" ao finalizar') +
+                ' (-' + Utils.formatCurrency(r.desconto) + ')';
+            nota.style.display = 'block';
+        }
+    }
+
+    // Atualiza todos os preços marcados no lugar, sem re-renderizar
+    // o cardápio (preserva busca/rolagem) e sem fechar modal aberto.
+    var _assinaturaBeneficioPreco = null;
+    function atualizarPrecosDescontoCardapio() {
+        try {
+            document.querySelectorAll('[data-preco-cardapio]').forEach(function(el) {
+                var preco = parseFloat(el.getAttribute('data-preco-valor')) || 0;
+                var tipo = el.getAttribute('data-preco-tipo') || 'pizza';
+                var original = '';
+                try { original = decodeURIComponent(el.getAttribute('data-preco-original') || ''); } catch (e) {}
+                el.innerHTML = conteudoPrecoDescontoHtml(preco, tipo, original);
+            });
+            var beneficio = beneficioPrecoCardapio();
+            var assinatura = beneficio ? beneficio.origem + '|' + beneficio.percentual : '';
+            if (assinatura !== _assinaturaBeneficioPreco) {
+                _assinaturaBeneficioPreco = assinatura;
+                if (typeof AppState !== 'undefined' && AppState.cart && AppState.cart.length &&
+                        document.getElementById('cartItems') && typeof renderCart === 'function') {
+                    renderCart();
+                }
+            }
+            atualizarTotalCarrinhoDesconto();
+            var modalMulti = document.getElementById('multiFlavorsModal');
+            if (modalMulti && modalMulti.classList.contains('active') &&
+                    AppState.multiFlavorsState && AppState.multiFlavorsState.secondFlavor &&
+                    typeof updateMultiFlavorsPrice === 'function') {
+                updateMultiFlavorsPrice();
+            }
+            var modalSimples = document.getElementById('productModal');
+            if (modalSimples && modalSimples.classList.contains('active') &&
+                    AppState.currentModalItem && typeof pizzaResumoSimple === 'function') {
+                pizzaResumoSimple();
+            }
+            var modalMontar = document.getElementById('montarPizzaModal');
+            if (modalMontar && modalMontar.classList.contains('active') &&
+                    typeof mpAtualizarPreco === 'function') {
+                mpAtualizarPreco();
+            }
+        } catch (e) {}
+    }
+
     function atualizarConviteUI() {
         var pct = percentualConviteTexto(CONFIG.convitePercentual);
         document.querySelectorAll('.convite-percentual-texto').forEach(function(el) { el.textContent = pct; });
@@ -13754,6 +14020,7 @@
         }
         atualizarBannerCreditoConvite();
         atualizarCaixaCreditoConvite();
+        atualizarPrecosDescontoCardapio();
     }
 
     function atualizarBannerCreditoConvite() {
@@ -14260,6 +14527,7 @@
                 renderResumoTotais();
             }
         }
+        atualizarPrecosDescontoCardapio();
     }
 
     function aplicarCupom(codigo) {
@@ -14462,7 +14730,7 @@
                     </div>
                     <div class="adicional-total-price">
                         <div class="price-label">Total</div>
-                        <div class="price-value" id="preco-${adicional.id}">${Utils.formatCurrency(precoCalculado)}</div>
+                        <div class="price-value" id="preco-${adicional.id}">${htmlPrecoCardapio(precoCalculado, 'adicional')}</div>
                     </div>
                 </div>
                 <div class="adicional-controls">
@@ -14515,7 +14783,7 @@
         const precoCalculado = calcularPrecoAdicional(adicional, quantidade);
         const precoEl = document.getElementById(`preco-${adicionalId}`);
         if (precoEl) {
-            precoEl.textContent = Utils.formatCurrency(precoCalculado);
+            precoEl.innerHTML = htmlPrecoCardapio(precoCalculado, 'adicional');
         }
 
         // Atualizar estado visual do item
@@ -14583,14 +14851,14 @@
             html += `
                 <div class="adicionais-resumo-item">
                     <span><strong>${adicional.icon} ${adicional.nome}</strong> - ${adicional.quantidade}${unidade}</span>
-                    <span>${Utils.formatCurrency(adicional.precoTotal)}</span>
+                    <span>${htmlPrecoCardapio(adicional.precoTotal, 'adicional')}</span>
                 </div>
             `;
             total += adicional.precoTotal;
         });
 
         resumoItems.innerHTML = html;
-        resumoTotal.textContent = Utils.formatCurrency(total);
+        resumoTotal.innerHTML = htmlPrecoCardapio(total, 'adicional');
     }
 
     function confirmAdicionais() {
@@ -15971,7 +16239,7 @@ function closeLastOrdersModal() {
                     <i class="fas fa-check check-icon"></i>
                     <div class="upsell-borda-card-emoji">${emoji}</div>
                     <div class="upsell-borda-card-nome">${borda.nome}</div>
-                    <div class="upsell-borda-card-preco">+${Utils.formatCurrency(borda.preco)}</div>
+                    <div class="upsell-borda-card-preco">${htmlPrecoCardapio(borda.preco, 'borda', '+' + Utils.formatCurrency(borda.preco))}</div>
                 </div>
             `;
         });
@@ -16344,7 +16612,7 @@ function closeLastOrdersModal() {
             CARDAPIO.filter(item => item.categoria === 'bebidas').forEach(bebida => {
                 const opt = document.createElement('option');
                 opt.value = bebida.id;
-                opt.textContent = `${bebida.nome} - ${Utils.formatCurrency(bebida.preco)}`;
+                opt.textContent = `${bebida.nome} - ${textoPrecoOpcaoDesconto(bebida.preco, 'bebida')}`;
                 select.appendChild(opt);
             });
         });
@@ -16473,7 +16741,7 @@ function closeLastOrdersModal() {
         let total = 0;
 
         if (adicionais.length > 0) {
-            html += `Adicionais: ${Utils.formatCurrency(adicionaisTotal)}<br>`;
+            html += `Adicionais: ${htmlPrecoCardapio(adicionaisTotal, 'adicional')}<br>`;
             html += '<small style="opacity:0.85;">' + adicionais.map(a => {
                 const unidade = a.tipo === 'kg' ? 'g' : (a.tipo === 'unidade' ? 'un' : 'x');
                 return `${a.icon} ${a.nome} (${a.quantidade}${unidade})`;
@@ -16485,7 +16753,7 @@ function closeLastOrdersModal() {
         if (sel && sel.value) {
             const bebida = CARDAPIO.find(i => String(i.id) === String(sel.value) && i.categoria === 'bebidas');
             if (bebida) {
-                html += `Bebida (${bebida.nome}): ${Utils.formatCurrency(bebida.preco)}<br>`;
+                html += `Bebida (${bebida.nome}): ${htmlPrecoCardapio(bebida.preco, 'bebida')}<br>`;
                 total += bebida.preco;
             }
         }
@@ -16495,7 +16763,7 @@ function closeLastOrdersModal() {
             desconto = PromoDesconto.valorDesconto;
             html += `<span class="mp-linha-desconto">🎉 Desconto entrega: -${Utils.formatCurrency(desconto)}</span><br>`;
         }
-        return { html, total, desconto };
+        return { html, total, desconto, adicionaisTotal, bebidaTotal: total - adicionaisTotal };
     }
 
     function pizzaResumoSimple() {
@@ -16509,15 +16777,15 @@ function closeLastOrdersModal() {
         const tipoTxt = item.tipo === 'inteira' ? 'Inteira' : 'Meia';
         const borda = AppState.selectedBordaSimple || BORDAS[0];
 
-        let calc = `Pizza (${item.nome} - ${tamanhoTxt} ${tipoTxt}): ${Utils.formatCurrency(base)}<br>`;
-        calc += `Borda (${borda.nome}): ${borda.preco > 0 ? Utils.formatCurrency(borda.preco) : 'Grátis'}<br>`;
+        let calc = `Pizza (${item.nome} - ${tamanhoTxt} ${tipoTxt}): ${htmlPrecoCardapio(base, 'pizza')}<br>`;
+        calc += `Borda (${borda.nome}): ${borda.preco > 0 ? htmlPrecoCardapio(borda.preco, 'borda') : 'Grátis'}<br>`;
         const extras = pizzaLinhasExtras('bebidaSelectSimple');
         calc += extras.html;
 
         const total = Math.max(0, base + borda.preco + extras.total - extras.desconto);
-        calc += `<strong style="color: var(--success); font-size: 18px; margin-top: 8px; display: inline-block;">Total: ${Utils.formatCurrency(total)}</strong>`;
+        calc += `<strong style="color: var(--success); font-size: 18px; margin-top: 8px; display: inline-block;">Total: ${htmlTotalComDescontoPreco(total, { pizza: base, adicional: extras.adicionaisTotal, borda: borda.preco, bebida: extras.bebidaTotal })}</strong>`;
 
-        document.getElementById('simpleFinalPrice').textContent = Utils.formatCurrency(total);
+        document.getElementById('simpleFinalPrice').innerHTML = htmlTotalComDescontoPreco(total, { pizza: base, adicional: extras.adicionaisTotal, borda: borda.preco, bebida: extras.bebidaTotal });
         document.getElementById('simpleCalculation').innerHTML = calc;
         box.style.display = 'block';
     }
@@ -16542,9 +16810,9 @@ function closeLastOrdersModal() {
         const calcEl = document.getElementById('priceCalculation');
         let linhas = calcEl.innerHTML.replace(/<strong[^>]*>Total:[\s\S]*?<\/strong>/, '');
         linhas += extras.html;
-        linhas += `<strong style="color: var(--success); font-size: 18px; margin-top: 8px; display: inline-block;">Total: ${Utils.formatCurrency(total)}</strong>`;
+        linhas += `<strong style="color: var(--success); font-size: 18px; margin-top: 8px; display: inline-block;">Total: ${htmlTotalComDescontoPreco(total, { pizza: pizzaPrice, adicional: extras.adicionaisTotal, borda: bordaPrice, bebida: extras.bebidaTotal })}</strong>`;
         calcEl.innerHTML = linhas;
-        document.getElementById('finalPrice').textContent = Utils.formatCurrency(total);
+        document.getElementById('finalPrice').innerHTML = htmlTotalComDescontoPreco(total, { pizza: pizzaPrice, adicional: extras.adicionaisTotal, borda: bordaPrice, bebida: extras.bebidaTotal });
 
         const rule = document.getElementById('priceRule');
         if (rule && !/adicionais|bebida/i.test(rule.textContent)) {
