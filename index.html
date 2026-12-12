@@ -20984,7 +20984,9 @@ function closeLastOrdersModal() {
     var voz = {
         aberto: false,
         som: true,
-        etapa: 'pedido', // pedido | tamanho | bebidaTamanho | borda | mais | resumo
+        etapa: 'pedido', // pedido | tamanho | bebidaTamanho | borda | mais | resumo | retirar | removerEscolha | removerTudo
+        pendenteRemocao: null, // candidatos quando a retirada é ambígua
+        ultimaRemocao: null,   // foto p/ desfazer falando "volta"
         pizzas: [],      // {qty, tamanho, sabores:[item], borda:{id,nome,preco}|null, bordaDefinida:bool, obs}
         bebidas: [],     // {qty, item}
         pendenteTamanho: null,   // pizza aguardando tamanho
@@ -21069,6 +21071,10 @@ function closeLastOrdersModal() {
         if (/california/.test(base)) { add('california'); }
         if (/lanca chamas/.test(base)) { add('lanca chama'); }
         if (/chita gostosa/.test(base)) { add('chita gostosa'); }
+        // Plural falado: "duas calabresas grandes", "todas as portuguesas".
+        Object.keys(set).slice().forEach(function (a) {
+            if (/[aeiou]$/.test(a)) add(a + 's');
+        });
         return Object.keys(set);
     }
     function vozMarcaBebida(item) {
@@ -21553,6 +21559,8 @@ function closeLastOrdersModal() {
             voz.ouvindoAte = Date.now() + 45000;
             var curta = { borda: 'Pode falar a borda.', tamanho: 'Pode falar o tamanho.',
                 bebidaTamanho: 'Pode falar o tamanho.', mais: 'Pode falar.',
+                retirar: 'Pode falar o que quer retirar.', removerEscolha: 'Fale primeira ou segunda.',
+                removerTudo: 'Fale sim ou não.',
                 resumo: 'Fale sim ou não.' }[voz.etapa] || 'Pode falar seu pedido.';
             vozFalar(curta, true, false, true);
         } else {
@@ -21634,13 +21642,414 @@ function closeLastOrdersModal() {
         return linhas.join(falado ? '. ' : '\n');
     }
 
+
+    // ---------- remoção por voz (carrinho inteiro + itens do fluxo) ----------
+    function vozClone(obj) {
+        return JSON.parse(JSON.stringify(obj == null ? null : obj));
+    }
+    function vozTotalCarrinho() {
+        var total = 0;
+        try {
+            (AppState.cart || []).forEach(function (i) { total += (i.preco || 0) * (i.qty || 1); });
+        } catch (e) {}
+        return total;
+    }
+    function vozTotalGeral() {
+        return vozTotalStaged() + vozTotalCarrinho();
+    }
+    function vozDescricaoEntrada(entrada, qty, falado) {
+        qty = qty == null ? entrada.qty : qty;
+        if (entrada.fonte === 'vozPizza' || entrada.fonte === 'vozPendente') {
+            var p = vozClone(entrada.pizzaObj);
+            p.qty = qty;
+            // Objetos clonados perdem referência, mas descrição só lê campos.
+            p.sabores = entrada.pizzaObj.sabores;
+            p.borda = entrada.pizzaObj.borda;
+            return vozDescricaoPizza(p, falado);
+        }
+        if (entrada.fonte === 'vozBebida') {
+            return qty + 'x ' + entrada.item.nome + ' — ' +
+                (falado ? vozDinheiroFalado((entrada.item.preco || 0) * qty) : vozDinheiro((entrada.item.preco || 0) * qty));
+        }
+        var item = entrada.item;
+        var valor = (item.preco || 0) * qty;
+        var txt;
+        if (entrada.sabores.length) {
+            var tam = entrada.tamanho === 'media' ? 'Média' : (entrada.tamanho === 'grande' ? 'Grande' : '');
+            var nomes = entrada.saboresNomes.slice();
+            var saboresTxt = nomes.join(' / ');
+            if (falado && nomes.length === 2) saboresTxt = 'metade ' + nomes[0] + ', metade ' + nomes[1];
+            txt = qty + (qty > 1 ? ' Pizzas ' : ' Pizza ') + (tam ? tam + ': ' : '') + saboresTxt;
+            if (entrada.bordaNome && !/sem borda/.test(vozNorm(entrada.bordaNome))) {
+                txt += (falado ? ', com ' : ' + ') + entrada.bordaNome + (qty > 1 ? (falado ? ' em todas' : ' (em todas)') : '');
+            } else if (entrada.pizza) {
+                txt += falado ? ', sem borda' : ' (sem borda)';
+            }
+        } else {
+            txt = qty + 'x ' + String(item.nome || 'Item').replace(/^[^\wÀ-ÿ]+/, '');
+            if (entrada.bordaNome && !/sem borda/.test(vozNorm(entrada.bordaNome))) {
+                txt += (falado ? ', com ' : ' + ') + entrada.bordaNome;
+            }
+        }
+        return txt + ' — ' + (falado ? vozDinheiroFalado(valor) : vozDinheiro(valor));
+    }
+    function vozEntradasRemocao() {
+        var entradas = [];
+        try {
+            (AppState.cart || []).forEach(function (item, indice) {
+                var saboresNomes = [];
+                if (Array.isArray(item.flavors) && item.flavors.length) saboresNomes = item.flavors.slice();
+                else if (item.comboDetails && Array.isArray(item.comboDetails.sabores)) saboresNomes = item.comboDetails.sabores.slice();
+                else {
+                    var nomeBase = String(item.nome || '').replace(/\s*\(.*$/, '');
+                    var saborMenu = vozPizzasCardapio().filter(function (p) { return vozNorm(p.nome) === vozNorm(nomeBase); })[0];
+                    if (saborMenu) saboresNomes = [saborMenu.nome];
+                }
+                var tamanho = /media/.test(vozNorm(item.tamanho || item.nome)) ? 'media'
+                    : (/grande/.test(vozNorm(item.tamanho || item.nome)) ? 'grande' : '');
+                var bordaNome = item.borda || (item.comboDetails && item.comboDetails.borda ? 'Borda de ' + item.comboDetails.borda : '');
+                var marca = vozMarcaBebida(item);
+                var bebida = item.categoria === 'bebidas' ||
+                    (!saboresNomes.length && !item.tamanho && /^(coca|guarana|fanta|sprite)$/.test(marca) &&
+                     /(2l|1 5l|600ml|lata)/.test(vozNorm(item.nome)));
+                entradas.push({
+                    fonte: 'carrinho', indice: indice, item: item,
+                    qty: item.qty || 1, precoUnit: item.preco || 0,
+                    saboresNomes: saboresNomes,
+                    sabores: saboresNomes.map(vozNorm),
+                    tamanho: tamanho, bordaNome: bordaNome,
+                    pizza: !!(saboresNomes.length || item.tamanho || item.isMultiFlavors || item.isMontarPizza || item.isPromo),
+                    bebida: !!bebida, marca: bebida ? marca : '',
+                    tamanhoBebida: bebida ? vozTamanhoBebida(item) : '',
+                    nomeNorm: vozNorm(item.nome)
+                });
+            });
+        } catch (e) {}
+        voz.pizzas.forEach(function (p) {
+            entradas.push({
+                fonte: 'vozPizza', pizzaObj: p, qty: p.qty,
+                precoUnit: vozPrecoPizza(p.tamanho, p.sabores) + ((p.borda && p.borda.preco) || 0),
+                saboresNomes: p.sabores.map(function (s) { return s.nome; }),
+                sabores: p.sabores.map(function (s) { return vozNorm(s.nome); }),
+                tamanho: p.tamanho || '',
+                bordaNome: p.bordaDefinida && p.borda ? p.borda.nome : '',
+                pizza: true, bebida: false, marca: '', tamanhoBebida: '',
+                nomeNorm: vozNorm(p.sabores.map(function (s) { return s.nome; }).join(' '))
+            });
+        });
+        if (voz.pendenteTamanho) {
+            var pp = voz.pendenteTamanho;
+            entradas.push({
+                fonte: 'vozPendente', pizzaObj: pp, qty: pp.qty,
+                precoUnit: vozPrecoPizza(pp.tamanho || 'grande', pp.sabores) + ((pp.borda && pp.borda.preco) || 0),
+                saboresNomes: pp.sabores.map(function (s) { return s.nome; }),
+                sabores: pp.sabores.map(function (s) { return vozNorm(s.nome); }),
+                tamanho: pp.tamanho || '', bordaNome: pp.bordaDefinida && pp.borda ? pp.borda.nome : '',
+                pizza: true, bebida: false, marca: '', tamanhoBebida: '',
+                nomeNorm: vozNorm(pp.sabores.map(function (s) { return s.nome; }).join(' '))
+            });
+        }
+        voz.bebidas.forEach(function (b) {
+            entradas.push({
+                fonte: 'vozBebida', bebidaObj: b, item: b.item, qty: b.qty,
+                precoUnit: b.item.preco || 0, saboresNomes: [], sabores: [],
+                tamanho: '', bordaNome: '', pizza: false, bebida: true,
+                marca: vozMarcaBebida(b.item), tamanhoBebida: vozTamanhoBebida(b.item),
+                nomeNorm: vozNorm(b.item.nome)
+            });
+        });
+        return entradas;
+    }
+    function vozSnapshotRemocao() {
+        return vozClone({
+            cart: (typeof AppState !== 'undefined' && AppState.cart) || [],
+            pizzas: voz.pizzas, bebidas: voz.bebidas,
+            pendenteTamanho: voz.pendenteTamanho, pendenteBebida: voz.pendenteBebida
+        });
+    }
+    function vozRestaurarSnapshot(snap) {
+        if (!snap) return;
+        try { AppState.cart = vozClone(snap.cart) || []; } catch (e) {}
+        voz.pizzas = vozClone(snap.pizzas) || [];
+        voz.bebidas = vozClone(snap.bebidas) || [];
+        voz.pendenteTamanho = vozClone(snap.pendenteTamanho);
+        voz.pendenteBebida = vozClone(snap.pendenteBebida);
+        try { saveCart(); renderCart(); } catch (e) {}
+    }
+    function vozDepoisRemocao(mensagem) {
+        if (vozEntradasRemocao().length) {
+            vozEtapaMais(mensagem + ' Quer mais alguma coisa? Pode falar outro item, retirar outro item, ou falar: só isso, finalizar.');
+        } else {
+            vozEtapaPedido(mensagem + ' Seu carrinho ficou vazio. O que você quer pedir?');
+        }
+    }
+    function vozAplicarRemocao(lista, qtyPedida, todas) {
+        var snapshot = vozSnapshotRemocao();
+        var restante = todas ? Infinity : qtyPedida;
+        var removidos = [], mexeuCarrinho = false;
+        lista.forEach(function (entrada) {
+            if (restante <= 0) return;
+            var tirar = Math.min(entrada.qty, restante);
+            if (tirar <= 0) return;
+            removidos.push({
+                descricao: vozDescricaoEntrada(entrada, tirar, true),
+                descricaoTela: vozDescricaoEntrada(entrada, tirar, false),
+                qty: tirar, valor: entrada.precoUnit * tirar
+            });
+            restante -= tirar;
+            if (entrada.fonte === 'carrinho') {
+                mexeuCarrinho = true;
+                entrada.item.qty -= tirar;
+                if (entrada.item.qty <= 0) {
+                    var idx = AppState.cart.indexOf(entrada.item);
+                    if (idx >= 0) AppState.cart.splice(idx, 1);
+                }
+            } else if (entrada.fonte === 'vozPizza') {
+                entrada.pizzaObj.qty -= tirar;
+                if (entrada.pizzaObj.qty <= 0) {
+                    var ip = voz.pizzas.indexOf(entrada.pizzaObj);
+                    if (ip >= 0) voz.pizzas.splice(ip, 1);
+                }
+            } else if (entrada.fonte === 'vozPendente') {
+                entrada.pizzaObj.qty -= tirar;
+                if (entrada.pizzaObj.qty <= 0) voz.pendenteTamanho = null;
+            } else if (entrada.fonte === 'vozBebida') {
+                entrada.bebidaObj.qty -= tirar;
+                if (entrada.bebidaObj.qty <= 0) {
+                    var ib = voz.bebidas.indexOf(entrada.bebidaObj);
+                    if (ib >= 0) voz.bebidas.splice(ib, 1);
+                }
+            }
+        });
+        if (!removidos.length) return null;
+        if (mexeuCarrinho) { try { saveCart(); renderCart(); } catch (e) {} }
+        voz.ultimaRemocao = { snapshot: snapshot, removidos: removidos };
+        voz.pendenteRemocao = null;
+        var nomes = removidos.map(function (r) { return r.descricao; }).join('. ');
+        var avisoFalta = (!todas && restante > 0 && isFinite(restante))
+            ? ' Só tinha ' + removidos.reduce(function (s, r) { return s + r.qty; }, 0) + ', então retirei tudo o que tinha desse item.'
+            : '';
+        vozDepoisRemocao('Retirei: ' + nomes + '.' + avisoFalta +
+            ' Seu total agora é ' + vozDinheiroFalado(vozTotalGeral()) + '.');
+        return removidos;
+    }
+    function vozCriterioRemocao(frase) {
+        var texto = vozNorm(frase);
+        var temVerbo = /\b(retirar|retira|retire|tirar|tira|tire|remover|remove|cancelar|cancela|apagar|apaga|excluir|exclui)\b/.test(texto) ||
+            /\bnao quero mais\b/.test(texto) || /\bnao quero (essa|esse|a|o|uma|um)\b/.test(texto);
+        if (!temVerbo) return null;
+        if (/\bnao quero mais nada\b|\bnao quero nada mais\b/.test(texto)) return null;
+
+        var saboresAchados = vozAchar(texto, vozPizzasCardapio(), vozAliasesPizza);
+        var sabores = saboresAchados.map(function (a) { return vozNorm(a.item.nome); });
+        var bebidasAchadas = vozAchar(texto, vozBebidasCardapio(), vozAliasesBebida);
+        var marca = '', tamanhoBebida = '';
+        if (bebidasAchadas.length) {
+            marca = vozMarcaBebida(bebidasAchadas[0].item);
+            tamanhoBebida = vozTamanhoBebida(bebidasAchadas[0].item);
+        } else {
+            ['coca cola', 'coca', 'guarana antarctica', 'guarana', 'fanta laranja', 'fanta', 'sprite'].forEach(function (m) {
+                if (!marca && (' ' + texto + ' ').indexOf(' ' + m + ' ') >= 0) {
+                    marca = m.split(' ')[0];
+                }
+            });
+            if (/dois litros|2 litros|2l/.test(texto)) tamanhoBebida = '2l';
+            else if (/litro e meio|1 5l/.test(texto)) tamanhoBebida = '1,5l';
+            else if (/600|seiscentos/.test(texto)) tamanhoBebida = '600ml';
+            else if (/\blata\b|\blatinha\b/.test(texto)) tamanhoBebida = 'lata';
+        }
+        var tamanho = /\bgrandes?\b/.test(texto) ? 'grande' : (/\bmedias?\b/.test(texto) ? 'media' : '');
+        var bordaNome = '', semBorda = /\bsem borda\b/.test(texto), comBorda = false;
+        var mBorda = texto.match(/\b(?:com )?borda(?:\s+recheada)?\s+(?:de\s+)?([a-z ]{3,30})/);
+        if (mBorda && !semBorda) {
+            var achadasBorda = vozAchar(mBorda[1].trim(), vozBordasAtivas().filter(function (b) { return b.id !== 'sem_borda'; }), function (b) {
+                return [vozNorm(b.nome).replace(/^borda de /, ''), vozNorm(b.id).replace(/_/g, ' ')];
+            });
+            if (achadasBorda.length) bordaNome = vozNorm(achadasBorda[0].item.nome);
+            else comBorda = true;
+        } else if (/\bcom borda\b/.test(texto)) comBorda = true;
+
+        var ultimo = /\bultim[oa]\b/.test(texto);
+        var todas = /\b(todas|todos)\b/.test(texto);
+        var temCriterioItem = !!(sabores.length || marca || /\bpizzas?\b/.test(texto) ||
+            /\b(bebidas?|refrigerantes?|refri)\b/.test(texto) || /\bcombo\b/.test(texto));
+        var esvaziar = !temCriterioItem && !ultimo &&
+            /\b(tudo|todo o carrinho|todos os itens|esvaziar|limpar o carrinho|limpa o carrinho)\b/.test(texto);
+
+        // Quantidade explícita: primeiro número depois do verbo, sem
+        // confundir com tamanho da bebida (2 litros, 600 ml).
+        var qty = null;
+        var reQtd = new RegExp('\\b(' + VOZ_QTD_RE + ')\\b', 'g'), mQ;
+        while ((mQ = reQtd.exec(texto))) {
+            var depois = texto.slice(mQ.index + mQ[0].length, mQ.index + mQ[0].length + 18);
+            if (/^\s*(litros?|ml|fatias?|sabores?)\b/.test(depois)) continue;
+            if (mQ[1] === '2' && /^\s*litros?\b/.test(depois)) continue;
+            qty = vozQtdValor(mQ[1]);
+            break;
+        }
+        return {
+            texto: texto, sabores: sabores, marca: marca, tamanhoBebida: tamanhoBebida,
+            tamanho: tamanho, bordaNome: bordaNome, semBorda: semBorda, comBorda: comBorda,
+            ultimo: ultimo, todas: todas && temCriterioItem, esvaziar: esvaziar,
+            qty: qty, qtyExplicita: qty !== null,
+            genericoPizza: /\bpizzas?\b/.test(texto),
+            genericoBebida: /\b(bebidas?|refrigerantes?|refri)\b/.test(texto),
+            combo: /\bcombo\b/.test(texto)
+        };
+    }
+    function vozCompativelRemocao(entrada, crit) {
+        if (crit.sabores.length) {
+            if (!entrada.pizza) return false;
+            if (crit.sabores.length === 1) {
+                if (entrada.sabores.indexOf(crit.sabores[0]) < 0) return false;
+            } else {
+                var a = entrada.sabores.slice().sort().join('|');
+                var b = crit.sabores.slice().sort().join('|');
+                if (a !== b) return false;
+            }
+        }
+        if (crit.marca) {
+            if (!entrada.bebida || entrada.marca !== crit.marca) return false;
+            if (crit.tamanhoBebida && entrada.tamanhoBebida !== crit.tamanhoBebida) return false;
+        }
+        if (crit.tamanho && entrada.tamanho !== crit.tamanho) return false;
+        if (crit.semBorda && entrada.bordaNome && !/sem borda/.test(vozNorm(entrada.bordaNome))) return false;
+        if (crit.bordaNome && vozNorm(entrada.bordaNome) !== crit.bordaNome) return false;
+        if (crit.comBorda && (!entrada.bordaNome || /sem borda/.test(vozNorm(entrada.bordaNome)))) return false;
+        if (crit.combo && !/combo/.test(entrada.nomeNorm)) return false;
+        if (!crit.sabores.length && !crit.marca && crit.genericoPizza && !entrada.pizza) return false;
+        if (!crit.sabores.length && !crit.marca && crit.genericoBebida && !entrada.bebida) return false;
+        return true;
+    }
+    function vozListaCarrinhoFalada() {
+        var entradas = vozEntradasRemocao();
+        if (!entradas.length) return 'seu carrinho está vazio';
+        return entradas.map(function (e) { return vozDescricaoEntrada(e, e.qty, true); }).join('. ');
+    }
+    function vozExecutarRemocao(frase) {
+        var crit = vozCriterioRemocao(frase);
+        if (!crit) return false;
+        var entradas = vozEntradasRemocao();
+        if (!entradas.length) {
+            vozEtapaPedido('Seu carrinho já está vazio, não tem nada para retirar. O que você quer pedir?');
+            return true;
+        }
+        if (crit.esvaziar) {
+            voz.etapa = 'removerTudo';
+            voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+            document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
+                { rotulo: '🗑️ Sim, retirar tudo', onclick: 'vozConfirmarEsvaziar(true)', classe: 'perigo' },
+                { rotulo: '❌ Não, deixar como está', onclick: 'vozConfirmarEsvaziar(false)', classe: 'principal' }
+            ]);
+            vozMostrarResumo(vozResumoTexto(false));
+            vozFalar('Você quer retirar tudo do carrinho? Tem ' + vozListaCarrinhoFalada() +
+                '. Total de ' + vozDinheiroFalado(vozTotalGeral()) + '. Fale sim ou não.', true);
+            return true;
+        }
+        if (crit.ultimo) {
+            var reverso = entradas.slice().reverse();
+            var qtyUltimo = crit.qtyExplicita ? crit.qty : reverso[0].qty;
+            vozAplicarRemocao(reverso, qtyUltimo, false);
+            return true;
+        }
+        var compativeis = entradas.filter(function (e) { return vozCompativelRemocao(e, crit); });
+        if (!compativeis.length) {
+            var msgNaoAchou = 'Não encontrei esse item no seu carrinho. No carrinho tem: ' +
+                vozListaCarrinhoFalada() + '. O que você quer retirar?';
+            if (voz.pizzas.length || voz.bebidas.length) vozEtapaMais(msgNaoAchou);
+            else vozEtapaPedido(msgNaoAchou);
+            return true;
+        }
+        // Linhas idênticas não são ambiguidade; descrições diferentes, sim.
+        var chaves = {};
+        compativeis.forEach(function (e) {
+            chaves[vozDescricaoEntrada(e, 1, false) + '|' + e.precoUnit] = true;
+        });
+        if (!crit.todas && Object.keys(chaves).length > 1) {
+            voz.pendenteRemocao = { candidatos: compativeis, crit: crit };
+            voz.etapa = 'removerEscolha';
+            voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+            document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml(compativeis.map(function (e, i) {
+                return {
+                    rotulo: (i + 1) + ' — ' + vozDescricaoEntrada(e, e.qty, false),
+                    onclick: 'vozEscolherRemocao(' + i + ')'
+                };
+            }).concat([{ rotulo: '❌ Não retirar nada', onclick: 'vozCancelarRemocao()' }]));
+            vozMostrarResumo(vozResumoTexto(false));
+            var lista = compativeis.map(function (e, i) {
+                return 'A ' + ['primeira', 'segunda', 'terceira', 'quarta', 'quinta'][i] + ': ' +
+                    vozDescricaoEntrada(e, e.qty, true);
+            }).join('. ');
+            vozFalar('Achei mais de um item parecido. ' + lista +
+                '. Qual você quer retirar? Fale primeira ou segunda, ou toque no botão.', true);
+            return true;
+        }
+        var qty = crit.todas ? Infinity
+            : (crit.qtyExplicita ? crit.qty : compativeis.reduce(function (s, e) { return s + e.qty; }, 0));
+        vozAplicarRemocao(compativeis, qty, crit.todas);
+        return true;
+    }
+    window.vozEscolherRemocao = function (i) {
+        if (!voz.pendenteRemocao) return;
+        var entrada = voz.pendenteRemocao.candidatos[i];
+        var crit = voz.pendenteRemocao.crit;
+        if (!entrada) return;
+        var qty = crit.qtyExplicita ? crit.qty : entrada.qty;
+        vozAplicarRemocao([entrada], qty, false);
+    };
+    window.vozCancelarRemocao = function () {
+        voz.pendenteRemocao = null;
+        vozDepoisRemocao('Tá bom, não retirei nada.');
+    };
+    window.vozConfirmarEsvaziar = function (sim) {
+        if (!sim) {
+            vozDepoisRemocao('Tá bom, deixei seu carrinho como estava.');
+            return;
+        }
+        var entradas = vozEntradasRemocao();
+        vozAplicarRemocao(entradas, Infinity, true);
+    };
+    function vozDesfazerRemocao() {
+        if (!voz.ultimaRemocao) return false;
+        var snap = voz.ultimaRemocao.snapshot;
+        voz.ultimaRemocao = null;
+        voz.pendenteRemocao = null;
+        vozRestaurarSnapshot(snap);
+        vozDepoisRemocao('Pronto, voltei o item para o carrinho. Seu total agora é ' +
+            vozDinheiroFalado(vozTotalGeral()) + '.');
+        return true;
+    }
+    window.vozEtapaRetirar = function () {
+        if (!vozEntradasRemocao().length) {
+            vozEtapaPedido('Seu carrinho está vazio, não tem nada para retirar. O que você quer pedir?');
+            return;
+        }
+        voz.etapa = 'retirar';
+        voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+        document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
+            { rotulo: '🗑️ Retirar o último item', onclick: "vozResponder('tira o último')" },
+            { rotulo: '🗑️ Retirar tudo', onclick: "vozResponder('retira tudo')", classe: 'perigo' },
+            { rotulo: '↩️ Voltar', onclick: 'vozVoltarDaRetirada()' }
+        ]);
+        vozMostrarResumo(vozResumoTexto(false));
+        vozFalar('O que você quer retirar? Pode falar, por exemplo: tira a calabresa grande. Ou: retira a coca de dois litros. Ou: tira o último.', true);
+    };
+    window.vozVoltarDaRetirada = function () {
+        if (voz.pizzas.length || voz.bebidas.length) vozEtapaMais();
+        else vozEtapaPedido('O que você quer pedir?');
+    };
+
     function vozEtapaPedido(pergunta) {
         voz.etapa = 'pedido';
         voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
-        document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
+        var opcoesPedido = [
             { rotulo: '🍕 Quero uma pizza', onclick: "vozExemplo('pizza')" },
             { rotulo: '🥤 Quero uma bebida', onclick: "vozExemplo('bebida')" }
-        ]);
+        ];
+        if (vozEntradasRemocao().length) {
+            opcoesPedido.push({ rotulo: '🗑️ Retirar item do carrinho', onclick: 'vozEtapaRetirar()' });
+        }
+        document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml(opcoesPedido);
         vozMostrarResumo(voz.pizzas.length || voz.bebidas.length ? vozResumoTexto(false) : '');
         vozFalar(pergunta || 'Olá! O que você quer pedir? Pode falar, por exemplo: uma pizza grande metade calabresa, metade portuguesa.', true);
     }
@@ -21729,17 +22138,18 @@ function closeLastOrdersModal() {
         p.bordaDefinida = true;
         vozProximaEtapa();
     };
-    function vozEtapaMais() {
+    function vozEtapaMais(pergunta) {
         voz.etapa = 'mais';
         voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
         document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml([
             { rotulo: '🥤 Adicionar bebida', onclick: "vozExemplo('bebida')" },
             { rotulo: '🍕 Outra pizza', onclick: "vozEtapaPedidoBotao()" },
             { rotulo: '✅ Finalizar pedido', onclick: 'vozEtapaResumo()', classe: 'principal' },
+            { rotulo: '🗑️ Retirar item', onclick: 'vozEtapaRetirar()' },
             { rotulo: '↩️ Corrigir', onclick: 'vozCorrigir()' }
         ]);
         vozMostrarResumo(vozResumoTexto(false));
-        vozFalar('Quer mais alguma coisa? Pode falar: quero um guaraná, ou outra pizza, ou falar: só isso, finalizar.', true);
+        vozFalar(pergunta || 'Quer mais alguma coisa? Pode falar: quero um guaraná, ou outra pizza, retirar um item, ou falar: só isso, finalizar.', true);
     }
     window.vozEtapaPedidoBotao = function () {
         vozEtapaPedido('Pode falar a outra pizza. Por exemplo: uma média de mussarela.');
@@ -21788,6 +22198,46 @@ function closeLastOrdersModal() {
         var texto = vozNorm(frase);
         if (!texto) { vozSilencio(); return; }
         voz.avisouSilencio = false; voz.reiniciosEscuta = 0;
+
+        // Retirada por voz tem prioridade em qualquer etapa (inclusive
+        // resumo/borda): "tira a calabresa grande" nunca vira outra coisa.
+        if (voz.etapa === 'removerTudo') {
+            if (/\bnao\b/.test(texto)) { vozConfirmarEsvaziar(false); return; }
+            if (vozEhSim(texto)) { vozConfirmarEsvaziar(true); return; }
+            vozFalar('Não entendi. Você quer retirar tudo do carrinho? Fale sim ou não.', true);
+            return;
+        }
+        if (voz.etapa === 'removerEscolha' && voz.pendenteRemocao) {
+            if (/nao retirar|nenhuma|nenhum|cancela/.test(texto)) { vozCancelarRemocao(); return; }
+            var ordinais = { primeira: 0, primeiro: 0, segunda: 1, segundo: 1, terceira: 2, terceiro: 2, quarta: 3, quarto: 3, quinta: 4, quinto: 4 };
+            var escolha = null;
+            Object.keys(ordinais).forEach(function (k) { if (new RegExp('\\b' + k + '\\b').test(texto)) escolha = ordinais[k]; });
+            if (escolha === null && /^\s*[1-5]\s*$/.test(texto)) escolha = parseInt(texto, 10) - 1;
+            if (escolha === null) {
+                // Respondeu descrevendo (ex.: "a com borda de catupiry").
+                var critEscolha = vozCriterioRemocao('tira ' + frase);
+                var filtrados = critEscolha ? voz.pendenteRemocao.candidatos.filter(function (e) {
+                    return vozCompativelRemocao(e, critEscolha);
+                }) : [];
+                if (filtrados.length === 1) escolha = voz.pendenteRemocao.candidatos.indexOf(filtrados[0]);
+            }
+            if (escolha !== null && voz.pendenteRemocao.candidatos[escolha]) {
+                vozEscolherRemocao(escolha);
+                return;
+            }
+            vozFalar('Não entendi qual. Fale primeira ou segunda, ou toque no botão do item.', true);
+            return;
+        }
+        if (/^(volta|desfaz|desfazer|volta o item|poe de volta|coloca de volta)\b/.test(texto) && voz.ultimaRemocao) {
+            vozDesfazerRemocao();
+            return;
+        }
+        if (voz.etapa === 'retirar' && !vozCriterioRemocao(frase)) {
+            if (vozExecutarRemocao('tira ' + frase)) return;
+        }
+        if (vozExecutarRemocao(frase)) return;
+        // Qualquer outra ação encerra a janela do "volta" (desfazer).
+        voz.ultimaRemocao = null;
 
         if (voz.etapa === 'resumo') {
             if (vozEhNao(texto) && !/^\s*sim\b/.test(texto)) { vozCorrigir(); return; }
@@ -21903,7 +22353,8 @@ function closeLastOrdersModal() {
 
     // ---------- finalizar: joga no carrinho e abre a finalização ----------
     window.vozFinalizar = function () {
-        if (!voz.pizzas.length && !voz.bebidas.length) {
+        if (!voz.pizzas.length && !voz.bebidas.length &&
+            !(typeof AppState !== 'undefined' && AppState.cart && AppState.cart.length)) {
             vozEtapaPedido('Ainda não tem nada no pedido. O que você quer pedir?');
             return;
         }
@@ -21996,6 +22447,8 @@ function closeLastOrdersModal() {
         voz.bebidas = [];
         voz.pendenteTamanho = null;
         voz.pendenteBebida = null;
+        voz.pendenteRemocao = null;
+        voz.ultimaRemocao = null;
         var overlay = document.getElementById('vozOverlay');
         if (overlay) overlay.classList.add('ativo');
         document.body.style.overflow = 'hidden';
@@ -22044,7 +22497,11 @@ function closeLastOrdersModal() {
         responder: vozResponder,
         estado: voz,
         descricao: vozDescricaoPizza,
-        resumo: vozResumoTexto
+        resumo: vozResumoTexto,
+        criterioRemocao: vozCriterioRemocao,
+        executarRemocao: vozExecutarRemocao,
+        entradasRemocao: vozEntradasRemocao,
+        totalGeral: vozTotalGeral
     };
 })();
 </script>
