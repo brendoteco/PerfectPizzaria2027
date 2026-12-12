@@ -3917,18 +3917,24 @@
             box-shadow: 0 2px 12px rgba(0,0,0,0.4);
         }
         body.has-fixo-bar.on-config #fixo-banner-sticky { display: none !important; }
-        body.has-fixo-bar:not(.on-config) .main-content {
+        /* --fixo-bar-h = só o espaço que o banner fixo ocupa SOBRE o
+           conteúdo (altura dele; no desktop soma o cabeçalho acima de
+           65px, porque lá o cabeçalho é fixo e o conteúdo reserva só
+           65px de margem). No celular o cabeçalho é sticky NO FLUXO,
+           então a altura dele já empurra o conteúdo — somar de novo
+           abria o buraco preto entre o Fixo/dia e a faixa verde. */
+        .main-content {
             padding-top: calc(15px + var(--fixo-bar-h, 0px));
         }
 
         /* Faixa de presença: dentro do conteúdo, sticky logo abaixo do
-           banner Fixo/dia (antes ficava no fluxo atrás dele, invisível).
-           --fixo-bar-h já inclui a altura extra do cabeçalho no celular
-           e zera a parte do banner em Config (display:none), então o top
-           vale com/sem banner e em qualquer aba: cabeçalho + banner + 6px. */
+           banner Fixo/dia. --fixo-sticky-top (JS) = altura real do
+           cabeçalho + 6px + banner (se visível fora de Config) + 6px,
+           então o top vale com/sem banner e em qualquer aba. */
         #presencaFaixa {
             position: sticky;
-            top: calc(71px + var(--fixo-bar-h, 0px));
+            top: var(--fixo-sticky-top, 71px);
+            cursor: pointer;
             z-index: 945;
             align-items: center;
             justify-content: center;
@@ -3943,6 +3949,24 @@
             border-radius: var(--radius-sm);
             margin-bottom: 12px;
             box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+        }
+        /* Resumo ao tocar na faixa verde: sticky logo abaixo dela,
+           acompanha a rolagem junto e atualiza ao vivo. */
+        #presencaResumo {
+            position: sticky;
+            top: calc(var(--fixo-sticky-top, 71px) + var(--presenca-faixa-h, 0px));
+            z-index: 944;
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid rgba(26,127,75,0.55);
+            border-radius: var(--radius-sm);
+            padding: 12px 14px;
+            margin-top: -12px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+            max-height: 62vh;
+            overflow-y: auto;
+            font-size: 14px;
         }
 
         #fixo-banner-cardapio {
@@ -4157,8 +4181,9 @@
     <!-- Main Content -->
     <main class="main-content">
         <!-- PRESENÇA AO VIVO: clientes olhando o site agora (some quando é zero) -->
-        <div id="presencaFaixa" style="display:none;"></div>
-        <div id="firebaseAlerta" style="display:none;position:sticky;top:calc(71px + var(--fixo-bar-h, 0px) + var(--presenca-faixa-h, 0px));z-index:950;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;background:#C0392B;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;"><span id="firebaseAlertaTexto" style="min-width:0;flex:1 1 auto;">⚠️ Pedido aguardando impressora</span> <span style="display:flex;gap:8px;flex-shrink:0;"><button onclick="tentarImprimirPendentesFirebase()" style="background:#fff;color:#C0392B;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">🖨️ Tentar imprimir agora</button> <button onclick="document.getElementById('firebaseAlerta').style.display='none'" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;">✕</button></span></div>
+        <div id="presencaFaixa" style="display:none;" onclick="alternarResumoPresencaPDV()" role="button" title="Toque para ver o resumo de visitas"></div>
+        <div id="presencaResumo" style="display:none;"></div>
+        <div id="firebaseAlerta" style="display:none;position:sticky;top:calc(var(--fixo-sticky-top, 71px) + var(--presenca-faixa-h, 0px) + var(--presenca-painel-h, 0px) + 12px);z-index:950;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;background:#C0392B;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;"><span id="firebaseAlertaTexto" style="min-width:0;flex:1 1 auto;">⚠️ Pedido aguardando impressora</span> <span style="display:flex;gap:8px;flex-shrink:0;"><button onclick="tentarImprimirPendentesFirebase()" style="background:#fff;color:#C0392B;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">🖨️ Tentar imprimir agora</button> <button onclick="document.getElementById('firebaseAlerta').style.display='none'" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;">✕</button></span></div>
 
         <!-- DASHBOARD SECTION -->
         <section class="section active" id="section-dashboard">
@@ -10229,6 +10254,14 @@
         // (ex.: cliente voltou para a aba). Bip com trava única.
         var ultimoAvisoEntradaSiteEm = 0;
         var presencaAvisoTimer = null;
+        // Resumo ao tocar na faixa verde (painel abaixo dela).
+        var ESTATISTICAS_NODE_PDV = 'perfectpizzaria2027/estatisticas';
+        var presencaResumoAberto = false;
+        var presencaResumoAtual = null; // último {total, olhando, carrinho, finalizando}
+        var presencaStatsHoje = null;   // estatisticas de hoje (cru)
+        var presencaStatsCarregou = false;
+        var presencaStatsRef = null;
+        var presencaStatsDia = '';
 
         function resumirPresencaPDV(dados, agoraMs) {
             var r = { total: 0, olhando: 0, carrinho: 0, finalizando: 0, expirados: [] };
@@ -10282,20 +10315,196 @@
             return principal + (partes.length ? ' · ' + partes.join(' · ') : '');
         }
 
-        function renderPresencaPDV(r) {
+        // Alturas da faixa/painel p/ os sticky de baixo (painel e
+        // alerta vermelho) grudarem logo abaixo, sem cobrir nada.
+        function atualizarAlturaPresencaPDV() {
             try {
                 var faixa = document.getElementById('presencaFaixa');
+                var painel = document.getElementById('presencaResumo');
+                var faixaVisivel = faixa && faixa.style.display !== 'none';
+                var painelVisivel = painel && painel.style.display !== 'none';
+                document.documentElement.style.setProperty('--presenca-faixa-h',
+                    (faixaVisivel ? faixa.offsetHeight : 0) + 'px');
+                document.documentElement.style.setProperty('--presenca-painel-h',
+                    (painelVisivel ? painel.offsetHeight : 0) + 'px');
+            } catch (e) {}
+        }
+
+        function renderPresencaPDV(r) {
+            try {
+                presencaResumoAtual = r;
+                var faixa = document.getElementById('presencaFaixa');
                 if (faixa) {
-                    if (r.total > 0) { faixa.textContent = textoPresencaPDV(r); faixa.style.display = 'flex'; }
-                    else faixa.style.display = 'none';
-                    // Altura da faixa p/ o alerta vermelho (sticky) ficar abaixo dela
-                    document.documentElement.style.setProperty('--presenca-faixa-h',
-                        (r.total > 0 ? faixa.offsetHeight + 12 : 0) + 'px');
+                    if (r.total > 0) {
+                        faixa.innerHTML = escapeHtml(textoPresencaPDV(r)) +
+                            ' <span style="font-size:11px;font-weight:600;opacity:0.85;white-space:nowrap;">' +
+                            (presencaResumoAberto ? '▴ toque p/ fechar' : '▾ toque p/ resumo') + '</span>';
+                        faixa.style.display = 'flex';
+                    } else {
+                        faixa.style.display = 'none';
+                        if (presencaResumoAberto) fecharResumoPresencaPDV();
+                    }
                 }
+                if (presencaResumoAberto) renderResumoPresencaPDV();
+                atualizarAlturaPresencaPDV();
                 var caixa = document.getElementById('visitasPresencaAgora');
                 if (caixa) caixa.textContent = textoPresencaPDV(r);
                 var toggle = document.getElementById('presencaSomToggle');
                 if (toggle) toggle.checked = somPresencaLigadoPDV();
+            } catch (e) {}
+        }
+
+        // ---- Resumo ao tocar na faixa verde de presença ----
+        // Entradas mais recentes do log (função pura): nome de quem
+        // se identificou, senão Visitante #XXXX; sem telefone.
+        function entradasRecentesResumoPDV(log, pessoas, limite) {
+            var mapaLog = (log && typeof log === 'object') ? log : {};
+            var mapaPessoas = (pessoas && typeof pessoas === 'object') ? pessoas : {};
+            var lista = [];
+            Object.keys(mapaLog).forEach(function(id) {
+                var reg = mapaLog[id] || {};
+                var ts = Number(reg.ts);
+                if (!isFinite(ts) || ts <= 0) return;
+                var pessoa = reg.deviceId ? (mapaPessoas[reg.deviceId] || {}) : {};
+                var nome = String(reg.nome || pessoa.nome || '').trim();
+                lista.push({
+                    nome: nome || ('Visitante #' + codigoCurtoAparelhoPDV(reg.deviceId)),
+                    ts: ts
+                });
+            });
+            lista.sort(function(a, b) { return b.ts - a.ts; });
+            return lista.slice(0, limite || 5);
+        }
+        function horaResumoPresencaPDV(ts) {
+            var texto = formatarDataHoraVisitaPDV(ts); // dd/mm/aaaa hh:mm
+            if (texto === '—') return texto;
+            var hoje = '';
+            try { hoje = dataHojeBrasilia(); } catch (e) {}
+            var dia = '';
+            try { dia = diaBrasiliaDeData(new Date(ts)); } catch (e) {}
+            if (hoje && dia === hoje) return texto.slice(-5) + ' (hoje)';
+            return texto.slice(0, 5) + ' ' + texto.slice(-5);
+        }
+        function linhaResumoPresencaPDV(icone, rotulo, valor) {
+            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--surface-light);">' +
+                '<span>' + icone + ' ' + rotulo + '</span><b style="font-size:17px;">' + valor + '</b></div>';
+        }
+        function renderResumoPresencaPDV() {
+            try {
+                var painel = document.getElementById('presencaResumo');
+                if (!painel || !presencaResumoAberto) return;
+                var r = presencaResumoAtual || { total: 0, olhando: 0, carrinho: 0, finalizando: 0 };
+                var stats = resumirEstatisticasVisitas(presencaStatsHoje);
+                var entradasHoje = null;
+                try {
+                    if (typeof visitasLogAtual !== 'undefined' && visitasLogAtual) {
+                        entradasHoje = listarPessoasVisitasPDV(visitasPessoasAtual, visitasLogAtual, '', Date.now()).entradasHoje;
+                    }
+                } catch (e) {}
+                if (entradasHoje === null && presencaStatsCarregou) entradasHoje = stats.visitas;
+                var recentes = [];
+                try { recentes = entradasRecentesResumoPDV(visitasLogAtual, visitasPessoasAtual, 5); } catch (e) {}
+                var numOuTraco = function(v) { return presencaStatsCarregou ? v : '…'; };
+                var html = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+                    '<strong style="font-size:15px;">👀 Resumo do site</strong>' +
+                    '<button type="button" onclick="fecharResumoPresencaPDV()" style="background:transparent;border:1px solid var(--surface-light);color:var(--text);border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;">✕</button></div>';
+                html += '<div style="font-size:12px;color:var(--text-muted);margin:8px 0 2px;">AGORA</div>';
+                html += linhaResumoPresencaPDV('👀', 'Olhando o site agora', r.total || 0);
+                html += linhaResumoPresencaPDV('📖', 'Olhando o cardápio', r.olhando || 0);
+                html += linhaResumoPresencaPDV('🛒', 'Com item no carrinho', r.carrinho || 0);
+                html += linhaResumoPresencaPDV('🧾', 'Finalizando o pedido', r.finalizando || 0);
+                html += '<div style="font-size:12px;color:var(--text-muted);margin:10px 0 2px;">HOJE</div>';
+                html += linhaResumoPresencaPDV('🚪', 'Entradas no site', entradasHoje === null ? '…' : entradasHoje);
+                html += linhaResumoPresencaPDV('👥', 'Pessoas que entraram', numOuTraco(stats.pessoas));
+                html += linhaResumoPresencaPDV('🛒', 'Adicionaram ao carrinho', numOuTraco(stats.adicionaram));
+                html += linhaResumoPresencaPDV('🧾', 'Tentaram fazer o pedido', numOuTraco(stats.tentaramPedir));
+                html += linhaResumoPresencaPDV('✅', 'Pediram', numOuTraco(stats.pediram));
+                html += '<div style="font-size:12px;color:var(--text-muted);margin:10px 0 2px;">QUEM ENTROU POR ÚLTIMO</div>';
+                if (recentes.length) {
+                    recentes.forEach(function(e) {
+                        html += '<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;">' +
+                            '<span>🚪 ' + escapeHtml(e.nome) + '</span>' +
+                            '<span style="color:var(--text-muted);white-space:nowrap;">' + escapeHtml(horaResumoPresencaPDV(e.ts)) + '</span></div>';
+                    });
+                } else {
+                    html += '<div style="padding:4px 0;color:var(--text-muted);">' +
+                        ((typeof visitasLogAtual !== 'undefined' && visitasLogAtual === null) ? 'Carregando as entradas...' : 'Nenhuma entrada registrada ainda.') + '</div>';
+                }
+                html += '<button type="button" class="btn-primary" style="width:100%;padding:10px 14px;margin-top:12px;" onclick="abrirVisitasResumoPDV()">📊 Ver detalhes em Config &gt; Visitas</button>';
+                painel.innerHTML = html;
+                atualizarAlturaPresencaPDV();
+            } catch (e) {}
+        }
+        function escutarStatsResumoPresencaPDV() {
+            try {
+                var dia = dataHojeBrasilia();
+                if (presencaStatsRef && presencaStatsDia === dia) return;
+                if (presencaStatsRef) { try { presencaStatsRef.off(); } catch (e) {} presencaStatsRef = null; }
+                var db = firebaseAppPDV();
+                if (!db) return;
+                presencaStatsDia = dia;
+                presencaStatsCarregou = false;
+                presencaStatsRef = db.ref(ESTATISTICAS_NODE_PDV + '/' + dia);
+                presencaStatsRef.on('value', function(snap) {
+                    if (presencaStatsDia !== dia) return;
+                    presencaStatsHoje = snap ? snap.val() : null;
+                    presencaStatsCarregou = true;
+                    if (presencaResumoAberto) renderResumoPresencaPDV();
+                }, function() {
+                    presencaStatsCarregou = true; // sem travar: mostra zeros/o que tiver
+                    if (presencaResumoAberto) renderResumoPresencaPDV();
+                });
+            } catch (e) {}
+        }
+        function alternarResumoPresencaPDV() {
+            try {
+                if (presencaResumoAberto) { fecharResumoPresencaPDV(); return; }
+                var painel = document.getElementById('presencaResumo');
+                if (!painel) return;
+                presencaResumoAberto = true;
+                painel.style.display = 'block';
+                try { iniciarVisitasPessoasPDV(); } catch (e) {}
+                escutarStatsResumoPresencaPDV();
+                if (presencaResumoAtual) renderPresencaPDV(presencaResumoAtual);
+                else renderResumoPresencaPDV();
+                atualizarAlturaPresencaPDV();
+            } catch (e) {}
+        }
+        function fecharResumoPresencaPDV() {
+            try {
+                presencaResumoAberto = false;
+                var painel = document.getElementById('presencaResumo');
+                if (painel) painel.style.display = 'none';
+                if (presencaStatsRef) { try { presencaStatsRef.off(); } catch (e) {} presencaStatsRef = null; presencaStatsDia = ''; }
+                var faixa = document.getElementById('presencaFaixa');
+                if (faixa && presencaResumoAtual && presencaResumoAtual.total > 0) {
+                    faixa.innerHTML = escapeHtml(textoPresencaPDV(presencaResumoAtual)) +
+                        ' <span style="font-size:11px;font-weight:600;opacity:0.85;white-space:nowrap;">▾ toque p/ resumo</span>';
+                }
+                atualizarAlturaPresencaPDV();
+            } catch (e) {}
+        }
+        function abrirVisitasResumoPDV() {
+            try {
+                fecharResumoPresencaPDV();
+                document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
+                document.querySelectorAll('.nav-item').forEach(function(n) { n.classList.remove('active'); });
+                var secao = document.getElementById('section-config');
+                if (secao) secao.classList.add('active');
+                var nav = document.getElementById('nav-config');
+                if (nav) nav.classList.add('active');
+                document.body.classList.add('on-config');
+                document.querySelectorAll('#section-config .tab').forEach(function(t) {
+                    t.classList.toggle('active', (t.getAttribute('onclick') || '').indexOf("'visitas'") >= 0);
+                });
+                document.querySelectorAll('#section-config .tab-content').forEach(function(t) { t.classList.remove('active'); });
+                var aba = document.getElementById('tab-visitas');
+                if (aba) aba.classList.add('active');
+                var input = document.getElementById('visitasData');
+                if (input) { try { input.value = dataHojeBrasilia(); } catch (e) {} }
+                window.scrollTo(0, 0);
+                if (typeof ajustarFixoBarAltura === 'function') ajustarFixoBarAltura();
+                try { carregarEstatisticasVisitasPDV(); } catch (e) {}
             } catch (e) {}
         }
 
@@ -10928,6 +11137,7 @@
             renderVisitasPessoasPDV();
         }
         function renderVisitasPessoasPDV() {
+            try { if (presencaResumoAberto) renderResumoPresencaPDV(); } catch (e) {}
             try {
                 var listaEl = document.getElementById('visitasPessoasLista');
                 if (!listaEl) return;
@@ -16732,16 +16942,25 @@
             const header = document.querySelector('.header');
             const hH = header ? header.offsetHeight : 65;
             bar.style.top = (hH + 6) + 'px';
-            const extraHeader = Math.max(0, hH - 65); // o conteúdo já reserva 65px
+            // Em Config o banner some (CSS): não reserva nem conta no top.
+            const barVisivel = visivel && !document.body.classList.contains('on-config');
+            // Celular (<=520px): cabeçalho sticky NO FLUXO, a altura dele
+            // já empurra o conteúdo — reservar o extra de novo abria o
+            // buraco preto. Desktop: cabeçalho fixo e conteúdo com
+            // margem de 65px, então o extra acima de 65px reserva sim.
+            const celular = window.matchMedia && window.matchMedia('(max-width: 520px)').matches;
+            const extraHeader = celular ? 0 : Math.max(0, hH - 65);
             document.documentElement.style.setProperty(
                 '--fixo-bar-h',
-                ((visivel ? bar.offsetHeight + 6 : 0) + extraHeader) + 'px'
+                ((barVisivel ? bar.offsetHeight : 0) + extraHeader) + 'px'
             );
-            const faixaPresenca = document.getElementById('presencaFaixa');
-            if (faixaPresenca) {
-                document.documentElement.style.setProperty('--presenca-faixa-h',
-                    (faixaPresenca.style.display !== 'none' ? faixaPresenca.offsetHeight + 12 : 0) + 'px');
-            }
+            // Onde os sticky (faixa verde/alerta) grudam ao rolar:
+            // logo abaixo do cabeçalho e do banner, se ele estiver visível.
+            document.documentElement.style.setProperty(
+                '--fixo-sticky-top',
+                (hH + 6 + (barVisivel ? bar.offsetHeight + 6 : 0)) + 'px'
+            );
+            if (typeof atualizarAlturaPresencaPDV === 'function') atualizarAlturaPresencaPDV();
         }
         window.addEventListener('resize', ajustarFixoBarAltura);
         window.addEventListener('load', ajustarFixoBarAltura);
@@ -16751,6 +16970,10 @@
             const _b = document.getElementById('fixo-banner-sticky');
             if (_h) _ro.observe(_h);
             if (_b) _ro.observe(_b);
+            const _f = document.getElementById('presencaFaixa');
+            const _p = document.getElementById('presencaResumo');
+            if (_f) _ro.observe(_f);
+            if (_p) _ro.observe(_p);
         }
 
         function atualizarFixoBannerCardapio() {
