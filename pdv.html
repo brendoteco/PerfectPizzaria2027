@@ -6050,7 +6050,7 @@
                     <select class="input-field" id="pizzaEditImagem" onchange="atualizarPreviewImagemPizza()"></select>
                     <img id="pizzaEditImagemPreview" src="" alt="" style="display:none;width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-top:8px;" onerror="this.style.display='none'">
                     <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
-                        <input type="file" id="pizzaEditImagemUpload" accept="image/*" style="flex:1;font-size:12px;">
+                        <input type="file" id="pizzaEditImagemUpload" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" style="flex:1;font-size:12px;">
                         <button type="button" class="btn-secondary" onclick="enviarFotoPizzaSelo10()">Enviar foto</button>
                     </div>
                     <div id="pizzaEditImagemStatus" style="font-size:11px;color:var(--text-muted);margin-top:4px;"></div>
@@ -6087,7 +6087,7 @@
                     <select class="input-field" id="bebidaEditImagem" onchange="atualizarPreviewImagemBebida()"></select>
                     <img id="bebidaEditImagemPreview" src="" alt="" style="display:none;width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-top:8px;" onerror="this.style.display='none'">
                     <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
-                        <input type="file" id="bebidaEditImagemUpload" accept="image/*" style="flex:1;font-size:12px;">
+                        <input type="file" id="bebidaEditImagemUpload" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" style="flex:1;font-size:12px;">
                         <button type="button" class="btn-secondary" onclick="enviarFotoBebidaSelo10()">Enviar foto</button>
                     </div>
                     <div id="bebidaEditImagemStatus" style="font-size:11px;color:var(--text-muted);margin-top:4px;"></div>
@@ -7194,7 +7194,9 @@
                         var cv = document.createElement('canvas');
                         cv.width = w; cv.height = h;
                         cv.getContext('2d').drawImage(img, 0, 0, w, h);
-                        resolve(cv.toDataURL('image/jpeg', 0.72));
+                        var q = 0.8, url = cv.toDataURL('image/jpeg', q);
+                        while (url.length > 270000 && q > 0.45) { q -= 0.12; url = cv.toDataURL('image/jpeg', q); }
+                        resolve(url);
                     };
                     img.onerror = function(){ reject(new Error('Não consegui ler a imagem.')); };
                     img.src = String(leitor.result);
@@ -7223,7 +7225,7 @@
                 return dataUrl;
             } catch (e) {
                 console.error(e);
-                msg('Não consegui ler a foto. Tente outra imagem.', true);
+                msg(/heic|heif/i.test((arquivo.type||'')+(arquivo.name||'')) ? 'Essa foto está em formato HEIC e este navegador não converte. Tire um print da foto ou escolha outra em JPG/PNG.' : 'Não consegui ler a foto. Escolha outra imagem JPG, PNG ou WebP.', true);
                 return null;
             }
         }
