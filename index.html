@@ -8692,6 +8692,18 @@
     // (padrao: todas podem). A marcada continua no cardapio pelo
     // preco normal, fora da promocao. Casa pelo pdvId do cardapio
     // ao vivo e pelo nome (reserva JSON / carrinho salvo).
+    // Preco pode chegar string com virgula ("89,90") do cardapio
+    // ao vivo: normaliza p/ numero, senao Number("89,90")=NaN e a
+    // pizza nova cai fora da promocao/pools por formato.
+    function precoNumero(v) {
+        if (typeof v === 'string') {
+            var s = v.trim();
+            if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+            v = s;
+        }
+        var n = Number(v);
+        return isFinite(n) ? n : 0;
+    }
     function promoTresNorm(v) {
         return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
     }
@@ -8736,12 +8748,12 @@
     function promoTresPizzasElegiveis() {
         return ((typeof CARDAPIO !== 'undefined' && Array.isArray(CARDAPIO)) ? CARDAPIO : []).filter(function(p) {
             return p && p.categoria !== 'bebidas' && p.ativo !== false && p.ativa !== false &&
-                Number(p.precoGrande) > 0 && !promoTresSaborFora(p);
+                precoNumero(p.precoGrande) > 0 && !promoTresSaborFora(p);
         });
     }
     function promoTresDisponivel() {
         return typeof CONFIG !== 'undefined' && CONFIG.promocaoAtiva !== false &&
-            Number(CONFIG.precoTresSaboresGrande) > 0 && promoTresPizzasElegiveis().length >= 3;
+            precoNumero(CONFIG.precoTresSaboresGrande) > 0 && promoTresPizzasElegiveis().length >= 3;
     }
     function promoTresSaboresInvalidos(sabores) {
         return (sabores || []).filter(Boolean).filter(promoTresSaborFora)
@@ -8841,7 +8853,8 @@
         invalidos: promoTresSaboresInvalidos,
         carrinhoInvalido: promoTresCarrinhoInvalido,
         validarCarrinho: promoTresValidarCarrinho,
-        aplicarAoVivo: promoTresAplicarAoVivo
+        aplicarAoVivo: promoTresAplicarAoVivo,
+        precoNumero: precoNumero
     };
 
     // ==========================================
@@ -8986,6 +8999,30 @@
     // cardapio.json e config.json do repositório, e a
     // verificação de 60s continua como reserva.
     // ==========================================
+    // Cardapio ao vivo do Firebase: array esparso volta como OBJETO
+    // ({0:{...},2:{...}}). Converte p/ array ordenado pela chave
+    // numerica (igual normalizarPromoTresFora); antes o objeto era
+    // descartado em silencio e valia o cardapio.json velho, sem as
+    // pizzas novas. Preco string com virgula vira numero e descricao
+    // ausente/null vira '' p/ a pizza nova entrar em todos os lugares
+    // (cardapio, busca, montadores e promocao Grande 3 Sabores).
+    function normalizarCardapioAoVivo(dados) {
+        var lista = null;
+        if (Array.isArray(dados)) lista = dados;
+        else if (dados && typeof dados === 'object') {
+            lista = Object.keys(dados).sort(function(a,b){ return (Number(a)||0)-(Number(b)||0); }).map(function(k){ return dados[k]; });
+        }
+        if (!lista) return null;
+        lista = lista.filter(function(item){ return item && typeof item === 'object'; }).map(function(item){
+            var copia = Object.assign({}, item);
+            if (copia.descricao == null) copia.descricao = '';
+            ['preco','precoGrande'].forEach(function(campo){
+                if (typeof copia[campo] === 'string' && copia[campo].trim() !== '') copia[campo] = precoNumero(copia[campo]);
+            });
+            return copia;
+        });
+        return lista.length ? lista : null;
+    }
     // Foto nova nunca some por cópia antiga: carimbo de tempo da
     // troca consciente vence; sem carimbo, foto específica atual
     // vence vazia/genérica que chegue depois (reserva/atraso).
@@ -9031,8 +9068,8 @@
             if (!firebase.apps || firebase.apps.length === 0) firebase.initializeApp(FIREBASE_CONFIG);
             var db = firebase.database();
             db.ref(PP2027_FB_CARDAPIO).on('value', function(snap) {
-                var dados = snap.val();
-                if (!Array.isArray(dados) || !dados.length) return;
+                var dados = normalizarCardapioAoVivo(snap.val());
+                if (!dados) return;
                 menuFirebaseAtivo = true;
                 CARDAPIO = mesclarFotosCardapioCliente(dados);
                 cardapioVersao = JSON.stringify(dados);
@@ -10147,9 +10184,9 @@
         
         // Filtrar apenas pizzas grandes (excluir Califórnia id=0, bebidas e doces)
         const pizzas = CARDAPIO.filter(item => 
-            item.precoGrande && 
+            precoNumero(item.precoGrande) > 0 && 
             item.id !== 0 && // Excluir Califórnia
-            item.precoGrande <= 80 && // Combo Família: só pizzas de até R$ 80,00 (grande)
+            precoNumero(item.precoGrande) <= 80 && // Combo Família: só pizzas de até R$ 80,00 (grande)
             item.categoria !== 'bebidas' && 
             item.categoria !== 'doces'
         );
@@ -11375,9 +11412,9 @@
         }
         
         const filtered = CARDAPIO.filter(item => {
-            const searchInName = item.nome.toLowerCase().includes(term);
-            const searchInDesc = item.descricao.toLowerCase().includes(term);
-            const searchInCat = item.categoria.toLowerCase().includes(term);
+            const searchInName = String(item.nome || '').toLowerCase().includes(term);
+            const searchInDesc = String(item.descricao || '').toLowerCase().includes(term);
+            const searchInCat = String(item.categoria || '').toLowerCase().includes(term);
             
             return searchInName || searchInDesc || searchInCat;
         });
@@ -11484,7 +11521,7 @@
                 <div class="menu-item-header">
                     <h3 class="menu-item-title">${item.nome}</h3>
                 </div>
-                <p class="menu-item-description">${item.descricao}</p>
+                <p class="menu-item-description">${String(item.descricao || '')}</p>
                 ${isPizza ? createPizzaActions(item) : createSimpleActions(item)}
             </div>
         `;
@@ -11564,7 +11601,7 @@
         const item = CARDAPIO.find(i => i.id === itemId);
         if (!item) return;
         
-        showToast(`${item.nome}: ${item.descricao.substring(0, 100)}...`);
+        showToast(`${item.nome}: ${String(item.descricao || '').substring(0, 100)}...`);
     }
 
     // ==========================================
@@ -11587,7 +11624,7 @@
         document.getElementById('modalPrice').innerHTML =
             htmlPrecoCardapio(preco, 'pizza') +
             ' <span>(' + (tamanho === 'media' ? 'Média' : 'Grande') + ')</span>';
-        document.getElementById('modalDescription').textContent = item.descricao;
+        document.getElementById('modalDescription').textContent = String(item.descricao || '');
         document.getElementById('modalObs').value = '';
         
         renderBordaOptions('bordaOptionsSimple', (borda) => {
@@ -11683,7 +11720,7 @@
         grid.innerHTML = '';
         
         let pizzas = CARDAPIO.filter(item => 
-            item.precoGrande && 
+            precoNumero(item.precoGrande) > 0 && 
             item.id !== excludeItem.id &&
             (!isThird || item.id !== AppState.multiFlavorsState.secondFlavor?.id) &&
             (!AppState.multiFlavorsState.allowedIds || AppState.multiFlavorsState.allowedIds.indexOf(item.id) !== -1)
@@ -11713,7 +11750,7 @@
             
             flavorCard.innerHTML = `
                 <h4>${pizza.nome}</h4>
-                <p>${pizza.descricao.substring(0, 60)}${pizza.descricao.length > 60 ? '...' : ''}</p>
+                <p>${String(pizza.descricao || '').substring(0, 60)}${String(pizza.descricao || '').length > 60 ? '...' : ''}</p>
                 <div class="price">${htmlPrecoCardapio(price, 'pizza')}</div>
                 ${foraPromo ? '<div style="font-size:11px;font-weight:800;color:#E74C3C;">🚫 Fora da promoção</div>' : ''}
             `;
@@ -12137,7 +12174,7 @@
             return;
         }
 
-        const pizzasDisponiveis = CARDAPIO.filter(item => item.categoria !== 'bebidas' && item.precoGrande);
+        const pizzasDisponiveis = CARDAPIO.filter(item => item.categoria !== 'bebidas' && precoNumero(item.precoGrande) > 0);
 
         container.innerHTML = '';
 
@@ -20813,10 +20850,10 @@ function closeLastOrdersModal() {
         let qpExtraCb = null; // quando preenchido, a janela devolve a pizza escolhida em vez de ir direto p/ o carrinho
 
         function qpPizzas() {
-            return CARDAPIO.filter(i => i.categoria !== 'bebidas' && i.precoGrande);
+            return CARDAPIO.filter(i => i.categoria !== 'bebidas' && precoNumero(i.precoGrande) > 0);
         }
         function qpPrecoUnit(sabor) {
-            return qpState.tamanho === 'media' ? sabor.preco : sabor.precoGrande;
+            return precoNumero(qpState.tamanho === 'media' ? sabor.preco : sabor.precoGrande);
         }
         // Mesma regra do Monte Sua Pizza: vale o sabor mais caro; Grande 3 sabores tem preço fixo
         function qpCalcular() {
@@ -21197,13 +21234,13 @@ function closeLastOrdersModal() {
   function R(v){return 'R$ '+v.toFixed(2).replace('.',',');}
   function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   var B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:1};
-  function pool(n){return CARDAPIO.filter(function(p){return p.categoria!=='bebidas'&&p.precoGrande;});}
+  function pool(n){return CARDAPIO.filter(function(p){return p.categoria!=='bebidas'&&precoNumero(p.precoGrande)>0;});}
   function foraAgenda(p){return S.modo!=='evento'&&B.tam==='grande'&&B.n===3&&promoTresSaborFora(p);}
   function invalidosAgenda(){if(S.modo==='evento')return[];var nomes=[];S.pizzas.forEach(function(z){if(z.tam==='grande'&&z.sab.length===3)promoTresSaboresInvalidos(z.sab.map(byId)).forEach(function(n){if(nomes.indexOf(n)<0)nomes.push(n);});});return nomes;}
   function bebs(){return CARDAPIO.filter(function(p){return p.categoria==='bebidas';});}
   function byId(id){return CARDAPIO.filter(function(x){return String(x.id)===String(id);})[0];}
   function bordaOf(id){return BORDAS.filter(function(b){return b.id===id;})[0]||BORDAS[0];}
-  function pu(p,tam){return tam==='media'?p.preco:p.precoGrande;}
+  function pu(p,tam){return precoNumero(tam==='media'?p.preco:p.precoGrande);}
   function unit(tam,ids,bid){if(!tam||!ids.length)return null;var l=ids.map(byId);if(l.some(function(x){return !x;}))return null;if(S.modo!=='evento'&&tam==='grande'&&l.length===3&&(promoTresSaboresInvalidos(l).length||!promoTresDisponivel()))return null;var mx=Math.max.apply(null,l.map(function(x){return pu(x,tam);}));var base=(tam==='grande'&&l.length===3)?(S.modo==='evento'?Math.max(CONFIG.precoTresSaboresGrande,mx):CONFIG.precoTresSaboresGrande):mx;return base+bordaOf(bid).preco;}
   function bUnit(){return B.n?unit(B.tam,B.sab.slice(0,B.n),B.borda):null;}
   function itens(){var out=[];S.pizzas.forEach(function(z){var nomes=z.sab.map(function(i){return (byId(i)||{}).nome;}).join(' + '),b=bordaOf(z.borda);out.push({txt:z.qtd+'x Pizza '+(z.tam==='media'?'Média':'Grande')+' '+z.sab.length+(z.sab.length>1?' sabores':' sabor')+': '+nomes+(b.preco>0?' | '+b.nome:''),qtd:z.qtd,sub:z.qtd*z.unit});});Object.keys(S.bebidas).forEach(function(k){var n=S.bebidas[k],p=byId(k);if(n>0&&p)out.push({txt:n+'x '+p.nome,qtd:n,sub:n*p.preco});});return out;}
@@ -21674,7 +21711,7 @@ function closeLastOrdersModal() {
     }
     function vozPizzasCardapio() {
         return (typeof CARDAPIO !== 'undefined' ? CARDAPIO : []).filter(function (i) {
-            return i && i.categoria !== 'bebidas' && (i.precoGrande || i.preco);
+            return i && i.categoria !== 'bebidas' && (precoNumero(i.precoGrande) > 0 || precoNumero(i.preco) > 0);
         });
     }
     function vozBebidasCardapio() {
@@ -21964,7 +22001,7 @@ function closeLastOrdersModal() {
         }
         var maior = 0;
         sabores.forEach(function (s) {
-            var p = tamanho === 'media' ? (s.preco || s.precoGrande || 0) : (s.precoGrande || s.preco || 0);
+            var p = precoNumero(tamanho === 'media' ? (s.preco || s.precoGrande || 0) : (s.precoGrande || s.preco || 0));
             if (p > maior) maior = p;
         });
         return maior;
@@ -24617,7 +24654,7 @@ function closeLastOrdersModal() {
             return vendaNorm(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
         }
         function vendaMoeda(v) {
-            return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',');
+            return 'R$ ' + precoNumero(v).toFixed(2).replace('.', ',');
         }
         function vendaPrecoHtml(preco, tipo) {
             if (typeof htmlPrecoCardapio === 'function') return htmlPrecoCardapio(preco, tipo);
@@ -24626,7 +24663,7 @@ function closeLastOrdersModal() {
         function vendaPizzasAtivas() {
             return (typeof CARDAPIO !== 'undefined' && Array.isArray(CARDAPIO) ? CARDAPIO : []).filter(function (i) {
                 return i && i.precoGrande != null && i.categoria !== 'bebidas' &&
-                    i.ativo !== false && i.ativa !== false && Number(i.precoGrande) > 0;
+                    i.ativo !== false && i.ativa !== false && precoNumero(i.precoGrande) > 0;
             });
         }
 
@@ -24641,7 +24678,7 @@ function closeLastOrdersModal() {
                     sub: foraHeroi.length
                         ? 'Escolha 3 sabores participantes (exceto ' + foraHeroi.join(', ') + ')'
                         : 'Escolha 3 sabores do cardápio que você quiser',
-                    preco: Number(CONFIG.precoTresSaboresGrande), precoTipo: 'pizza'
+                    preco: precoNumero(CONFIG.precoTresSaboresGrande), precoTipo: 'pizza'
                 };
             }
             return {
@@ -24713,7 +24750,7 @@ function closeLastOrdersModal() {
                     var pa = VENDA_PADRAO_CAMPEAS.indexOf(vendaNorm(a.nome));
                     var pb = VENDA_PADRAO_CAMPEAS.indexOf(vendaNorm(b.nome));
                     if ((pa < 0 ? 99 : pa) !== (pb < 0 ? 99 : pb)) return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
-                    return Number(a.precoGrande) - Number(b.precoGrande);
+                    return precoNumero(a.precoGrande) - precoNumero(b.precoGrande);
                 });
             }
             return ordenadas.slice(0, 6);

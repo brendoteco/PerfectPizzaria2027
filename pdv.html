@@ -6521,8 +6521,18 @@
         // Ordena o cardápio na mesma sequência do cardápio impresso (num).
         // Itens sem número (criados depois) ficam ao final das pizzas; bebidas por último.
         function ordenarCardapio() {
-            const peso = p => p.categoria === 'bebidas' ? 2000 + p.id : (typeof p.num === 'number' ? p.num : 1000 + p.id);
-            state.CARDAPIO.sort((a, b) => peso(a) - peso(b));
+            // Faixas: pizzas com numero (ordem do impresso), pizzas
+            // sem numero (criadas depois, por id) e bebidas por
+            // ultimo. Comparar faixa antes do id evita que o id
+            // grande das pizzas novas (Date.now) as jogue para
+            // depois das bebidas.
+            const faixa = p => p.categoria === 'bebidas' ? 2 : (typeof p.num === 'number' ? 0 : 1);
+            state.CARDAPIO.sort((a, b) => {
+                const fa = faixa(a), fb = faixa(b);
+                if (fa !== fb) return fa - fb;
+                if (fa === 0) return a.num - b.num;
+                return (a.id - b.id) || String(a.nome).localeCompare(String(b.nome));
+            });
         }
 
         function numPizza(p) {
@@ -7423,14 +7433,106 @@
 
         // ---- Publicar cardápio/config no Firebase (PerfectPizzaria2027) ----
         // Monta os MESMOS payloads do antigo cardapio.json/config.json
-        // (mesmo formato que o site lê) e grava no Firebase. Os ids do
-        // site são preservados por nome, como antes.
+        // (mesmo formato que o site lê) e grava no Firebase. O id de
+        // cada item no site vem do mapa pdvId -> siteId guardado neste
+        // aparelho (chave pp2027_, isolada da producao): pizza nova
+        // ganha o proximo numero uma vez e nao muda nem reusa.
         var PP2027_FB_CARDAPIO = 'perfectpizzaria2027/cardapio';
         var PP2027_FB_CONFIG = 'perfectpizzaria2027/config';
         var _pp2027UltimoPayloadSync = '';
         var _pp2027SyncTimer = null;
         var _pp2027ConfigInicialCarregada = false;
 
+        // ===== Id estavel do site (pdvId -> siteId) =====
+        // Pizza nova ganha o proximo id do site UMA vez e o mapa
+        // fica guardado neste aparelho: gerar o payload de novo,
+        // desativar/reativar ou criar outra pizza nao muda nem
+        // reusa o id dela (antes o id saia do cache por nome, e
+        // pizza desativada/excluida liberava o numero para outra).
+        // A chave deriva da do cache, entao o 2027 (pp2027_) fica
+        // isolado do PDV de producao (pp_).
+        function siteIdsChavePDV() {
+            var base = (typeof SELO10_CACHE_KEY !== 'undefined') ? String(SELO10_CACHE_KEY) : 'pp_cardapio_selo10_v1';
+            return base.replace(/cardapio_selo10_v1$/, 'site_ids_v1');
+        }
+        function siteIdsMapaLerPDV() {
+            try {
+                var m = JSON.parse(localStorage.getItem(siteIdsChavePDV()) || '{}');
+                return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {};
+            } catch (e) { return {}; }
+        }
+        function siteIdsMapaGravarPDV(mapa) {
+            try { localStorage.setItem(siteIdsChavePDV(), JSON.stringify(mapa || {})); } catch (e) {}
+        }
+        function siteIdValidoPDV(v) {
+            return (typeof v === 'number' && isFinite(v) && v > 0 && Math.floor(v) === v);
+        }
+        function garantirIdsSitePDV(existentes) {
+            var mapa = siteIdsMapaLerPDV();
+            var antes = JSON.stringify(mapa);
+            var lista = Array.isArray(existentes) ? existentes : [];
+            var maxId = 0;
+            Object.keys(mapa).forEach(function(k) {
+                if (siteIdValidoPDV(mapa[k])) maxId = Math.max(maxId, mapa[k]);
+                else delete mapa[k];
+            });
+            lista.forEach(function(it) {
+                if (it && siteIdValidoPDV(it.id)) maxId = Math.max(maxId, it.id);
+            });
+            // Numero ja dado a um pdvId (inclusive de pizza excluida,
+            // cuja entrada fica no mapa) nunca e reusado.
+            var reivindicados = {};
+            Object.keys(mapa).forEach(function(k) { reivindicados[mapa[k]] = k; });
+            // Semeia pelo pdvId ja publicado (reserva/outro celular).
+            lista.forEach(function(it) {
+                if (!it || it.pdvId === undefined || it.pdvId === null || !siteIdValidoPDV(it.id)) return;
+                var chave = String(it.pdvId);
+                if (mapa[chave] === undefined && !reivindicados[it.id]) {
+                    mapa[chave] = it.id;
+                    reivindicados[it.id] = chave;
+                }
+            });
+            // Legado sem pdvId publicado: casa pelo nome com o item
+            // atual que ainda nao tem id de site.
+            var porNomeSite = {};
+            lista.forEach(function(it) {
+                if (it && it.nome && siteIdValidoPDV(it.id)) porNomeSite[normalizarNome(it.nome)] = it;
+            });
+            (state.CARDAPIO || []).forEach(function(p) {
+                if (!p || p.id === undefined || p.id === null) return;
+                var chave = String(p.id);
+                if (mapa[chave] !== undefined) return;
+                var ex = porNomeSite[normalizarNome(p.nome)];
+                if (ex && !reivindicados[ex.id]) {
+                    mapa[chave] = ex.id;
+                    reivindicados[ex.id] = chave;
+                }
+            });
+            // Todo item do cardapio, inclusive desativado, ganha ou
+            // mantem o seu id de site: desativada sai do payload sem
+            // liberar o numero, e reativada volta com o mesmo id.
+            (state.CARDAPIO || []).forEach(function(p) {
+                if (!p || p.id === undefined || p.id === null) return;
+                var chave = String(p.id);
+                if (mapa[chave] !== undefined && reivindicados[mapa[chave]] === chave) return;
+                mapa[chave] = ++maxId;
+                reivindicados[mapa[chave]] = chave;
+            });
+            if (JSON.stringify(mapa) !== antes) siteIdsMapaGravarPDV(mapa);
+            return mapa;
+        }
+        function atualizarMapaIdsSitePDV(itensPublicados) {
+            if (!Array.isArray(itensPublicados)) return;
+            var mapa = siteIdsMapaLerPDV();
+            var mudou = false;
+            itensPublicados.forEach(function(it) {
+                if (it && it.pdvId !== undefined && it.pdvId !== null && siteIdValidoPDV(it.id) && mapa[String(it.pdvId)] !== it.id) {
+                    mapa[String(it.pdvId)] = it.id;
+                    mudou = true;
+                }
+            });
+            if (mudou) siteIdsMapaGravarPDV(mapa);
+        }
         async function montarPayloadsSite() {
             var existente = [];
             try {
@@ -7446,13 +7548,13 @@
             }
             var porNome = {};
             existente.forEach(function(it){ if (it && it.nome) porNome[normalizarNome(it.nome)] = it; });
-            var maxId = existente.reduce(function(m, it){ return Math.max(m, (it && it.id) || 0); }, 0);
+            var idsSite = garantirIdsSitePDV(existente);
             aplicarRegistroFotosCardapio(state.CARDAPIO);
             var novo = (state.CARDAPIO || []).filter(itemAtivo).map(function(p){
                 var ex = porNome[normalizarNome(p.nome)];
                 var fotoPublica = fotoPublicaItem(p, ex);
                 var item = {
-                    id: ex ? ex.id : (++maxId),
+                    id: idsSite[String(p.id)],
                     pdvId: p.id,
                     nome: p.nome,
                     categoria: p.categoria || 'pizzas',
@@ -7504,6 +7606,7 @@
                 _pp2027UltimoPayloadSync = chave;
                 salvarCacheTaxasEntregaPDV(false);
                 try { localStorage.setItem(SELO10_CACHE_KEY, JSON.stringify(payloads.cardapio)); } catch (e) {}
+                atualizarMapaIdsSitePDV(payloads.cardapio);
                 var hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
                 atualizarBadgeSelo10('ok', hora);
                 msg('Salvo! O site já mostra o cardápio novo.');
@@ -7545,6 +7648,7 @@
                         _pp2027UltimoPayloadSync = chave;
                         salvarCacheTaxasEntregaPDV(false);
                         try { localStorage.setItem(SELO10_CACHE_KEY, JSON.stringify(payloads.cardapio)); } catch (e) {}
+                atualizarMapaIdsSitePDV(payloads.cardapio);
                         var hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
                         atualizarBadgeSelo10('ok', hora);
                         ['selo10PublishStatus', 'taxasPublishStatus'].forEach(function(id){
@@ -9326,6 +9430,18 @@
                         aplicarRegistroFotosCardapio(state.CARDAPIO);
                         try { aplicarPrecosCustom(); } catch (e) {}
                         try { ordenarCardapio(); } catch (e) {}
+                        // Rascunho da promocao nao guarda marcacao de
+                        // pizza que o outro celular excluiu; pizza
+                        // nova vinda de la nasce desmarcada (dentro).
+                        try {
+                            if (Array.isArray(promoTresForaRascunhoPDV)) {
+                                promoTresForaRascunhoPDV = promoTresForaRascunhoPDV.filter(function(e) {
+                                    return (state.CARDAPIO || []).some(function(p) {
+                                        return String(p.id) === String(e.id) || promoTresNormPDV(p.nome) === promoTresNormPDV(e.nome);
+                                    });
+                                });
+                            }
+                        } catch (e) {}
                     }
                 } else if (area === 'bordas') {
                     if (Array.isArray(dados) && dados.length) {
@@ -9369,6 +9485,7 @@
                 // comandas/pedido em andamento).
                 ['renderPizzas','renderBebidas','renderCardapioList','renderBebidasConfig','renderBordasConfig',
                  'renderBordaChips','renderTaxasConfig','initTaxaGrid','renderPedidoTaxaGrid','balcaoRender',
+                 'renderPromoTresForaConfigPDV',
                  'renderCustosFixos','renderIngredientes','renderFichas','atualizarDashCustos','updateStats'
                 ].forEach(function(fn) { try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {} });
             } finally {
@@ -14708,6 +14825,22 @@
             // marcacao antiga. O site ignora a sentinela.
             return lista.length ? lista : [{ id: 0, nome: '' }];
         }
+        function promoTresForaRemoverPDV(id, nome) {
+            // Excluir uma pizza apaga a marcacao dela (id e nome),
+            // para a exclusao nao ser herdada por pizza futura; e
+            // pizza nova nasce dentro da promocao, sem marcacao
+            // orfa que case com o id/nome dela. Quem esta fora e
+            // continua no cardapio nao e tocado.
+            try {
+                var filtro = function(e) {
+                    return !((id !== null && id !== undefined && e.id !== undefined && String(e.id) === String(id)) ||
+                        (!!nome && !!e.nome && promoTresNormPDV(e.nome) === promoTresNormPDV(nome)));
+                };
+                var c = garantirSelo10Config();
+                c.promoTresSaboresFora = normalizarPromoTresForaPDV(c.promoTresSaboresFora).filter(filtro);
+                if (Array.isArray(promoTresForaRascunhoPDV)) promoTresForaRascunhoPDV = promoTresForaRascunhoPDV.filter(filtro);
+            } catch (e) {}
+        }
         function promoTresSaborFora(item) {
             if (!item) return false;
             var lista = [];
@@ -16872,6 +17005,17 @@
                 return;
             }
 
+            // Pizza nova nao repete nome de pizza existente (nem
+            // desativada): o nome e chave no site e na promocao, e
+            // a duplicada herdaria marcacao/id da outra.
+            if (!state.editingPizza) {
+                const duplicada = (state.CARDAPIO || []).find(p => p && p.categoria !== 'bebidas' && normalizarNome(p.nome) === normalizarNome(nome));
+                if (duplicada) {
+                    showToast('Já existe uma pizza com esse nome: "' + duplicada.nome + '"' + (itemAtivo(duplicada) ? '' : ' (desativada)') + '. Edite/ative a existente ou mude o nome para salvar.', 'error');
+                    return;
+                }
+            }
+
             let fotoPizzaMudou = false;
             if (state.editingPizza) {
                 const pizza = state.CARDAPIO.find(p => p.id === state.editingPizza);
@@ -16887,7 +17031,11 @@
                     fotoPizzaMudou = marcarFotoSalva(pizza, fotoAntesPizza, nomeAntesPizza);
                 }
             } else {
-                const newId = Math.max(...state.CARDAPIO.map(p => p.id), 0) + 1;
+                // Id nunca reusado: excluir a maior e criar outra
+                // (ou criar nos dois celulares ao mesmo tempo) nao
+                // herda id - e com ele marcacao da promocao, foto
+                // ou id do site - da pizza anterior.
+                const newId = Math.max(Math.max(...state.CARDAPIO.map(p => p.id), 0) + 1, Date.now());
                 state.CARDAPIO.push({
                     id: newId,
                     nome,
@@ -16898,6 +17046,9 @@
                     imagem,
                     imagemAtualizadaEm: imagem ? Date.now() : undefined
                 });
+                // Pizza nova entra em todos os lugares e na Grande
+                // 3 Sabores por padrao: sem marcacao fora-da-promocao.
+                promoTresForaRemoverPDV(newId, nome);
                 if (imagem) { fotoPizzaMudou = true; fotoRegistroGravar(nome, imagem, Date.now()); }
 
                 // Garante que a pizza nova entre automaticamente em Custos/CMV,
@@ -16916,6 +17067,8 @@
             try { if (typeof selo10SiteAgendar === 'function') selo10SiteAgendar(); } catch (e) {}
             renderCardapioList();
             renderPizzas();
+            try { renderPromoTresForaConfigPDV(); } catch (e) {}
+            try { balcaoRender(); } catch (e) {}
             closePizzaModal();
             showToast(fotoPizzaMudou ? 'Foto salva no cardápio e no site ✓' : 'Pizza salva!');
         }
@@ -16943,10 +17096,15 @@
             if (!confirm('Excluir esta pizza?')) return;
             var pizza = (state.CARDAPIO || []).find(function(p){ return p.id === id; });
             if (pizza) marcarItemExcluido(pizza.nome);
+            // A marcacao fora-da-promocao morre com a pizza: uma
+            // pizza futura com o mesmo nome nasce dentro.
+            promoTresForaRemoverPDV(id, pizza && pizza.nome);
             state.CARDAPIO = state.CARDAPIO.filter(p => p.id !== id);
             saveData();
             renderCardapioList();
             renderPizzas();
+            try { renderPromoTresForaConfigPDV(); } catch (e) {}
+            try { balcaoRender(); } catch (e) {}
             showToast('Pizza removida');
         }
 
@@ -17033,7 +17191,8 @@
                     fotoBebidaMudou = marcarFotoSalva(bebida, fotoAntesBebida, nomeAntesBebida);
                 }
             } else {
-                const newId = Math.max(...state.CARDAPIO.map(p => p.id), 0) + 1;
+                // Mesmo padrao da pizza: id nunca reusado.
+                const newId = Math.max(Math.max(...state.CARDAPIO.map(p => p.id), 0) + 1, Date.now());
                 state.CARDAPIO.push({
                     id: newId,
                     nome,
@@ -17053,6 +17212,7 @@
             try { if (typeof selo10SiteAgendar === 'function') selo10SiteAgendar(); } catch (e) {}
             renderBebidasConfig();
             renderBebidas();
+            try { balcaoRender(); } catch (e) {}
             closeBebidaModal();
             showToast(fotoBebidaMudou ? 'Foto salva no cardápio e no site ✓' : 'Bebida salva!');
         }
@@ -17061,10 +17221,12 @@
             if (!confirm('Excluir esta bebida?')) return;
             var bebida = (state.CARDAPIO || []).find(function(p){ return p.id === id; });
             if (bebida) marcarItemExcluido(bebida.nome);
+            promoTresForaRemoverPDV(id, bebida && bebida.nome);
             state.CARDAPIO = state.CARDAPIO.filter(p => p.id !== id);
             saveData();
             renderBebidasConfig();
             renderBebidas();
+            try { balcaoRender(); } catch (e) {}
             showToast('Bebida removida');
         }
 
