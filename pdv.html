@@ -9007,6 +9007,7 @@
         var pdvSync = {
             pronto: false, aplicando: false, editandoAviso: false,
             hashes: {}, aplicadoEm: {}, pendentes: {}, fila: {},
+            nuvemHashes: {}, ultimoAvisoRemotoEm: 0,
             remotoAguardando: null, timerPush: null, iniciou: false
         };
         function pdvSyncEh2027() {
@@ -9029,8 +9030,32 @@
             try { localStorage.setItem(pdvSyncPrefixo() + 'pdv_sync_meta_v1', JSON.stringify(meta || {})); } catch (e) {}
         }
         function pdvSyncClone(v) { return JSON.parse(JSON.stringify(v === undefined ? null : v)); }
+        // Forma canônica para comparar conteúdo: o Firebase devolve as
+        // chaves em outra ordem, apaga campos nulos/vazios e pode
+        // devolver lista como objeto de chaves numéricas. Sem isto,
+        // conteúdo IDÊNTICO parecia diferente a cada recebimento e os
+        // dois celulares ficavam se avisando/reaplicando em loop.
+        function pdvSyncCanonico(v) {
+            if (v === undefined || v === null || typeof v !== 'object') return (v === undefined ? null : v);
+            if (Array.isArray(v)) return v.map(pdvSyncCanonico);
+            var chaves = Object.keys(v);
+            if (chaves.length && chaves.every(function(k) { return /^\d+$/.test(k); })) {
+                var max = Math.max.apply(null, chaves.map(Number));
+                var arr = [];
+                for (var i = 0; i <= max; i++) arr.push(Object.prototype.hasOwnProperty.call(v, i) ? pdvSyncCanonico(v[i]) : null);
+                return arr;
+            }
+            var o = {};
+            chaves.sort().forEach(function(k) {
+                var c = pdvSyncCanonico(v[k]);
+                if (c === null || c === undefined) return;
+                if (typeof c === 'object' && !Object.keys(c).length) return; // Firebase apaga vazio
+                o[k] = c;
+            });
+            return o;
+        }
         function pdvSyncHash(v) {
-            var s = JSON.stringify(v === undefined ? null : v);
+            var s = JSON.stringify(pdvSyncCanonico(v));
             var h = 5381;
             for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
             return s.length + ':' + h.toString(36);
@@ -9139,10 +9164,27 @@
                 Object.keys(foto).forEach(function(a) { pdvSync.hashes[a] = pdvSyncHash(foto[a]); });
             }
         }
+        // Aviso de mudança do outro celular: no máximo 1 a cada 30s,
+        // e só é chamado quando algo realmente mudou (hash canônico).
+        function pdvSyncAvisarRemoto() {
+            var agora = Date.now();
+            if (agora - (pdvSync.ultimoAvisoRemotoEm || 0) < 30000) return;
+            pdvSync.ultimoAvisoRemotoEm = agora;
+            try { showToast('🔄 Configuração atualizada pelo outro celular.'); } catch (e) {}
+        }
         function pdvSyncEnviarArea(area) {
             var db = firebaseAppPDV();
             var foto = pdvSyncColetar();
             var dados = foto[area];
+            // Anti-eco: se o conteúdo já é exatamente o que está na
+            // nuvem, não sobe de novo (aplicar o que veio do outro
+            // celular nunca gera novo upload da mesma área).
+            if (pdvSync.nuvemHashes[area] && pdvSyncHash(dados) === pdvSync.nuvemHashes[area]) {
+                delete pdvSync.pendentes[area];
+                var mEco = pdvSyncMetaLer();
+                if (mEco.pendentes && mEco.pendentes[area]) { delete mEco.pendentes[area]; pdvSyncMetaGravar(mEco); }
+                return;
+            }
             var em = Date.now();
             var meta = pdvSyncMetaLer();
             meta.pendentes = meta.pendentes || {};
@@ -9162,6 +9204,7 @@
                 var m = pdvSyncMetaLer();
                 if (m.pendentes && m.pendentes[area] && m.pendentes[area].em === em) { delete m.pendentes[area]; pdvSyncMetaGravar(m); }
                 pdvSync.aplicadoEm[area] = em;
+                pdvSync.nuvemHashes[area] = pdvSyncHash(dados);
             }).catch(function(err) {
                 terminou = true; clearTimeout(relogio);
                 console.warn('[pdvSync] Falha ao sincronizar ' + area + ':', err);
@@ -9193,6 +9236,7 @@
                 if (pdvSync.hashes[area] === undefined) { pdvSync.hashes[area] = h; return; }
                 if (h !== pdvSync.hashes[area]) {
                     pdvSync.hashes[area] = h;
+                    if (h === pdvSync.nuvemHashes[area]) return; // eco do que veio da nuvem
                     pdvSync.fila[area] = true;
                     mudou = true;
                 }
@@ -9230,6 +9274,7 @@
                     if (primeira && temDadosLocais) pdvSync.fila[area] = true; // migração inicial
                     return;
                 }
+                pdvSync.nuvemHashes[area] = pdvSyncHash(reg.dados);
                 if (reg.origem === pdvSyncAparelho()) { pdvSync.aplicadoEm[area] = reg.em || 0; return; }
                 if (!primeira && (reg.em || 0) <= (pdvSync.aplicadoEm[area] || 0)) return;
                 var hashNuvem = pdvSyncHash(reg.dados);
@@ -9254,8 +9299,9 @@
                     paraAplicar.forEach(function(item) {
                         pdvSyncAplicarArea(item.area, item.dados);
                         pdvSync.aplicadoEm[item.area] = item.em;
+                        delete pdvSync.fila[item.area]; // aplicar não reenvia
                     });
-                    if (!primeira) { try { showToast('🔄 Configuração atualizada pelo outro celular.'); } catch (e) {} }
+                    if (!primeira) pdvSyncAvisarRemoto();
                 }
             }
             if (Object.keys(pdvSync.fila).length) pdvSyncAgendarEnvio();
@@ -9299,8 +9345,9 @@
                     itens.forEach(function(item) {
                         pdvSyncAplicarArea(item.area, item.dados);
                         pdvSync.aplicadoEm[item.area] = item.em;
+                        delete pdvSync.fila[item.area];
                     });
-                    try { showToast('🔄 Configuração atualizada pelo outro celular.'); } catch (e) {}
+                    pdvSyncAvisarRemoto();
                 }
                 // Reenvia pendências (offline) sem falhar em silêncio.
                 var meta = pdvSyncMetaLer();
