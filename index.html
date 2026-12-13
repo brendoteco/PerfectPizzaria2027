@@ -8533,6 +8533,7 @@
         conviteAtivo: true,
         convitePercentual: 0.30,
         vozAtivo: true, // Pedido por voz (autoatendimento) — PDV > Config > Promoções
+        botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, guarana:{lado:'esquerda',ordem:1}, pizza:{lado:'esquerda',ordem:2}, microfone:{lado:'esquerda',ordem:3}, promo:{lado:'esquerda',ordem:4} }, // padrão: todos à esquerda
         vozTexto: "Peça falando! Toque no microfone e diga seu pedido",
         // Configuração do Programa de Fidelidade (ATIVE/DESATIVE AQUI)
         fidelidadeAtiva: true, // << ALTERE PARA false PARA DESATIVAR
@@ -8770,7 +8771,8 @@
                     comboCronometroTexto: dados.comboCronometroTexto,
                     selfieAtiva: dados.selfieAtiva, selfieHoraInicio: dados.selfieHoraInicio, selfieHoraFim: dados.selfieHoraFim,
                     selfiePremio: dados.selfiePremio, selfieInstagram: dados.selfieInstagram,
-                    vozAtivo: dados.vozAtivo, vozTexto: dados.vozTexto
+                    vozAtivo: dados.vozAtivo, vozTexto: dados.vozTexto,
+                    botoesFlutuantes: dados.botoesFlutuantes
                 });
                 if (chave !== configBordasVersao || chaveLoja !== configLojaVersao) {
                     if (chave !== configBordasVersao) {
@@ -9117,7 +9119,9 @@
             if (typeof dados.conviteAtivo === 'boolean') CONFIG.conviteAtivo = dados.conviteAtivo;
             if (typeof dados.vozAtivo === 'boolean') CONFIG.vozAtivo = dados.vozAtivo;
             if (typeof dados.vozTexto === 'string' && dados.vozTexto.trim()) CONFIG.vozTexto = dados.vozTexto.trim().slice(0, 120);
+            if (dados.botoesFlutuantes && typeof dados.botoesFlutuantes === 'object' && typeof normalizarBotoesFlutuantes === 'function') CONFIG.botoesFlutuantes = normalizarBotoesFlutuantes(dados.botoesFlutuantes);
             if (typeof vozAtualizarBotao === 'function') vozAtualizarBotao();
+            if (typeof aplicarBotoesFlutuantes === 'function') aplicarBotoesFlutuantes();
             if (typeof dados.convitePercentual === 'number' && !isNaN(dados.convitePercentual) && dados.convitePercentual >= 0.01 && dados.convitePercentual <= 0.90) {
                 CONFIG.convitePercentual = dados.convitePercentual;
             }
@@ -9131,6 +9135,7 @@
             _configLojaAplicada = true;
             aplicarConfigCronometrosDados(CONFIG, dados);
             atualizarCronometrosSite();
+            if (typeof aplicarBotoesFlutuantes === 'function') aplicarBotoesFlutuantes();
             if (typeof atualizarConviteUI === 'function') atualizarConviteUI();
             if (typeof atualizarCupomUI === 'function') atualizarCupomUI();
         }
@@ -24277,6 +24282,160 @@ function closeLastOrdersModal() {
             atualizar: vendaAtualizar
         };
     })();
+</script>
+
+<!-- ==========================================
+     BOTÕES FLUTUANTES CONFIGURÁVEIS (13/12/2026)
+     PDV > Config > Promoções > Botões flutuantes do site.
+     Cada bolinha escolhe esquerda/direita e ordem na coluna.
+     Padrão da Perfect Pizzaria: TODOS à esquerda.
+     Aplica ao vivo no recheck de 60s, sem recarregar e sem
+     tocar no carrinho; botão desligado some e a coluna fecha
+     o buraco sozinha.
+     ========================================== -->
+<style>
+    /* Padrão inicial (antes da config chegar): todos à esquerda. */
+    .whatsapp-float{left:calc(24px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(24px + var(--safe-bottom,0px))!important}
+    #cronoFloatBtn{left:calc(26px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(98px + var(--safe-bottom,0px))!important}
+    #pzFloatBtn{left:calc(26px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(180px + var(--safe-bottom,0px))!important}
+    #vozBotaoFlutuante{left:calc(24px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(262px + var(--safe-bottom,0px))!important}
+    #promoFloatBall{left:calc(20px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(336px + var(--safe-bottom,0px))!important}
+</style>
+<script>
+(function () {
+    'use strict';
+    var BOTOES_FLUTUANTES = [
+        { id: 'whatsapp', rotulo: 'WhatsApp', seletor: '.whatsapp-float', largura: 60, altura: 60 },
+        { id: 'guarana', rotulo: 'Jogo do Guaraná', seletor: '#cronoFloatBtn', largura: 68, altura: 68 },
+        { id: 'pizza', rotulo: 'Jogo da Pizza', seletor: '#pzFloatBtn', largura: 68, altura: 68 },
+        { id: 'microfone', rotulo: 'Microfone', seletor: '#vozBotaoFlutuante', largura: 60, altura: 60 },
+        { id: 'promo', rotulo: 'Promoção/Combo', seletor: '#promoFloatBall', largura: 80, altura: 80 }
+    ];
+    function botoesFlutuantesPadrao() {
+        var p = {};
+        BOTOES_FLUTUANTES.forEach(function (b, i) { p[b.id] = { lado: 'esquerda', ordem: i }; });
+        return p;
+    }
+    function normalizarBotoesFlutuantes(dados) {
+        var padrao = botoesFlutuantesPadrao();
+        if (!dados || typeof dados !== 'object') return padrao;
+        var saida = {};
+        BOTOES_FLUTUANTES.forEach(function (b) {
+            var item = dados[b.id];
+            if (typeof item === 'string') item = { lado: item };
+            if (!item || typeof item !== 'object') item = {};
+            var lado = String(item.lado || '').toLowerCase();
+            if (lado !== 'esquerda' && lado !== 'direita') lado = padrao[b.id].lado;
+            var ordem = Number(item.ordem);
+            if (!isFinite(ordem)) ordem = padrao[b.id].ordem;
+            ordem = Math.max(0, Math.min(20, Math.round(ordem)));
+            saida[b.id] = { lado: lado, ordem: ordem };
+        });
+        return saida;
+    }
+    // Cálculo puro (testável): ordem menor = mais embaixo na coluna.
+    // visiveis: { id: true/false }; tamanhos opcionais { id:{largura,altura} }.
+    function calcularBotoesFlutuantes(config, visiveis, tamanhos) {
+        var cfg = normalizarBotoesFlutuantes(config);
+        var base = 24, respiro = 14, margem = 20;
+        var colunas = { esquerda: [], direita: [] };
+        BOTOES_FLUTUANTES.forEach(function (b) {
+            if (visiveis && visiveis[b.id] === false) return;
+            var t = (tamanhos && tamanhos[b.id]) || {};
+            colunas[cfg[b.id].lado].push({
+                id: b.id, lado: cfg[b.id].lado, ordem: cfg[b.id].ordem,
+                largura: Number(t.largura) || b.largura,
+                altura: Number(t.altura) || b.altura
+            });
+        });
+        var posicoes = {};
+        Object.keys(colunas).forEach(function (lado) {
+            var lista = colunas[lado].sort(function (a, b) {
+                return (a.ordem - b.ordem) || a.id.localeCompare(b.id);
+            });
+            var larguraColuna = lista.reduce(function (m, b) { return Math.max(m, b.largura); }, 0);
+            var bottom = base;
+            lista.forEach(function (b) {
+                posicoes[b.id] = {
+                    lado: lado, ordem: b.ordem, bottom: bottom,
+                    deslocamento: margem + Math.round((larguraColuna - b.largura) / 2),
+                    largura: b.largura, altura: b.altura
+                };
+                bottom += b.altura + respiro;
+            });
+        });
+        return posicoes;
+    }
+    function elementoVisivel(el) {
+        if (!el) return false;
+        var estilo = window.getComputedStyle ? window.getComputedStyle(el) : null;
+        if (estilo && (estilo.display === 'none' || estilo.visibility === 'hidden')) return false;
+        return true;
+    }
+    function aplicarBotoesFlutuantes() {
+        try {
+            var cfg = (typeof CONFIG !== 'undefined' && CONFIG) ? CONFIG.botoesFlutuantes : null;
+            var elementos = {}, visiveis = {}, tamanhos = {};
+            BOTOES_FLUTUANTES.forEach(function (b) {
+                var el = document.querySelector(b.seletor);
+                elementos[b.id] = el;
+                visiveis[b.id] = elementoVisivel(el);
+                if (el) tamanhos[b.id] = {
+                    largura: el.offsetWidth || b.largura,
+                    altura: el.offsetHeight || b.altura
+                };
+            });
+            var posicoes = calcularBotoesFlutuantes(cfg, visiveis, tamanhos);
+            BOTOES_FLUTUANTES.forEach(function (b) {
+                var el = elementos[b.id], p = posicoes[b.id];
+                if (!el || !p) return;
+                var definir = function (prop, valor) {
+                    if (el.style.getPropertyValue(prop) !== valor) el.style.setProperty(prop, valor, 'important');
+                };
+                definir('bottom', 'calc(' + p.bottom + 'px + var(--safe-bottom, 0px))');
+                if (p.lado === 'esquerda') {
+                    definir('left', 'calc(' + p.deslocamento + 'px + var(--safe-left, 0px))');
+                    definir('right', 'auto');
+                } else {
+                    definir('right', 'calc(' + p.deslocamento + 'px + var(--safe-right, 0px))');
+                    definir('left', 'auto');
+                }
+                el.setAttribute('data-botao-flutuante-lado', p.lado);
+                el.setAttribute('data-botao-flutuante-ordem', String(p.ordem));
+            });
+            return posicoes;
+        } catch (e) {
+            console.warn('[Botões flutuantes] Aplicação falhou:', e);
+            return {};
+        }
+    }
+    window.aplicarBotoesFlutuantes = aplicarBotoesFlutuantes;
+    window.normalizarBotoesFlutuantes = normalizarBotoesFlutuantes;
+    window._testeBotoesFlutuantes = {
+        padrao: botoesFlutuantesPadrao,
+        normalizar: normalizarBotoesFlutuantes,
+        calcular: calcularBotoesFlutuantes,
+        aplicar: aplicarBotoesFlutuantes,
+        botoes: BOTOES_FLUTUANTES
+    };
+    // Botão que aparece/some (promo, jogos, microfone) fecha/abre
+    // o buraco na coluna sem esperar o próximo recheck.
+    var agendado = null;
+    function agendarAplicacao() {
+        if (agendado) return;
+        agendado = setTimeout(function () { agendado = null; aplicarBotoesFlutuantes(); }, 60);
+    }
+    if (window.MutationObserver) {
+        var observador = new MutationObserver(agendarAplicacao);
+        BOTOES_FLUTUANTES.forEach(function (b) {
+            var el = document.querySelector(b.seletor);
+            if (el) observador.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+        });
+    }
+    aplicarBotoesFlutuantes();
+    window.addEventListener('resize', agendarAplicacao);
+    setInterval(aplicarBotoesFlutuantes, 5000);
+})();
 </script>
 </body>
 </html>
