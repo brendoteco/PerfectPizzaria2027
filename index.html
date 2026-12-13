@@ -8700,8 +8700,8 @@
         })
         .then(function (dados) {
             if (menuFirebaseAtivo) return;
-            CARDAPIO = dados;
-            cardapioVersao = JSON.stringify(dados);
+            CARDAPIO = mesclarFotosCardapioCliente(dados);
+            cardapioVersao = JSON.stringify(CARDAPIO);
             cardapioCarregado = true;
         })
         .catch(function (erro) {
@@ -8746,7 +8746,7 @@
                 if (menuFirebaseAtivo) return;
                 var versao = JSON.stringify(dados);
                 if (versao === cardapioVersao) return;
-                CARDAPIO = dados;
+                CARDAPIO = mesclarFotosCardapioCliente(dados);
                 cardapioVersao = versao;
                 redesenharMenuAtual();
             })
@@ -8819,6 +8819,41 @@
     // cardapio.json e config.json do repositório, e a
     // verificação de 60s continua como reserva.
     // ==========================================
+    // Foto nova nunca some por cópia antiga: carimbo de tempo da
+    // troca consciente vence; sem carimbo, foto específica atual
+    // vence vazia/genérica que chegue depois (reserva/atraso).
+    function fotoClienteEm(item) {
+        var em = item ? Number(item.imagemAtualizadaEm) : 0;
+        return (isFinite(em) && em > 0) ? em : 0;
+    }
+    function fotoClienteGenerica(valor) {
+        return /(^|\/)foto-todas\.jpg($|\?)/i.test(String(valor || ''));
+    }
+    function mesclarFotosCardapioCliente(novos) {
+        if (!Array.isArray(novos)) return novos;
+        var atuais = {};
+        (CARDAPIO || []).forEach(function(item) {
+            if (item && item.nome) atuais[String(item.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()] = item;
+        });
+        return novos.map(function(item) {
+            if (!item || !item.nome) return item;
+            var atual = atuais[String(item.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()];
+            if (!atual) return item;
+            var atualEm = fotoClienteEm(atual), novoEm = fotoClienteEm(item);
+            var manterAtual = false;
+            if (atualEm > novoEm) manterAtual = true;
+            else if (atualEm === novoEm && (atual.imagem || '') !== (item.imagem || '')) {
+                if (atual.imagem && !item.imagem) manterAtual = true;
+                else if (atual.imagem && fotoClienteGenerica(item.imagem) && !fotoClienteGenerica(atual.imagem)) manterAtual = true;
+                else if (atual.imagem && item.imagem && !fotoClienteGenerica(atual.imagem) && !fotoClienteGenerica(item.imagem) && atualEm === 0) manterAtual = true;
+            }
+            if (!manterAtual) return item;
+            var copia = Object.assign({}, item, { imagem: atual.imagem || '' });
+            if (atualEm > 0) copia.imagemAtualizadaEm = atualEm;
+            return copia;
+        });
+    }
+
     var PP2027_FB_CARDAPIO = 'perfectpizzaria2027/cardapio';
     var PP2027_FB_CONFIG = 'perfectpizzaria2027/config';
     var menuFirebaseAtivo = false;
@@ -8832,7 +8867,7 @@
                 var dados = snap.val();
                 if (!Array.isArray(dados) || !dados.length) return;
                 menuFirebaseAtivo = true;
-                CARDAPIO = dados;
+                CARDAPIO = mesclarFotosCardapioCliente(dados);
                 cardapioVersao = JSON.stringify(dados);
                 cardapioCarregado = true;
                 if (typeof redesenharMenuAtual === 'function') redesenharMenuAtual();
