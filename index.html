@@ -7759,7 +7759,7 @@
                 </div>
                 <div class="promo-dia-footer">
                     <i class="fas fa-info-circle"></i>
-                    Exceto Pizza Califórnia &nbsp;•&nbsp; Toque para montar agora
+                    Toque para montar agora
                 </div>
             </div>
 
@@ -8530,6 +8530,7 @@
         horarioFechamento: { hora: 23, minuto: 30 },
         diasFuncionamento: [5, 6, 0],
         precoTresSaboresGrande: 79.90,
+        promoTresSaboresFora: [], // sabores fora da promocao 3 Sabores (PDV > Promoções)
         precoBaseMontarDoZero: 55.00, // Preço inicial da Pizza "Monte do Zero" (massa + molho), antes dos adicionais
         promocaoAtiva: true,
         promocaoTexto: "🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 79,90 exceto califórnia!",
@@ -8678,6 +8679,165 @@
         // para uma borda reativada no PDV voltar a aparecer sem recarregar.
         const BORDAS_ORIGINAIS = JSON.parse(JSON.stringify(BORDAS));
 
+
+    // ===== Sabores fora da Pizza Grande 3 Sabores =====
+    // O Bruno marca no PDV (Config > Promoções) quais pizzas o
+    // cliente NAO pode escolher na promocao. Desmarcada = pode
+    // (padrao: todas podem). A marcada continua no cardapio pelo
+    // preco normal, fora da promocao. Casa pelo pdvId do cardapio
+    // ao vivo e pelo nome (reserva JSON / carrinho salvo).
+    function promoTresNorm(v) {
+        return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    }
+    function normalizarPromoTresFora(dados) {
+        var lista = [];
+        if (Array.isArray(dados)) lista = dados;
+        else if (dados && typeof dados === 'object') {
+            lista = Object.keys(dados).sort(function(a,b){ return (Number(a)||0)-(Number(b)||0); }).map(function(k){ return dados[k]; });
+        }
+        var vistos = {}, saida = [];
+        lista.forEach(function(item) {
+            if (saida.length >= 200) return;
+            var id = null, nome = '';
+            if (typeof item === 'string') nome = item;
+            else if (typeof item === 'number') id = item;
+            else if (item && typeof item === 'object') {
+                id = (item.id !== undefined && item.id !== null && item.id !== '') ? item.id : item.pdvId;
+                nome = item.nome || item.name || '';
+            }
+            nome = String(nome || '').trim().slice(0, 80);
+            if ((id === null || id === undefined || id === '' || Number(id) === 0) && !nome) return; // sentinela lista vazia
+            var chave = (id !== null && id !== undefined && id !== '') ? 'id:' + id : 'nome:' + promoTresNorm(nome);
+            if (vistos[chave]) return;
+            vistos[chave] = true;
+            var entrada = { nome: nome };
+            if (id !== null && id !== undefined && id !== '') entrada.id = isNaN(Number(id)) ? id : Number(id);
+            saida.push(entrada);
+        });
+        return saida;
+    }
+    function promoTresSaborFora(item) {
+        if (!item) return false;
+        var lista = normalizarPromoTresFora((typeof CONFIG !== 'undefined' && CONFIG.promoTresSaboresFora) || []);
+        if (!lista.length) return false;
+        var pdvId = (typeof item === 'object') ? item.pdvId : null;
+        var nome = (typeof item === 'object') ? item.nome : item;
+        return lista.some(function(entrada) {
+            return (entrada.id !== undefined && pdvId !== null && pdvId !== undefined && String(entrada.id) === String(pdvId)) ||
+                (!!entrada.nome && promoTresNorm(entrada.nome) === promoTresNorm(nome));
+        });
+    }
+    function promoTresPizzasElegiveis() {
+        return ((typeof CARDAPIO !== 'undefined' && Array.isArray(CARDAPIO)) ? CARDAPIO : []).filter(function(p) {
+            return p && p.categoria !== 'bebidas' && p.ativo !== false && p.ativa !== false &&
+                Number(p.precoGrande) > 0 && !promoTresSaborFora(p);
+        });
+    }
+    function promoTresDisponivel() {
+        return typeof CONFIG !== 'undefined' && CONFIG.promocaoAtiva !== false &&
+            Number(CONFIG.precoTresSaboresGrande) > 0 && promoTresPizzasElegiveis().length >= 3;
+    }
+    function promoTresSaboresInvalidos(sabores) {
+        return (sabores || []).filter(Boolean).filter(promoTresSaborFora)
+            .map(function(s){ return (typeof s === 'object') ? s.nome : s; });
+    }
+    function promoTresItemCarrinhoInvalido(item) {
+        if (!item || item.isPromo || item.comboDetails) return [];
+        var sabores = Array.isArray(item.flavors) ? item.flavors : [];
+        var ehPromo = item.isPrecoFixo === true ||
+            (/grande/i.test(String(item.tamanho || '')) && sabores.length === 3);
+        return ehPromo ? promoTresSaboresInvalidos(sabores) : [];
+    }
+    function promoTresCarrinhoInvalido() {
+        var nomes = [];
+        ((typeof AppState !== 'undefined' && AppState.cart) || []).forEach(function(item) {
+            promoTresItemCarrinhoInvalido(item).forEach(function(n){ if (nomes.indexOf(n) < 0) nomes.push(n); });
+        });
+        return nomes;
+    }
+    var _promoTresAvisoAssinatura = '';
+    function promoTresAvisarCarrinho() {
+        var nomes = promoTresCarrinhoInvalido();
+        var assinatura = nomes.join('|');
+        if (!nomes.length) { _promoTresAvisoAssinatura = ''; return nomes; }
+        if (assinatura !== _promoTresAvisoAssinatura) {
+            _promoTresAvisoAssinatura = assinatura;
+            try { showToast('⚠️ ' + nomes.join(', ') + ' saiu da promoção 3 Sabores. Troque esse sabor ou remova essa pizza para finalizar — o resto do carrinho ficou como estava.', 'error'); } catch (e) {}
+        }
+        return nomes;
+    }
+    function promoTresValidarCarrinho() {
+        var nomes = promoTresCarrinhoInvalido();
+        if (nomes.length) {
+            _promoTresAvisoAssinatura = nomes.join('|');
+            try { showToast('🚫 ' + nomes.join(', ') + ' está fora da promoção 3 Sabores. Troque esse sabor ou remova essa pizza para finalizar.', 'error'); } catch (e) {}
+            return false;
+        }
+        return true;
+    }
+    // Config/cardapio mudaram ao vivo: atualiza montadores abertos
+    // e carrinho sem apagar o resto do pedido do cliente.
+    function promoTresAplicarAoVivo() {
+        try { if (typeof showPromotions === 'function') showPromotions(); } catch (e) {}
+        try {
+            var bannerDia = document.querySelector('.promo-dia-banner');
+            if (bannerDia && !promoTresDisponivel()) bannerDia.style.display = 'none';
+        } catch (e) {}
+        try { if (typeof vendaAtualizar === 'function') vendaAtualizar(); } catch (e) {}
+        // Monte Sua Pizza aberto
+        try {
+            if (typeof MontarPizzaState !== 'undefined' && MontarPizzaState.tamanho === 'grande' && MontarPizzaState.qtdSabores === 3) {
+                var removidosMp = [];
+                MontarPizzaState.sabores = MontarPizzaState.sabores.map(function(sabor) {
+                    if (sabor && promoTresSaborFora(sabor)) { removidosMp.push(sabor.nome); return null; }
+                    return sabor;
+                });
+                if (document.getElementById('montarPizzaModal').classList.contains('active')) {
+                    mpRenderFlavorSlots();
+                    mpAtualizarPreco();
+                    if (removidosMp.length) showToast('⚠️ ' + removidosMp.join(', ') + ' saiu da promoção 3 Sabores. Escolha outro sabor — o resto ficou como estava.', 'error');
+                }
+            }
+        } catch (e) {}
+        // Modal multi-sabores aberto
+        try {
+            var stMulti = (typeof AppState !== 'undefined') ? AppState.multiFlavorsState : null;
+            if (stMulti && stMulti.tamanho === 'grande' && stMulti.maxFlavors === 3 &&
+                document.getElementById('multiFlavorsModal').classList.contains('active')) {
+                var removidosMulti = [];
+                ['secondFlavor', 'thirdFlavor'].forEach(function(campo) {
+                    if (stMulti[campo] && promoTresSaborFora(stMulti[campo])) {
+                        removidosMulti.push(stMulti[campo].nome);
+                        stMulti[campo] = null;
+                    }
+                });
+                renderFlavorGrid('secondFlavorGrid', stMulti.baseItem, selectSecondFlavor);
+                renderFlavorGrid('thirdFlavorGrid', stMulti.baseItem, selectThirdFlavor, true);
+                if (stMulti.baseItem && promoTresSaborFora(stMulti.baseItem)) {
+                    document.getElementById('btnConfirmMulti').disabled = true;
+                    showToast('⚠️ ' + stMulti.baseItem.nome + ' saiu da promoção 3 Sabores. Feche e escolha outro sabor base, ou peça fora da promoção.', 'error');
+                } else if (removidosMulti.length) {
+                    showToast('⚠️ ' + removidosMulti.join(', ') + ' saiu da promoção 3 Sabores. Escolha outro sabor — o resto ficou como estava.', 'error');
+                }
+                if (stMulti.secondFlavor) updateMultiFlavorsPrice();
+            }
+        } catch (e) {}
+        try { if (typeof window._promoTresQuickRefresh === 'function') window._promoTresQuickRefresh(); } catch (e) {}
+        try { if (typeof window._promoTresAgendaRefresh === 'function') window._promoTresAgendaRefresh(); } catch (e) {}
+        try { if (typeof renderCart === 'function' && typeof AppState !== 'undefined' && AppState.cart.length) renderCart(); } catch (e) {}
+        promoTresAvisarCarrinho();
+    }
+    window._testePromoTres = {
+        normalizar: normalizarPromoTresFora,
+        fora: promoTresSaborFora,
+        elegiveis: promoTresPizzasElegiveis,
+        disponivel: promoTresDisponivel,
+        invalidos: promoTresSaboresInvalidos,
+        carrinhoInvalido: promoTresCarrinhoInvalido,
+        validarCarrinho: promoTresValidarCarrinho,
+        aplicarAoVivo: promoTresAplicarAoVivo
+    };
+
     // ==========================================
     // CARDÁPIO COMPLETO
     // ==========================================
@@ -8778,7 +8938,8 @@
                     selfieAtiva: dados.selfieAtiva, selfieHoraInicio: dados.selfieHoraInicio, selfieHoraFim: dados.selfieHoraFim,
                     selfiePremio: dados.selfiePremio, selfieInstagram: dados.selfieInstagram,
                     vozAtivo: dados.vozAtivo, vozTexto: dados.vozTexto,
-                    botoesFlutuantes: dados.botoesFlutuantes
+                    botoesFlutuantes: dados.botoesFlutuantes,
+                    promoTresSaboresFora: dados.promoTresSaboresFora
                 });
                 if (chave !== configBordasVersao || chaveLoja !== configLojaVersao) {
                     if (chave !== configBordasVersao) {
@@ -8871,6 +9032,7 @@
                 cardapioVersao = JSON.stringify(dados);
                 cardapioCarregado = true;
                 if (typeof redesenharMenuAtual === 'function') redesenharMenuAtual();
+                try { promoTresAplicarAoVivo(); } catch (e) {}
             });
             db.ref(PP2027_FB_CONFIG).on('value', function(snap) {
                 var dados = snap.val();
@@ -9152,6 +9314,9 @@
             if (typeof dados.precoTresSaboresGrande === 'number' && !isNaN(dados.precoTresSaboresGrande) && dados.precoTresSaboresGrande > 0) {
                 CONFIG.precoTresSaboresGrande = dados.precoTresSaboresGrande;
             }
+            if (dados.promoTresSaboresFora !== undefined) {
+                CONFIG.promoTresSaboresFora = normalizarPromoTresFora(dados.promoTresSaboresFora);
+            }
             if (typeof dados.cupomAtivo === 'boolean') CONFIG.cupomAtivo = dados.cupomAtivo;
             if (typeof dados.cupomCodigo === 'string' && dados.cupomCodigo.trim()) CONFIG.cupomCodigo = dados.cupomCodigo.trim().toUpperCase();
             if (typeof dados.cupomDesconto === 'number' && !isNaN(dados.cupomDesconto) && dados.cupomDesconto > 0 && dados.cupomDesconto < 1) {
@@ -9179,6 +9344,7 @@
             if (typeof aplicarBotoesFlutuantes === 'function') aplicarBotoesFlutuantes();
             if (typeof atualizarConviteUI === 'function') atualizarConviteUI();
             if (typeof atualizarCupomUI === 'function') atualizarCupomUI();
+            try { promoTresAplicarAoVivo(); } catch (e) {}
         }
 
 
@@ -9463,6 +9629,17 @@
             if (typeof atualizarPrecosDescontoCardapio === 'function') {
                 atualizarPrecosDescontoCardapio();
             }
+            var foraBanner = normalizarPromoTresFora(CONFIG.promoTresSaboresFora)
+                .map(function (e) { return e.nome; }).filter(Boolean);
+            var subBanner = promoDiaBanner.querySelector('.promo-dia-text small');
+            if (subBanner) subBanner.textContent = foraBanner.length
+                ? 'Escolha 3 sabores participantes (exceto ' + foraBanner.join(', ') + ')'
+                : 'Escolha 3 sabores do cardápio que você quiser';
+            var rodapeBanner = promoDiaBanner.querySelector('.promo-dia-footer');
+            if (rodapeBanner) rodapeBanner.innerHTML = '<i class="fas fa-info-circle"></i> ' +
+                (foraBanner.length ? 'Exceto ' + foraBanner.join(', ') + ' &nbsp;•&nbsp; ' : '') +
+                'Toque para montar agora';
+            if (!promoTresDisponivel()) promoDiaBanner.style.display = 'none';
         }
         
         if (CONFIG.corPrincipal) {
@@ -10260,12 +10437,14 @@
     // PROMOÇÕES
     // ==========================================
     function showPromotions() {
-        if (CONFIG.promocaoAtiva) {
-            const banner = document.getElementById('promoBanner');
+        const banner = document.getElementById('promoBanner');
+        if (CONFIG.promocaoAtiva && promoTresDisponivel()) {
             document.getElementById('promoText').textContent = CONFIG.promocaoTexto;
             banner.classList.add('show');
-            ajustarTopAbas();
+        } else if (banner) {
+            banner.classList.remove('show');
         }
+        ajustarTopAbas();
     }
 
     function closePromo() {
@@ -11307,6 +11486,14 @@
     function openMultiFlavorsModal(itemId, tamanho, maxFlavors, allowedIds) {
         const baseItem = CARDAPIO.find(i => i.id === itemId);
         if (!baseItem) return;
+        if (tamanho === 'grande' && maxFlavors === 3 && promoTresSaborFora(baseItem)) {
+            showToast('🚫 ' + baseItem.nome + ' está fora da promoção 3 Sabores. Escolha outro sabor base ou peça fora da promoção.', 'error');
+            return;
+        }
+        if (tamanho === 'grande' && maxFlavors === 3 && !promoTresDisponivel()) {
+            showToast('🚫 Promoção 3 Sabores indisponível: menos de 3 sabores participantes.', 'error');
+            return;
+        }
         
         AppState.multiFlavorsState = {
             baseItem: baseItem,
@@ -11372,9 +11559,21 @@
             const flavorCard = document.createElement('div');
             flavorCard.className = 'flavor-option';
             flavorCard.dataset.id = pizza.id;
-            flavorCard.onclick = () => onSelect(pizza);
+            const foraPromo = AppState.multiFlavorsState.tamanho === 'grande' && AppState.multiFlavorsState.maxFlavors === 3 && promoTresSaborFora(pizza);
+            flavorCard.onclick = () => {
+                if (foraPromo) {
+                    showToast('🚫 ' + pizza.nome + ' está fora da promoção 3 Sabores. Escolha outro sabor.', 'error');
+                    return;
+                }
+                onSelect(pizza);
+            };
             flavorCard.setAttribute('role', 'button');
-            flavorCard.setAttribute('tabindex', '0');
+            flavorCard.setAttribute('tabindex', foraPromo ? '-1' : '0');
+            if (foraPromo) {
+                flavorCard.setAttribute('aria-disabled', 'true');
+                flavorCard.style.opacity = '.45';
+                flavorCard.style.filter = 'grayscale(.4)';
+            }
             
             const price = AppState.multiFlavorsState.tamanho === 'media' ? pizza.preco : pizza.precoGrande;
             
@@ -11382,12 +11581,13 @@
                 <h4>${pizza.nome}</h4>
                 <p>${pizza.descricao.substring(0, 60)}${pizza.descricao.length > 60 ? '...' : ''}</p>
                 <div class="price">${htmlPrecoCardapio(price, 'pizza')}</div>
+                ${foraPromo ? '<div style="font-size:11px;font-weight:800;color:#E74C3C;">🚫 Fora da promoção</div>' : ''}
             `;
             
             flavorCard.addEventListener('keypress', (e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onSelect(pizza);
+                    flavorCard.onclick();
                 }
             });
             
@@ -11396,6 +11596,10 @@
     }
 
     function selectSecondFlavor(flavor) {
+        if (AppState.multiFlavorsState.tamanho === 'grande' && AppState.multiFlavorsState.maxFlavors === 3 && promoTresSaborFora(flavor)) {
+            showToast('🚫 ' + flavor.nome + ' está fora da promoção 3 Sabores. Escolha outro sabor.', 'error');
+            return;
+        }
         AppState.multiFlavorsState.secondFlavor = flavor;
         
         document.querySelectorAll('#secondFlavorGrid .flavor-option').forEach(el => {
@@ -11417,6 +11621,10 @@
     }
 
     function selectThirdFlavor(flavor) {
+        if (AppState.multiFlavorsState.tamanho === 'grande' && AppState.multiFlavorsState.maxFlavors === 3 && promoTresSaborFora(flavor)) {
+            showToast('🚫 ' + flavor.nome + ' está fora da promoção 3 Sabores. Escolha outro sabor.', 'error');
+            return;
+        }
         AppState.multiFlavorsState.thirdFlavor = flavor;
         
         document.querySelectorAll('#thirdFlavorGrid .flavor-option').forEach(el => {
@@ -11484,6 +11692,17 @@
 
     function confirmMultiFlavors() {
         if (!AppState.multiFlavorsState.secondFlavor) return;
+        if (AppState.multiFlavorsState.tamanho === 'grande' && AppState.multiFlavorsState.maxFlavors === 3) {
+            const foraMulti = promoTresSaboresInvalidos([AppState.multiFlavorsState.baseItem, AppState.multiFlavorsState.secondFlavor, AppState.multiFlavorsState.thirdFlavor]);
+            if (foraMulti.length) {
+                showToast('🚫 ' + foraMulti.join(', ') + ' está fora da promoção 3 Sabores. Troque esse sabor.', 'error');
+                return;
+            }
+            if (!promoTresDisponivel()) {
+                showToast('🚫 Promoção 3 Sabores indisponível: menos de 3 sabores participantes.', 'error');
+                return;
+            }
+        }
         
         let pizzaPrice;
         
@@ -11578,6 +11797,10 @@
     // Grande + Sabores do Cardápio + 3 Sabores (cliente pode mudar)
     // ==========================================
     function abrirPromocaoDoDia() {
+        if (!promoTresDisponivel()) {
+            showToast('🚫 Promoção 3 Sabores indisponível no momento.', 'error');
+            return;
+        }
         // Abre o modal (reseta estado)
         openMontarPizzaModal();
 
@@ -11710,7 +11933,7 @@
         // Pizza Média só pode ter até 2 sabores
         const btn3Sabores = document.querySelector('#mpFlavorCountOptions .mp-choice[data-count="3"]');
         if (btn3Sabores) {
-            const bloqueado = tamanho === 'media';
+            const bloqueado = tamanho === 'media' || (tamanho === 'grande' && !promoTresDisponivel());
             btn3Sabores.classList.toggle('disabled', bloqueado);
             if (bloqueado && MontarPizzaState.qtdSabores === 3) {
                 // Se o cliente já tinha escolhido 3 sabores e mudou para Média, reseta a escolha
@@ -11758,6 +11981,10 @@
     function mpSelecionarQtdSabores(qtd) {
         // Trava de segurança: pizza Média não permite 3 sabores
         if (MontarPizzaState.tamanho === 'media' && qtd === 3) return;
+        if (MontarPizzaState.tamanho === 'grande' && qtd === 3 && !promoTresDisponivel()) {
+            showToast('🚫 Promoção 3 Sabores indisponível: menos de 3 sabores participantes.', 'error');
+            return;
+        }
 
         MontarPizzaState.qtdSabores = qtd;
         MontarPizzaState.sabores = [null, null, null];
@@ -11801,7 +12028,10 @@
                 const preco = MontarPizzaState.tamanho === 'media' ? pizza.preco : pizza.precoGrande;
                 const opt = document.createElement('option');
                 opt.value = pizza.id;
-                opt.textContent = `${pizza.nome} - ${textoPrecoOpcaoDesconto(preco, 'pizza')}`;
+                const foraPromo = MontarPizzaState.tamanho === 'grande' && MontarPizzaState.qtdSabores === 3 && promoTresSaborFora(pizza);
+                opt.disabled = foraPromo;
+                opt.textContent = `${pizza.nome} - ${textoPrecoOpcaoDesconto(preco, 'pizza')}` + (foraPromo ? ' — 🚫 Fora da promoção' : '');
+                if (MontarPizzaState.sabores[i] && String(MontarPizzaState.sabores[i].id) === String(pizza.id)) opt.selected = true;
                 select.appendChild(opt);
             });
 
@@ -11814,7 +12044,15 @@
         if (!pizzaId) {
             MontarPizzaState.sabores[index] = null;
         } else {
-            MontarPizzaState.sabores[index] = CARDAPIO.find(p => p.id === parseInt(pizzaId, 10));
+            const saborMp = CARDAPIO.find(p => p.id === parseInt(pizzaId, 10));
+            if (saborMp && MontarPizzaState.tamanho === 'grande' && MontarPizzaState.qtdSabores === 3 && promoTresSaborFora(saborMp)) {
+                MontarPizzaState.sabores[index] = null;
+                const selMp = document.getElementById('mpFlavorSelect_' + index);
+                if (selMp) selMp.value = '';
+                showToast('🚫 ' + saborMp.nome + ' está fora da promoção 3 Sabores. Escolha outro sabor.', 'error');
+            } else {
+                MontarPizzaState.sabores[index] = saborMp;
+            }
         }
         mpAtualizarPreco();
     }
@@ -11834,6 +12072,15 @@
         } else if (modo === 'sabores') {
             saboresEscolhidos = MontarPizzaState.sabores.slice(0, MontarPizzaState.qtdSabores || 0).filter(Boolean);
 
+            if (MontarPizzaState.tamanho === 'grande' && MontarPizzaState.qtdSabores === 3) {
+                var invalidosMp = promoTresSaboresInvalidos(saboresEscolhidos);
+                if (invalidosMp.length || !promoTresDisponivel()) {
+                    return { modo, saboresEscolhidos, pizzaPrice: 0, adicionaisTotal: 0, adicionaisAtuais: [],
+                        bordaPrice: 0, bebida: null, bebidaPrice: 0, total: 0,
+                        calcLinhas: ['⚠️ ' + (invalidosMp.length ? invalidosMp.join(', ') + ' está fora da promoção 3 Sabores. Troque esse sabor.' : 'Promoção 3 Sabores indisponível no momento.')],
+                        completo: false, promoInvalida: true };
+                }
+            }
             if (MontarPizzaState.tamanho && saboresEscolhidos.length === (MontarPizzaState.qtdSabores || 0) && saboresEscolhidos.length > 0) {
                 if (MontarPizzaState.tamanho === 'grande' && MontarPizzaState.qtdSabores === 3) {
                     pizzaPrice = CONFIG.precoTresSaboresGrande;
@@ -11893,7 +12140,12 @@
         const btnConfirmar = document.getElementById('mpBtnConfirmar');
 
         if (!resultado.completo) {
-            summary.style.display = 'none';
+            if (resultado.promoInvalida) {
+                document.getElementById('mpPriceCalculation').innerHTML = resultado.calcLinhas.join('<br>');
+                summary.style.display = 'block';
+            } else {
+                summary.style.display = 'none';
+            }
             btnConfirmar.disabled = true;
             return;
         }
@@ -11918,6 +12170,10 @@
 
     function mpConfirmarPedido() {
         const resultado = mpCalcularPreco();
+        if (resultado.promoInvalida) {
+            showToast('🚫 ' + resultado.calcLinhas[0].replace('⚠️ ', ''), 'error');
+            return;
+        }
         if (!resultado.completo) return;
 
         const tamanhoText = MontarPizzaState.tamanho === 'media' ? 'Média' : 'Grande';
@@ -12166,6 +12422,11 @@
         if (item.isPrecoFixo) {
             precoFixoHtml = `<small style="color: var(--accent); display: block; margin-top: 4px;"><i class="fas fa-tag"></i> Preço fixo 3 sabores</small>`;
         }
+        const promoForaNomes = promoTresItemCarrinhoInvalido(item);
+        let promoForaHtml = '';
+        if (promoForaNomes.length) {
+            promoForaHtml = `<small style="color: #E74C3C; font-weight: 700; display: block; margin-top: 4px;">⚠️ ${promoForaNomes.join(', ')} saiu da promoção 3 Sabores. Troque esse sabor ou remova esta pizza para finalizar.</small>`;
+        }
         
         // ==========================================
         // MOSTRAR DETALHES DO COMBO NO CARRINHO - NOVO
@@ -12191,6 +12452,7 @@
                 ${item.tamanho ? `<div class="cart-item-size"><i class="fas fa-ruler"></i> ${item.tamanho}</div>` : ''}
                 ${bordaHtml}
                 ${precoFixoHtml}
+                ${promoForaHtml}
                 <div class="cart-item-price">${htmlPrecoLinhaCarrinho(item)}</div>
                 ${item.obs ? `<small style="color: var(--text-muted); display: block; margin-top: 8px; font-size: 12px;"><i class="fas fa-comment"></i> ${Utils.escapeHtml(item.obs)}</small>` : ''}
                 <div class="cart-item-actions">
@@ -12751,6 +13013,7 @@
             showToast('Carrinho vazio!', 'error');
             return;
         }
+        if (!promoTresValidarCarrinho()) return;
         try { registrarEtapaEstatistica('tentaramPedir'); } catch (e) {}
         try { atualizarEtapaPresenca('finalizando'); } catch (e) {}
         
@@ -12961,6 +13224,7 @@
 
     async function enviarPedidoWhatsApp() {
         if (AppState.cart.length === 0) return;
+        if (!promoTresValidarCarrinho()) return;
         
         if (!AppState.deliveryType) {
             showToast('❌ Selecione Entrega ou Retirada!', 'error');
@@ -15970,6 +16234,16 @@ function initLastOrders() {
                         itensIndisponiveis++;
                         return;
                     }
+                    // Promoção 3 Sabores repetida: sabor que o Bruno
+                    // tirou da promoção não volta pelo histórico.
+                    if (item.isPrecoFixo && item.tamanho === 'Grande' && item.flavorIds.length === 3 &&
+                        (!promoTresDisponivel() || item.flavorIds.some(flavorId => {
+                            const saborAtual = CARDAPIO.find(ci => ci.id === flavorId);
+                            return saborAtual && promoTresSaborFora(saborAtual);
+                        }))) {
+                        itensIndisponiveis++;
+                        return;
+                    }
                     let precoAtualizado = 0;
 
                     // Se for pizza de 3 sabores grande com preço fixo
@@ -16288,6 +16562,17 @@ function closeLastOrdersModal() {
         const adicionaisPreco = getAdicionaisPrecoTotal();
 
         if (!AppState.multiFlavorsState.secondFlavor) return;
+        if (AppState.multiFlavorsState.tamanho === 'grande' && AppState.multiFlavorsState.maxFlavors === 3) {
+            const foraMulti2 = promoTresSaboresInvalidos([AppState.multiFlavorsState.baseItem, AppState.multiFlavorsState.secondFlavor, AppState.multiFlavorsState.thirdFlavor]);
+            if (foraMulti2.length) {
+                showToast('🚫 ' + foraMulti2.join(', ') + ' está fora da promoção 3 Sabores. Troque esse sabor.', 'error');
+                return;
+            }
+            if (!promoTresDisponivel()) {
+                showToast('🚫 Promoção 3 Sabores indisponível: menos de 3 sabores participantes.', 'error');
+                return;
+            }
+        }
 
         let pizzaPrice;
 
@@ -20401,6 +20686,15 @@ function closeLastOrdersModal() {
             const { tamanho, qtd } = qpState;
             if (!tamanho || !qtd) return null;
             const esc = qpState.sabores.slice(0, qtd).filter(Boolean);
+            if (tamanho === 'grande' && qtd === 3) {
+                const invalidosQp = promoTresSaboresInvalidos(esc);
+                if (invalidosQp.length || !promoTresDisponivel()) {
+                    return { preco: 0, sabores: esc, fixo: true, invalido: true,
+                        aviso: invalidosQp.length
+                            ? '⚠️ ' + invalidosQp.join(', ') + ' está fora da promoção 3 Sabores. Troque esse sabor.'
+                            : '⚠️ Promoção 3 Sabores indisponível no momento.' };
+                }
+            }
             if (esc.length !== qtd) return null;
             if (tamanho === 'grande' && qtd === 3) return { preco: CONFIG.precoTresSaboresGrande, sabores: esc, fixo: true };
             return { preco: Math.max.apply(null, esc.map(qpPrecoUnit)), sabores: esc, fixo: false };
@@ -20427,13 +20721,22 @@ function closeLastOrdersModal() {
                 qpPizzas().forEach(pz => {
                     const o = document.createElement('option');
                     o.value = pz.id;
-                    o.textContent = pz.nome + ' - ' + Utils.formatCurrency(qpPrecoUnit(pz));
+                    const foraPromo = qpState.tamanho === 'grande' && qpState.qtd === 3 && promoTresSaborFora(pz);
+                    o.disabled = foraPromo;
+                    o.textContent = pz.nome + ' - ' + Utils.formatCurrency(qpPrecoUnit(pz)) + (foraPromo ? ' — 🚫 Fora da promoção' : '');
                     if (qpState.sabores[i] && qpState.sabores[i].id === pz.id) o.selected = true;
                     select.appendChild(o);
                 });
                 select.addEventListener('change', () => {
-                    qpState.sabores[i] = select.value
+                    const escolhidoQp = select.value
                         ? CARDAPIO.find(pz => String(pz.id) === String(select.value)) : null;
+                    if (escolhidoQp && qpState.tamanho === 'grande' && qpState.qtd === 3 && promoTresSaborFora(escolhidoQp)) {
+                        qpState.sabores[i] = null;
+                        select.value = '';
+                        showToast('🚫 ' + escolhidoQp.nome + ' está fora da promoção 3 Sabores. Escolha outro sabor.', 'error');
+                    } else {
+                        qpState.sabores[i] = escolhidoQp;
+                    }
                     qpAtualizar();
                 });
                 slot.appendChild(select);
@@ -20452,12 +20755,13 @@ function closeLastOrdersModal() {
             document.getElementById('qpTotalAtual').textContent = Utils.formatCurrency(atual);
 
             let dica = '';
-            if (qpState.tamanho === 'grande' && qpState.qtd === 3) dica = 'Pizza Grande 3 sabores: preço fixo.';
+            if (r && r.invalido) dica = r.aviso;
+            else if (qpState.tamanho === 'grande' && qpState.qtd === 3) dica = 'Pizza Grande 3 sabores: preço fixo.';
             else if (qpState.qtd > 1) dica = 'Com ' + qpState.qtd + ' sabores vale o valor do sabor mais caro.';
             if (qpState.borda && qpState.borda.preco > 0) dica += (dica ? ' ' : '') + 'Borda: +' + Utils.formatCurrency(qpState.borda.preco) + ' por pizza.';
             document.getElementById('qpDica').textContent = dica;
 
-            if (r) {
+            if (r && !r.invalido) {
                 const sub = (r.preco + qpState.borda.preco) * n;
                 document.getElementById('qpPrecoRotulo').textContent = n > 1 ? 'Estas ' + n + ' pizzas' : 'Esta pizza';
                 document.getElementById('qpPreco').textContent = Utils.formatCurrency(sub);
@@ -20482,11 +20786,27 @@ function closeLastOrdersModal() {
             qp.querySelectorAll('#qpQtdSabores .mp-choice').forEach(el => {
                 const c = parseInt(el.dataset.count, 10);
                 el.classList.toggle('selected', c === qpState.qtd);
-                el.classList.toggle('disabled', c === 3 && qpState.tamanho === 'media'); // Média: até 2 sabores
+                el.classList.toggle('disabled', c === 3 && (qpState.tamanho === 'media' || (qpState.tamanho === 'grande' && !promoTresDisponivel()))); // Média: até 2 sabores; promoção sem 3 participantes some
             });
             qpRenderSlots();
             qpAtualizar();
         }
+
+        window._promoTresQuickRefresh = function () {
+            if (qpState.tamanho === 'grande' && qpState.qtd === 3) {
+                var removidosQp = [];
+                qpState.sabores = qpState.sabores.map(function (sabor) {
+                    if (sabor && promoTresSaborFora(sabor)) { removidosQp.push(sabor.nome); return null; }
+                    return sabor;
+                });
+                if (qp.classList.contains('ativo')) {
+                    qpSincronizar();
+                    if (removidosQp.length) showToast('⚠️ ' + removidosQp.join(', ') + ' saiu da promoção 3 Sabores. Escolha outro sabor — o resto ficou como estava.', 'error');
+                    return;
+                }
+            }
+            if (qp.classList.contains('ativo')) qpSincronizar();
+        };
 
         qp.querySelectorAll('#qpTamanhos .mp-choice').forEach(el => {
             el.addEventListener('click', () => {
@@ -20502,6 +20822,10 @@ function closeLastOrdersModal() {
             el.addEventListener('click', () => {
                 const c = parseInt(el.dataset.count, 10);
                 if (qpState.tamanho === 'media' && c === 3) return;
+                if (qpState.tamanho === 'grande' && c === 3 && !promoTresDisponivel()) {
+                    showToast('🚫 Promoção 3 Sabores indisponível: menos de 3 sabores participantes.', 'error');
+                    return;
+                }
                 qpState.qtd = c;
                 qpState.sabores = [null, null, null];
                 qpSincronizar();
@@ -20736,12 +21060,14 @@ function closeLastOrdersModal() {
   function R(v){return 'R$ '+v.toFixed(2).replace('.',',');}
   function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   var B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:1};
-  function pool(n){return CARDAPIO.filter(function(p){return p.categoria!=='bebidas'&&p.precoGrande&&!(n===3&&p.id===0&&S.modo!=='evento');});}
+  function pool(n){return CARDAPIO.filter(function(p){return p.categoria!=='bebidas'&&p.precoGrande;});}
+  function foraAgenda(p){return S.modo!=='evento'&&B.tam==='grande'&&B.n===3&&promoTresSaborFora(p);}
+  function invalidosAgenda(){if(S.modo==='evento')return[];var nomes=[];S.pizzas.forEach(function(z){if(z.tam==='grande'&&z.sab.length===3)promoTresSaboresInvalidos(z.sab.map(byId)).forEach(function(n){if(nomes.indexOf(n)<0)nomes.push(n);});});return nomes;}
   function bebs(){return CARDAPIO.filter(function(p){return p.categoria==='bebidas';});}
   function byId(id){return CARDAPIO.filter(function(x){return String(x.id)===String(id);})[0];}
   function bordaOf(id){return BORDAS.filter(function(b){return b.id===id;})[0]||BORDAS[0];}
   function pu(p,tam){return tam==='media'?p.preco:p.precoGrande;}
-  function unit(tam,ids,bid){if(!tam||!ids.length)return null;var l=ids.map(byId);if(l.some(function(x){return !x;}))return null;var mx=Math.max.apply(null,l.map(function(x){return pu(x,tam);}));var base=(tam==='grande'&&l.length===3)?(S.modo==='evento'?Math.max(CONFIG.precoTresSaboresGrande,mx):CONFIG.precoTresSaboresGrande):mx;return base+bordaOf(bid).preco;}
+  function unit(tam,ids,bid){if(!tam||!ids.length)return null;var l=ids.map(byId);if(l.some(function(x){return !x;}))return null;if(S.modo!=='evento'&&tam==='grande'&&l.length===3&&(promoTresSaboresInvalidos(l).length||!promoTresDisponivel()))return null;var mx=Math.max.apply(null,l.map(function(x){return pu(x,tam);}));var base=(tam==='grande'&&l.length===3)?(S.modo==='evento'?Math.max(CONFIG.precoTresSaboresGrande,mx):CONFIG.precoTresSaboresGrande):mx;return base+bordaOf(bid).preco;}
   function bUnit(){return B.n?unit(B.tam,B.sab.slice(0,B.n),B.borda):null;}
   function itens(){var out=[];S.pizzas.forEach(function(z){var nomes=z.sab.map(function(i){return (byId(i)||{}).nome;}).join(' + '),b=bordaOf(z.borda);out.push({txt:z.qtd+'x Pizza '+(z.tam==='media'?'Média':'Grande')+' '+z.sab.length+(z.sab.length>1?' sabores':' sabor')+': '+nomes+(b.preco>0?' | '+b.nome:''),qtd:z.qtd,sub:z.qtd*z.unit});});Object.keys(S.bebidas).forEach(function(k){var n=S.bebidas[k],p=byId(k);if(n>0&&p)out.push({txt:n+'x '+p.nome,qtd:n,sub:n*p.preco});});return out;}
   function npz(){return S.pizzas.reduce(function(a,z){return a+z.qtd;},0);}function dq(){return S.modo==='evento'?10:1;}
@@ -20768,15 +21094,15 @@ function closeLastOrdersModal() {
     if(S.passo===1){
       var u=bUnit(),ch=function(on,fn,t,d){return '<button class="'+(on?'sel':'')+(d?' dis':'')+'" onclick="'+(d?'':fn)+'">'+t+'</button>';};
       h=(S.modo==='agenda'?evtBanner():'<a class=\"agd-voltar\" onclick=\"agdAbrir(\'agenda\')\">← Voltar para agendamento comum</a>')+'<h3>1. Monte suas pizzas</h3><div class="agd-sub">'+(S.modo==='evento'?'Para eventos: mínimo de <b>'+MIN+' pizzas</b>, sem limite máximo. Monte cada pizza (1, 2 ou 3 sabores e borda), informe quantas iguais e adicione quantos sabores diferentes quiser. Pizza Grande de 3 sabores sai por '+R(CONFIG.precoTresSaboresGrande)+'; se algum sabor passar disso, vale o valor do mais caro.':'Igual ao cardápio: 1, 2 ou 3 sabores, borda e bebida. Monte cada pizza e toque em Adicionar.')+'</div>'+(S.modo==='evento'?'<div class="agd-min'+(npz()>=MIN?' ok':'')+'">🍕 '+npz()+' de '+MIN+' pizzas'+(npz()>=MIN?' ✅ mínimo atingido':' — faltam '+(MIN-npz()))+'</div>':'')+'<div class="agd-bld"><div class="agd-lb">Tamanho</div><div class="agd-tipo">'+ch(B.tam==='media',"agdB('tam','media')",'Média')+ch(B.tam==='grande',"agdB('tam','grande')",'Grande')+'</div>';
-      if(B.tam){h+='<div class="agd-lb">Quantos sabores?</div><div class="agd-tipo">'+[1,2,3].map(function(n){return ch(B.n===n,"agdB('n',"+n+")",n+(n>1?' sabores':' sabor'),n===3&&B.tam==='media');}).join('')+'</div>';}
-      for(var i=0;i<B.n;i++){h+='<div class="agd-lb">Sabor '+(i+1)+'</div><select class="agd-sel" onchange="agdSab('+i+',this.value)"><option value="">Selecione o sabor...</option>'+pool(B.n).map(function(p){return '<option value="'+p.id+'"'+(String(B.sab[i])===String(p.id)?' selected':'')+'>'+esc(p.nome)+' - '+R(pu(p,B.tam))+'</option>';}).join('')+'</select>';}
+      if(B.tam){h+='<div class="agd-lb">Quantos sabores?</div><div class="agd-tipo">'+[1,2,3].map(function(n){return ch(B.n===n,"agdB('n',"+n+")",n+(n>1?' sabores':' sabor'),n===3&&(B.tam==='media'||(S.modo!=='evento'&&B.tam==='grande'&&!promoTresDisponivel())));}).join('')+'</div>';}
+      for(var i=0;i<B.n;i++){h+='<div class="agd-lb">Sabor '+(i+1)+'</div><select class="agd-sel" onchange="agdSab('+i+',this.value)"><option value="">Selecione o sabor...</option>'+pool(B.n).map(function(p){var fora=foraAgenda(p);return '<option value="'+p.id+'"'+(String(B.sab[i])===String(p.id)?' selected':'')+(fora?' disabled':'')+'>'+esc(p.nome)+' - '+R(pu(p,B.tam))+(fora?' — 🚫 Fora da promoção':'')+'</option>';}).join('')+'</select>';}
       if(B.n){h+='<div class="agd-lb">Borda recheada</div><select class="agd-sel" onchange="agdB(\'borda\',this.value)">'+BORDAS.map(function(x){return '<option value="'+x.id+'"'+(B.borda===x.id?' selected':'')+'>'+esc(x.nome)+(x.preco>0?' - +'+R(x.preco):' - Grátis')+'</option>';}).join('')+'</select>'
         +'<div class="agd-lb">Quantas pizzas iguais?</div><div class="agd-q" style="justify-content:flex-start"><button onclick="agdB(\'qtd\',-1)">−</button><input class="agd-num" type="number" inputmode="numeric" min="1" value="'+B.qtd+'" onchange="agdB(\'qtdSet\',this.value)"><button onclick="agdB(\'qtd\',1)">+</button></div>'
-        +'<div class="agd-dica">'+(B.tam==='grande'&&B.n===3&&S.modo==='evento'?'Grande 3 sabores: '+R(CONFIG.precoTresSaboresGrande)+'. Se algum sabor passar desse valor, vale o do mais caro.':(B.tam==='grande'&&B.n===3?'Grande 3 sabores: preço fixo (exceto Nossa Califórnia).':(B.n>1?'Com '+B.n+' sabores vale o valor do sabor mais caro.':'')))+'</div>'
+        +'<div class="agd-dica">'+(B.tam==='grande'&&B.n===3&&S.modo==='evento'?'Grande 3 sabores: '+R(CONFIG.precoTresSaboresGrande)+'. Se algum sabor passar desse valor, vale o do mais caro.':(B.tam==='grande'&&B.n===3?(promoTresSaboresInvalidos(B.sab.slice(0,3).map(byId)).length?'⚠️ '+promoTresSaboresInvalidos(B.sab.slice(0,3).map(byId)).join(', ')+' está fora da promoção 3 Sabores. Troque esse sabor.':'Grande 3 sabores: preço fixo.'):(B.n>1?'Com '+B.n+' sabores vale o valor do sabor mais caro.':'')))+'</div>'
         +'<button class="agd-btn p" onclick="agdAddPizza()"'+(u==null?' disabled':'')+'><i class="fas fa-plus-circle"></i> '+(u==null?'Escolha os sabores':'Adicionar pizza ('+R(u*B.qtd)+')')+'</button>';}
       h+='</div><div class="agd-cat">🥤 Bebida (opcional)</div><div class="agd-bebl"><select class="agd-sel" id="agdBebSel" style="margin:0"><option value="">Sem bebida</option>'+bebs().map(function(p){return '<option value="'+p.id+'">'+esc(p.nome)+' - '+R(p.preco)+'</option>';}).join('')+'</select><input class="agd-num" id="agdBebN" type="number" inputmode="numeric" min="1" value="1" style="width:64px"><button class="agd-btn p" style="width:auto;padding:0 16px;margin:0" onclick="agdAddBeb()">+</button></div>';
       h+='<div class="agd-cat">🛒 Seu pedido</div>';
-      var it=0;S.pizzas.forEach(function(z,k){var x=itens()[k];it++;h+='<div class="agd-li"><span>'+esc(x.txt)+'</span><b>'+R(x.sub)+'</b><button onclick="agdRem('+k+')" aria-label="Remover">✕</button></div>';});
+      var it=0;S.pizzas.forEach(function(z,k){var x=itens()[k];it++;var inv=(S.modo!=='evento'&&z.tam==='grande'&&z.sab.length===3)?promoTresSaboresInvalidos(z.sab.map(byId)):[];h+='<div class="agd-li"><span>'+esc(x.txt)+(inv.length?'<br><b style="color:#E74C3C">⚠️ '+esc(inv.join(', '))+' saiu da promoção 3 Sabores. Remova esta pizza e monte com outro sabor.</b>':'')+'</span><b>'+R(x.sub)+'</b><button onclick="agdRem('+k+')" aria-label="Remover">✕</button></div>';});
       Object.keys(S.bebidas).forEach(function(k){var n=S.bebidas[k],p=byId(k);if(n>0&&p){it++;h+='<div class="agd-li"><span>'+esc(p.nome)+'</span><b>'+R(n*p.preco)+'</b><div class="agd-q"><button onclick="agdBebQ('+k+',-1)">−</button><em>'+n+'</em><button onclick="agdBebQ('+k+',1)">+</button></div></div>';}});
       if(!it)h+='<div class="agd-sub">Nenhuma pizza adicionada ainda.</div>';
       b.innerHTML=h;foot('Continuar <i class="fas fa-arrow-right"></i>','agdIr(2)',S.modo==='evento'?npz()<MIN:!S.pizzas.length);
@@ -20883,14 +21209,22 @@ function closeLastOrdersModal() {
     registrarContatoAgendamento(numero);
   }
   // ---- ações globais ----
-  window.agdAbrir=function(m){m=m||'agenda';if(S.modo!==m){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:m==='evento'?10:1};S={modo:m,evt:'',passo:1,pizzas:S.pizzas,bebidas:S.bebidas,dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:''};S.pizzas=S.pizzas.filter(function(z){return m==='evento'||!(z.sab.length===3&&z.sab.map(String).indexOf('0')>-1);});S.pizzas.forEach(function(z){z.unit=unit(z.tam,z.sab,z.borda);});}S.passo=1;$('agdTitulo').textContent=m==='evento'?'Pizza para Eventos':'Agendar Pizza';$('agdHead').className='agd-head'+(m==='evento'?' evt':'');$('agdOv').classList.add('on');document.body.style.overflow='hidden';render();};
+  window._promoTresAgendaRefresh=function(){
+    var removidos=[];
+    if(S.modo!=='evento'&&B.tam==='grande'&&B.n===3){B.sab=B.sab.map(function(i){var p=byId(i);if(p&&promoTresSaborFora(p)){removidos.push(p.nome);return '';}return i;});}
+    var inv=invalidosAgenda();
+    if($('agdOv')&&$('agdOv').classList.contains('on'))render(true);
+    if(removidos.length)showToast('⚠️ '+removidos.join(', ')+' saiu da promoção 3 Sabores. Escolha outro sabor — o resto ficou como estava.','error');
+    else if(inv.length&&$('agdOv')&&$('agdOv').classList.contains('on'))showToast('⚠️ '+inv.join(', ')+' saiu da promoção 3 Sabores. Remova essa pizza e monte com outro sabor — o resto ficou como estava.','error');
+  };
+  window.agdAbrir=function(m){m=m||'agenda';if(S.modo!==m){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:m==='evento'?10:1};S={modo:m,evt:'',passo:1,pizzas:S.pizzas,bebidas:S.bebidas,dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:''};S.pizzas.forEach(function(z){z.unit=unit(z.tam,z.sab,z.borda);});}S.passo=1;$('agdTitulo').textContent=m==='evento'?'Pizza para Eventos':'Agendar Pizza';$('agdHead').className='agd-head'+(m==='evento'?' evt':'');$('agdOv').classList.add('on');document.body.style.overflow='hidden';render();};
   window.agdFechar=function(){$('agdOv').classList.remove('on');document.body.style.overflow='';};
   window.agdB=function(k,v){var mx=S.modo==='evento'?9999:20;if(k==='qtd')B.qtd=Math.max(1,Math.min(mx,B.qtd+v));else if(k==='qtdSet')B.qtd=Math.max(1,Math.min(mx,parseInt(v,10)||1));else{B[k]=v;}
     if(k==='tam'&&B.tam==='media'&&B.n===3)B.n=2;
-    if(B.n===3&&S.modo!=='evento')B.sab=B.sab.map(function(i){return String(i)==='0'?'':i;});
+    if(B.tam==='grande'&&B.n===3&&S.modo!=='evento')B.sab=B.sab.map(function(i){var p=byId(i);return p&&promoTresSaborFora(p)?'':i;});
     render(true);};
-  window.agdSab=function(i,v){B.sab[i]=v;render(true);};
-  window.agdAddPizza=function(){var u=bUnit();if(u==null)return;S.pizzas.push({tam:B.tam,sab:B.sab.slice(0,B.n),borda:B.borda,qtd:B.qtd,unit:u});B={tam:B.tam,n:0,sab:['','',''],borda:'sem_borda',qtd:dq()};showToast('🍕 Pizza adicionada ao pedido!');render(true);};
+  window.agdSab=function(i,v){var p=byId(v);if(p&&foraAgenda(p)){B.sab[i]='';showToast('🚫 '+p.nome+' está fora da promoção 3 Sabores. Escolha outro sabor.','error');render(true);return;}B.sab[i]=v;render(true);};
+  window.agdAddPizza=function(){var u=bUnit();if(u==null){if(S.modo!=='evento'&&B.tam==='grande'&&B.n===3)showToast('🚫 '+(promoTresSaboresInvalidos(B.sab.slice(0,3).map(byId)).length?promoTresSaboresInvalidos(B.sab.slice(0,3).map(byId)).join(', ')+' está fora da promoção 3 Sabores. Troque esse sabor.':'Promoção 3 Sabores indisponível no momento.'),'error');return;}S.pizzas.push({tam:B.tam,sab:B.sab.slice(0,B.n),borda:B.borda,qtd:B.qtd,unit:u});B={tam:B.tam,n:0,sab:['','',''],borda:'sem_borda',qtd:dq()};showToast('🍕 Pizza adicionada ao pedido!');render(true);};
   window.agdRem=function(k){S.pizzas.splice(k,1);render(true);};
   window.agdAddBeb=function(){var v=$('agdBebSel').value;if(!v)return;S.bebidas[v]=(S.bebidas[v]||0)+Math.max(1,Math.min(999,parseInt($('agdBebN').value,10)||1));showToast('🥤 Bebida adicionada!');render(true);};
   window.agdBebQ=function(k,d){S.bebidas[k]=Math.max(0,(S.bebidas[k]||0)+d);render(true);};
@@ -20899,7 +21233,7 @@ function closeLastOrdersModal() {
   window.agdTipo=function(t){agdDado();S.tipo=t;render();};
   window.agdDado=function(){var g=function(i){return $(i)?$(i).value:null;};if(g('agdNome')!==null)S.nome=g('agdNome').trim();if(g('agdTel')!==null)S.tel=g('agdTel').trim();if(g('agdEnd')!==null)S.end=g('agdEnd').trim();if(g('agdObs')!==null)S.obs=g('agdObs').trim();if(g('agdEvt')!==null)S.evt=g('agdEvt').trim();};
   window.agdEvtDt=function(){S.dia=$('agdData').value;S.hora=$('agdHr').value;$('agdNext').disabled=!(S.dia&&S.hora);};
-  window.agdIr=function(n){if(S.passo===3)agdDado();
+  window.agdIr=function(n){if(S.passo===3)agdDado();var invIr=invalidosAgenda();if(n>1&&invIr.length){showToast('🚫 '+invIr.join(', ')+' está fora da promoção 3 Sabores. Remova essa pizza e monte com outro sabor — o resto ficou como estava.','error');S.passo=1;render(true);return;}
     if(n===2&&S.modo==='evento'&&npz()<MIN){showToast('O mínimo para eventos é '+MIN+' pizzas','error');return;}
     if(n===3&&S.modo==='evento'){var p=S.dia.split('-'),t=S.hora.split(':'),dt=new Date(+p[0],+p[1]-1,+p[2],+t[0],+t[1]);if(!(dt>new Date())){showToast('Escolha uma data e hora futuras','error');return;}}
     if(n===4){if(S.nome.length<2){showToast('Digite seu nome','error');return;}if(S.tel.replace(/\D/g,'').length<10){showToast('Digite seu WhatsApp com DDD','error');return;}if(S.tipo==='entrega'&&S.end.length<5){showToast('Digite o endereço de entrega','error');return;}}
@@ -20910,6 +21244,7 @@ function closeLastOrdersModal() {
   window.agdCopiaChave=function(){copiar(PIX_CHAVE,'Chave Pix copiada!');};
   window.agdFinalizar=async function(){
     if(!S.pago)return;
+    var invFin=invalidosAgenda();if(invFin.length){showToast('🚫 '+invFin.join(', ')+' está fora da promoção 3 Sabores. Remova essa pizza e monte com outro sabor.','error');S.passo=1;render(true);return;}
     // Trava o botão já aqui: a consulta do contato leva um instante
     // e um toque duplo não pode gerar dois agendamentos.
     var btn=$('agdNext');if(btn)btn.disabled=true;
@@ -21461,6 +21796,29 @@ function closeLastOrdersModal() {
         }
         return 1;
     }
+
+    // Sabor fora da promocao 3 Sabores (marcado no PDV): a voz
+    // recusa falando e sugere trocar. Fora da promocao (1 ou 2
+    // sabores, ou media) o mesmo sabor continua pedivel normal.
+    function vozPromoTresInvalida(tamanho, sabores) {
+        if (tamanho !== 'grande' || !sabores || sabores.length !== 3) return '';
+        var fora = sabores.filter(function (s) {
+            return typeof promoTresSaborFora === 'function' && promoTresSaborFora(s);
+        });
+        if (fora.length) {
+            var sugestoes = vozPizzasCardapio().filter(function (s) {
+                return vozItemAtivo(s) && !(typeof promoTresSaborFora === 'function' && promoTresSaborFora(s));
+            }).slice(0, 3).map(function (s) { return s.nome; }).join(', ');
+            return 'O sabor ' + fora.map(function (s) { return s.nome; }).join(', ') +
+                ' está fora da promoção Pizza Grande 3 Sabores, então não consigo colocar ele nessa promoção.' +
+                (sugestoes ? ' Temos por exemplo: ' + sugestoes + '.' : '') +
+                ' Troque esse sabor por outro participante, por favor. Se quiser esse sabor, ele continua no cardápio fora da promoção, pelo preço normal.';
+        }
+        if (typeof promoTresDisponivel === 'function' && !promoTresDisponivel()) {
+            return 'A promoção Pizza Grande 3 Sabores está indisponível no momento, porque tem menos de três sabores participantes. Escolha uma pizza de um ou dois sabores, por favor.';
+        }
+        return '';
+    }
     function vozPrecoPizza(tamanho, sabores) {
         if (tamanho === 'grande' && sabores.length === 3) {
             // Mesma regra do site: Grande 3 sabores = preço fixo.
@@ -21747,6 +22105,13 @@ function closeLastOrdersModal() {
                 resultado.erros.push('O sabor ' + desativado.nome + ' está indisponível hoje.' +
                     (sugestoes ? ' Temos por exemplo: ' + sugestoes + '.' : '') + ' Escolha outro sabor, por favor.');
                 return;
+            }
+            if (sabores.length === 3 && tamanho !== 'media') {
+                var erroPromoVoz = vozPromoTresInvalida('grande', sabores);
+                if (erroPromoVoz) {
+                    resultado.erros.push(erroPromoVoz);
+                    return;
+                }
             }
             var limite = tamanho === 'media' ? 2 : 3;
             if (tamanho && sabores.length > limite) {
@@ -22534,6 +22899,11 @@ function closeLastOrdersModal() {
         var p = voz.pendenteTamanho;
         voz.pendenteTamanho = null;
         var limite = tamanho === 'media' ? 2 : 3;
+        var erroPromoTam = vozPromoTresInvalida(tamanho, p.sabores);
+        if (erroPromoTam) {
+            vozEtapaPedido(erroPromoTam + ' Fale o pedido de novo, por favor.');
+            return;
+        }
         if (p.sabores.length > limite) {
             vozEtapaPedido('Na pizza ' + (tamanho === 'media' ? 'média' : 'grande') + ' cabem até ' + limite + ' sabores. Fale o pedido de novo, por favor.');
             return;
@@ -22806,6 +23176,11 @@ function closeLastOrdersModal() {
             var novos = dados.sabores.map(function (s) {
                 return vozNorm(s.nome) === vozNorm(acao.sai.nome) ? acao.entra : s;
             });
+            var erroPromoTroca = vozPromoTresInvalida(dados.tamanho || (novos.length === 3 ? 'grande' : ''), novos);
+            if (erroPromoTroca) {
+                vozDepoisEdicao(erroPromoTroca);
+                return;
+            }
             // Trocou para um sabor que já estava: vira inteira dele.
             var vistos = {};
             novos = novos.filter(function (s) {
@@ -22830,6 +23205,11 @@ function closeLastOrdersModal() {
                 vozFalar('Na pizza média cabem só dois sabores, e essa tem ' + d2.sabores.length + ': ' +
                     d2.sabores.map(function (s) { return s.nome; }).join(', ') +
                     '. Qual sabor você quer tirar? Pode falar o nome dele.', true);
+                return;
+            }
+            var erroPromoMudaTam = vozPromoTresInvalida(acao.tamanho, d2.sabores);
+            if (erroPromoMudaTam) {
+                vozDepoisEdicao(erroPromoMudaTam);
                 return;
             }
             vozSnapshotEdicao();
@@ -23769,6 +24149,11 @@ function closeLastOrdersModal() {
                 vozFalar('Por aqui consigo até ' + VOZ_LIMITE_QTD + ' pizzas no pedido. Para um pedido maior, fale com a gente no WhatsApp, na parte de eventos. Não adicionei essas, tá bom?', true);
                 return;
             }
+            var erroPromoDessas = vozPromoTresInvalida(ultimaPizza.tamanho, ultimaPizza.sabores);
+            if (erroPromoDessas) {
+                vozFalar(erroPromoDessas, true);
+                return;
+            }
             voz.pizzas.push({
                 qty: qtyDessas, tamanho: ultimaPizza.tamanho, sabores: ultimaPizza.sabores.slice(),
                 borda: ultimaPizza.borda, bordaDefinida: ultimaPizza.bordaDefinida, obs: ultimaPizza.obs
@@ -23842,6 +24227,20 @@ function closeLastOrdersModal() {
 
     // ---------- finalizar: joga no carrinho e abre a finalização ----------
     window.vozFinalizar = function () {
+        var invalidaVoz = (voz.pizzas || []).map(function (p) {
+            return vozPromoTresInvalida(p.tamanho, p.sabores);
+        }).filter(Boolean)[0];
+        if (!invalidaVoz && typeof promoTresCarrinhoInvalido === 'function') {
+            var nomesCarrinhoVoz = promoTresCarrinhoInvalido();
+            if (nomesCarrinhoVoz.length) {
+                invalidaVoz = 'O sabor ' + nomesCarrinhoVoz.join(', ') +
+                    ' está fora da promoção Pizza Grande 3 Sabores. Troque esse sabor ou retire essa pizza para finalizar.';
+            }
+        }
+        if (invalidaVoz) {
+            vozEtapaMais(invalidaVoz + ' O resto do pedido ficou como estava.');
+            return;
+        }
         if (!voz.pizzas.length && !voz.bebidas.length &&
             !(typeof AppState !== 'undefined' && AppState.cart && AppState.cart.length)) {
             vozEtapaPedido('Ainda não tem nada no pedido. O que você quer pedir?');
@@ -24095,12 +24494,15 @@ function closeLastOrdersModal() {
 
         // Oferta do herói: sempre preço real cobrado.
         function vendaOferta() {
-            if (typeof CONFIG !== 'undefined' && CONFIG.promocaoAtiva &&
-                Number(CONFIG.precoTresSaboresGrande) > 0) {
+            if (typeof promoTresDisponivel === 'function' && promoTresDisponivel()) {
+                var foraHeroi = normalizarPromoTresFora(CONFIG.promoTresSaboresFora)
+                    .map(function (e) { return e.nome; }).filter(Boolean);
                 return {
                     tipo: 'promo', selo: '🔥 Promoção do dia',
                     titulo: 'Pizza Grande 3 Sabores',
-                    sub: 'Escolha 3 sabores do cardápio que você quiser',
+                    sub: foraHeroi.length
+                        ? 'Escolha 3 sabores participantes (exceto ' + foraHeroi.join(', ') + ')'
+                        : 'Escolha 3 sabores do cardápio que você quiser',
                     preco: Number(CONFIG.precoTresSaboresGrande), precoTipo: 'pizza'
                 };
             }
@@ -24301,7 +24703,7 @@ function closeLastOrdersModal() {
                     (typeof CONFIG !== 'undefined' && CONFIG.vozAtivo === false) ? 'none' : '';
                 // Não duplicar a oferta do herói nos banners de baixo
                 var bannerPromo = document.querySelector('.promo-dia-banner');
-                if (bannerPromo) bannerPromo.style.display = oferta.tipo === 'promo' ? 'none' : '';
+                if (bannerPromo) bannerPromo.style.display = (oferta.tipo !== 'promo' && typeof promoTresDisponivel === 'function' && promoTresDisponivel()) ? '' : 'none';
                 var bannerCombo = document.querySelector('.combo-familia-banner');
                 if (bannerCombo) bannerCombo.style.display = oferta.tipo === 'combo' ? 'none' : '';
                 // Recuperação de carrinho
