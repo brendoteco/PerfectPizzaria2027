@@ -6557,6 +6557,7 @@
         }
 
         function saveData() {
+            try { aplicarRegistroFotosCardapio(state.CARDAPIO); } catch (e) {}
             try {
                 localStorage.setItem('pp2027_pdv_pro_data_v3', JSON.stringify({
                     comandas: state.comandas,
@@ -6682,6 +6683,120 @@
             return caminho;
         }
 
+        // ---- Proteção das fotos do cardápio ----
+        // Causa do defeito (13/12/2026): ao recarregar, a mescla com
+        // o cardapio.json publicado (reserva antiga, foto genérica)
+        // sobrescrevia a foto nova salva no PDV e gravava por cima;
+        // a sincronização/site ao vivo então espalhavam a foto velha.
+        // Cada troca consciente de foto ganha carimbo de tempo no
+        // item + registro local. Foto vazia/genérica/antiga nunca
+        // apaga foto mais nova; remoção consciente também tem
+        // carimbo e vence cópias antigas.
+        function fotoRegistroChave() {
+            return (String(SELO10_CACHE_KEY).indexOf('pp2027_') === 0 ? 'pp2027_' : 'pp_') + 'fotos_cardapio_v1';
+        }
+        function fotoItemEm(item) {
+            var em = item ? Number(item.imagemAtualizadaEm) : 0;
+            return (isFinite(em) && em > 0) ? em : 0;
+        }
+        function fotoEhGenerica(valor) {
+            return /(^|\/)foto-todas\.jpg($|\?)/i.test(String(valor || ''));
+        }
+        function fotoRegistroLer() {
+            try {
+                var dados = JSON.parse(localStorage.getItem(fotoRegistroChave()) || '{}');
+                return (dados && typeof dados === 'object' && !Array.isArray(dados)) ? dados : {};
+            } catch (e) { return {}; }
+        }
+        function fotoRegistroGravar(nome, imagem, em) {
+            if (!nome || !(em > 0)) return;
+            try {
+                var registro = fotoRegistroLer();
+                var chave = normalizarNome(nome);
+                if (!registro[chave] || Number(registro[chave].em || 0) <= em) {
+                    registro[chave] = { imagem: imagem || '', em: em };
+                    localStorage.setItem(fotoRegistroChave(), JSON.stringify(registro));
+                }
+            } catch (e) {}
+        }
+        function aplicarRegistroFotosCardapio(lista) {
+            var itens = lista || state.CARDAPIO || [];
+            var registro = fotoRegistroLer();
+            var mudou = false;
+            itens.forEach(function(item) {
+                if (!item || !item.nome) return;
+                var salvo = registro[normalizarNome(item.nome)];
+                if (!salvo) return;
+                var em = Number(salvo.em || 0);
+                if (em > fotoItemEm(item) || (em === fotoItemEm(item) && em > 0 && (item.imagem || '') !== (salvo.imagem || ''))) {
+                    item.imagem = salvo.imagem || '';
+                    item.imagemAtualizadaEm = em;
+                    mudou = true;
+                }
+            });
+            return mudou;
+        }
+        function decidirFotoItem(atual, fonte) {
+            var atualImagem = atual ? (atual.imagem || '') : '';
+            var fonteImagem = fonte ? (fonte.imagem || '') : '';
+            var atualEm = fotoItemEm(atual), fonteEm = fotoItemEm(fonte);
+            if (fonteEm > atualEm) return { imagem: fonteImagem, em: fonteEm, daFonte: true };
+            if (atualEm > fonteEm) return { imagem: atualImagem, em: atualEm, daFonte: false };
+            if (atualImagem === fonteImagem) return { imagem: atualImagem, em: Math.max(atualEm, fonteEm), daFonte: false };
+            if (!fonteImagem && atualImagem) return { imagem: atualImagem, em: atualEm, daFonte: false };
+            if (!atualImagem && fonteImagem) return { imagem: fonteImagem, em: fonteEm, daFonte: true };
+            if (fotoEhGenerica(atualImagem) && !fotoEhGenerica(fonteImagem)) return { imagem: fonteImagem, em: fonteEm, daFonte: true };
+            // Específica atual vence genérica da fonte; entre duas
+            // específicas sem carimbo, a atual (PDV/site ao vivo)
+            // vence a reserva/cópia antiga.
+            return { imagem: atualImagem, em: atualEm, daFonte: false };
+        }
+        function mesclarFotoItem(alvo, fonte) {
+            if (!alvo || !fonte) return false;
+            var decisao = decidirFotoItem(alvo, fonte);
+            var mudou = (alvo.imagem || '') !== decisao.imagem || fotoItemEm(alvo) !== decisao.em;
+            alvo.imagem = decisao.imagem;
+            if (decisao.em > 0) alvo.imagemAtualizadaEm = decisao.em;
+            else delete alvo.imagemAtualizadaEm;
+            if (decisao.imagem && !fotoEhGenerica(decisao.imagem)) {
+                fotoRegistroGravar(alvo.nome, decisao.imagem, decisao.em || 1);
+            } else if (decisao.em > 0) {
+                fotoRegistroGravar(alvo.nome, decisao.imagem, decisao.em);
+            }
+            return mudou;
+        }
+        function mesclarFotosLista(destino, fonteLista) {
+            var porNome = {};
+            (fonteLista || []).forEach(function(item) {
+                if (item && item.nome) porNome[normalizarNome(item.nome)] = item;
+            });
+            var adotadas = 0;
+            (destino || []).forEach(function(item) {
+                var fonte = item && item.nome ? porNome[normalizarNome(item.nome)] : null;
+                if (fonte && mesclarFotoItem(item, fonte)) adotadas++;
+            });
+            return adotadas;
+        }
+        function fotoPublicaItem(item, existente) {
+            aplicarRegistroFotosCardapio([item]);
+            if (existente) mesclarFotoItem(item, existente);
+            var resultado = { imagem: item.imagem || '' };
+            if (fotoItemEm(item) > 0) resultado.imagemAtualizadaEm = fotoItemEm(item);
+            return resultado;
+        }
+        function marcarFotoSalva(item, imagemAntes, nomeAntes) {
+            if (!item) return false;
+            var mudou = (item.imagem || '') !== (imagemAntes || '');
+            if (mudou || (item.imagem && nomeAntes && normalizarNome(nomeAntes) !== normalizarNome(item.nome))) {
+                if (mudou) item.imagemAtualizadaEm = Date.now();
+                if (!fotoItemEm(item)) item.imagemAtualizadaEm = Date.now();
+                fotoRegistroGravar(item.nome, item.imagem || '', fotoItemEm(item));
+            } else if (item.imagem && fotoItemEm(item) > 0) {
+                fotoRegistroGravar(item.nome, item.imagem, fotoItemEm(item));
+            }
+            return mudou;
+        }
+
         function atualizarBadgeSelo10(estado, hora) {
             var textos = {
                 ok: 'Site: atualizado ' + (hora || ''),
@@ -6735,6 +6850,7 @@
             var res = await buscarCardapioSelo10();
             if (!res.dados) { atualizarBadgeSelo10('offline'); return false; }
             try { localStorage.setItem(SELO10_CACHE_KEY, JSON.stringify(res.dados)); } catch (e) {}
+            aplicarRegistroFotosCardapio(state.CARDAPIO);
             var maxId = Math.max.apply(null, (state.CARDAPIO || []).map(function(p){ return p.id || 0; }).concat([0]));
             res.dados.forEach(function(item) {
                 if (!item || !item.nome) return;
@@ -6745,7 +6861,7 @@
                     alvo.descricao = (item.descricao !== undefined) ? item.descricao : alvo.descricao;
                     if (typeof item.preco === 'number') alvo.preco = item.preco;
                     if (typeof item.precoGrande === 'number') alvo.precoGrande = item.precoGrande;
-                    if (item.imagem) alvo.imagem = item.imagem;
+                    mesclarFotoItem(alvo, item); // reserva antiga nunca apaga foto nova
                     if (typeof item.destaque === 'boolean') alvo.destaque = item.destaque;
                 } else {
                     maxId += 1;
@@ -6757,8 +6873,10 @@
                         preco: item.preco || 0,
                         precoGrande: item.precoGrande || item.preco || 0,
                         descricao: item.descricao || '',
-                        imagem: item.imagem || ''
+                        imagem: item.imagem || '',
+                        imagemAtualizadaEm: fotoItemEm(item) || undefined
                     });
+                    if (item.imagem && !fotoEhGenerica(item.imagem)) fotoRegistroGravar(item.nome, item.imagem, fotoItemEm(item) || 1);
                 }
             });
             try {
@@ -7164,8 +7282,17 @@
         }
 
         async function carregarImagensParaEdicao(selectEl, valorAtual, previewEl) {
-            try { await listarImagensSelo10(); } catch (e) { console.error(e); }
+            if (!selectEl) return;
+            // Valor atual entra já, sem esperar a lista: salvar rápido
+            // não pode gravar vazio nem a foto do item anterior.
             preencherSelectImagem(selectEl, valorAtual);
+            if (previewEl) atualizarPreviewImagem(selectEl, previewEl);
+            var geracao = selectEl.dataset.fotoGeracao || '0';
+            try { await listarImagensSelo10(); } catch (e) { console.error(e); }
+            // Se uma foto foi enviada/escolhida enquanto a lista
+            // carregava, ela vence esta carga antiga.
+            var valorFinal = ((selectEl.dataset.fotoGeracao || '0') !== geracao && selectEl.value) ? selectEl.value : valorAtual;
+            preencherSelectImagem(selectEl, valorFinal);
             if (previewEl) atualizarPreviewImagem(selectEl, previewEl);
         }
 
@@ -7211,6 +7338,7 @@
             // e vai para o Firebase junto com o cardápio — sem GitHub.
             function msg(t, erro) { if (statusEl) { statusEl.textContent = t; statusEl.style.color = erro ? '#E74C3C' : 'var(--text-muted)'; } }
             if (!arquivo) { msg('Escolha uma foto primeiro.', true); return null; }
+            if (selectEl) { selectEl.dataset.fotoEnviando = '1'; selectEl.dataset.fotoGeracao = String(Number(selectEl.dataset.fotoGeracao || 0) + 1); }
             msg('Preparando foto…');
             try {
                 var dataUrl = await redimensionarFotoDataUrl(arquivo);
@@ -7222,11 +7350,11 @@
                 }
                 atualizarPreviewImagem(selectEl, previewEl);
                 msg('Foto pronta! Salve o item para aplicar.');
-                return dataUrl;
+                if (selectEl) delete selectEl.dataset.fotoEnviando; return dataUrl;
             } catch (e) {
                 console.error(e);
                 msg(/heic|heif/i.test((arquivo.type||'')+(arquivo.name||'')) ? 'Essa foto está em formato HEIC e este navegador não converte. Tire um print da foto ou escolha outra em JPG/PNG.' : 'Não consegui ler a foto. Escolha outra imagem JPG, PNG ou WebP.', true);
-                return null;
+                if (selectEl) delete selectEl.dataset.fotoEnviando; return null;
             }
         }
         function enviarFotoPizzaSelo10() {
@@ -7265,17 +7393,20 @@
             var porNome = {};
             existente.forEach(function(it){ if (it && it.nome) porNome[normalizarNome(it.nome)] = it; });
             var maxId = existente.reduce(function(m, it){ return Math.max(m, (it && it.id) || 0); }, 0);
+            aplicarRegistroFotosCardapio(state.CARDAPIO);
             var novo = (state.CARDAPIO || []).filter(itemAtivo).map(function(p){
                 var ex = porNome[normalizarNome(p.nome)];
+                var fotoPublica = fotoPublicaItem(p, ex);
                 var item = {
                     id: ex ? ex.id : (++maxId),
                     nome: p.nome,
                     categoria: p.categoria || 'pizzas',
                     preco: p.preco || 0,
                     descricao: p.descricao || '',
-                    imagem: p.imagem || '',
+                    imagem: fotoPublica.imagem,
                     destaque: ex ? !!ex.destaque : false
                 };
+                if (fotoPublica.imagemAtualizadaEm) item.imagemAtualizadaEm = fotoPublica.imagemAtualizadaEm;
                 if (p.categoria !== 'bebidas') item.precoGrande = p.precoGrande || p.preco || 0;
                 return item;
             });
@@ -9077,6 +9208,7 @@
         }
         // Foto atual de cada área (só configuração do negócio).
         function pdvSyncColetar() {
+            try { aplicarRegistroFotosCardapio(state.CARDAPIO); } catch (e) {}
             var config = pdvSyncClone(state.config || {});
             delete config.senha; // senha nunca sai do aparelho
             var custos = {};
@@ -9124,7 +9256,14 @@
                     try { renderMotoboysConfig(); verificarMotoboyLogado(); } catch (e) {}
                 } else if (area === 'cardapio') {
                     if (Array.isArray(dados) && dados.length) {
-                        state.CARDAPIO = pdvSyncClone(dados);
+                        var cardapioRemoto = pdvSyncClone(dados);
+                        aplicarRegistroFotosCardapio(state.CARDAPIO);
+                        // Foto nova deste aparelho vence foto vazia/
+                        // genérica/antiga vinda de aparelho que abriu
+                        // depois; a correção volta para a nuvem.
+                        if (mesclarFotosLista(cardapioRemoto, state.CARDAPIO) > 0) pdvSync.fila.cardapio = true;
+                        state.CARDAPIO = cardapioRemoto;
+                        aplicarRegistroFotosCardapio(state.CARDAPIO);
                         try { aplicarPrecosCustom(); } catch (e) {}
                         try { ordenarCardapio(); } catch (e) {}
                     }
@@ -9177,6 +9316,7 @@
                 // Nova foto vira a base: aplicar não pode reenviar.
                 var foto = pdvSyncColetar();
                 Object.keys(foto).forEach(function(a) { pdvSync.hashes[a] = pdvSyncHash(foto[a]); });
+                if (pdvSync.pronto && Object.keys(pdvSync.fila).length) pdvSyncAgendarEnvio();
             }
         }
         // Aviso de mudança do outro celular: no máximo 1 a cada 30s,
@@ -9298,6 +9438,13 @@
                 // senão a nuvem vence (local velho não sobrescreve).
                 var pend = pendentesMeta[area];
                 if (pend && pend.em > (reg.em || 0) && pend.hash === pdvSyncHash(fotoLocal[area])) {
+                    if (area === 'cardapio' && Array.isArray(reg.dados)) {
+                        // Edição local pendente não apaga foto mais
+                        // nova que já estava na nuvem.
+                        if (mesclarFotosLista(state.CARDAPIO, reg.dados) > 0) {
+                            try { saveData(); renderCardapioList(); renderBebidasConfig(); } catch (e) {}
+                        }
+                    }
                     pdvSync.fila[area] = true;
                     return;
                 }
@@ -16201,6 +16348,7 @@
                 outros: 0
             };
             state.CARDAPIO = JSON.parse(JSON.stringify(DEFAULT_CARDAPIO));
+            try { localStorage.removeItem(fotoRegistroChave()); } catch (e) {}
             ordenarCardapio();
             
             saveData();
@@ -16392,6 +16540,8 @@
         }
 
         function savePizzaEdit() {
+            const selectFotoPizza = document.getElementById('pizzaEditImagem');
+            if (selectFotoPizza && selectFotoPizza.dataset.fotoEnviando) { showToast('Espere a foto terminar de enviar para salvar.', 'error'); return; }
             const nome = document.getElementById('pizzaEditNome').value.trim();
             const categoria = document.getElementById('pizzaEditCategoria').value;
             const preco = parseFloat(document.getElementById('pizzaEditPreco').value) || 0;
@@ -16404,15 +16554,19 @@
                 return;
             }
 
+            let fotoPizzaMudou = false;
             if (state.editingPizza) {
                 const pizza = state.CARDAPIO.find(p => p.id === state.editingPizza);
                 if (pizza) {
+                    const fotoAntesPizza = pizza.imagem || '';
+                    const nomeAntesPizza = pizza.nome;
                     pizza.nome = nome;
                     pizza.categoria = categoria;
                     pizza.preco = preco;
                     pizza.precoGrande = precoGrande;
                     pizza.descricao = descricao;
                     pizza.imagem = imagem;
+                    fotoPizzaMudou = marcarFotoSalva(pizza, fotoAntesPizza, nomeAntesPizza);
                 }
             } else {
                 const newId = Math.max(...state.CARDAPIO.map(p => p.id), 0) + 1;
@@ -16423,8 +16577,10 @@
                     preco,
                     precoGrande, ativo: true,
                     descricao,
-                    imagem
+                    imagem,
+                    imagemAtualizadaEm: imagem ? Date.now() : undefined
                 });
+                if (imagem) { fotoPizzaMudou = true; fotoRegistroGravar(nome, imagem, Date.now()); }
 
                 // Garante que a pizza nova entre automaticamente em Custos/CMV,
                 // criando uma Ficha Técnica correspondente (mesma estrutura das demais pizzas).
@@ -16438,10 +16594,12 @@
 
             desmarcarItemExcluido(nome);
             saveData();
+            try { if (typeof pdvSyncVigiar === 'function') pdvSyncVigiar(); } catch (e) {}
+            try { if (typeof selo10SiteAgendar === 'function') selo10SiteAgendar(); } catch (e) {}
             renderCardapioList();
             renderPizzas();
             closePizzaModal();
-            showToast('Pizza salva!');
+            showToast(fotoPizzaMudou ? 'Foto salva no cardápio e no site ✓' : 'Pizza salva!');
         }
 
         // Cria automaticamente uma Ficha Técnica vazia para uma pizza nova,
@@ -16532,6 +16690,8 @@
         }
 
         function saveBebidaEdit() {
+            const selectFotoBebida = document.getElementById('bebidaEditImagem');
+            if (selectFotoBebida && selectFotoBebida.dataset.fotoEnviando) { showToast('Espere a foto terminar de enviar para salvar.', 'error'); return; }
             const nome = document.getElementById('bebidaEditNome').value.trim();
             const preco = parseFloat(document.getElementById('bebidaEditPreco').value) || 0;
             const descricao = document.getElementById('bebidaEditDescricao').value.trim();
@@ -16542,13 +16702,17 @@
                 return;
             }
 
+            let fotoBebidaMudou = false;
             if (state.editingBebida) {
                 const bebida = state.CARDAPIO.find(p => p.id === state.editingBebida);
                 if (bebida) {
+                    const fotoAntesBebida = bebida.imagem || '';
+                    const nomeAntesBebida = bebida.nome;
                     bebida.nome = nome;
                     bebida.preco = preco;
                     bebida.descricao = descricao;
                     bebida.imagem = imagem;
+                    fotoBebidaMudou = marcarFotoSalva(bebida, fotoAntesBebida, nomeAntesBebida);
                 }
             } else {
                 const newId = Math.max(...state.CARDAPIO.map(p => p.id), 0) + 1;
@@ -16559,16 +16723,20 @@
                     preco,
                     precoGrande: preco, ativo: true,
                     descricao,
-                    imagem
+                    imagem,
+                    imagemAtualizadaEm: imagem ? Date.now() : undefined
                 });
+                if (imagem) { fotoBebidaMudou = true; fotoRegistroGravar(nome, imagem, Date.now()); }
             }
 
             desmarcarItemExcluido(nome);
             saveData();
+            try { if (typeof pdvSyncVigiar === 'function') pdvSyncVigiar(); } catch (e) {}
+            try { if (typeof selo10SiteAgendar === 'function') selo10SiteAgendar(); } catch (e) {}
             renderBebidasConfig();
             renderBebidas();
             closeBebidaModal();
-            showToast('Bebida salva!');
+            showToast(fotoBebidaMudou ? 'Foto salva no cardápio e no site ✓' : 'Bebida salva!');
         }
 
         function deleteBebida(id) {
