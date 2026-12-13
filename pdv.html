@@ -5301,6 +5301,22 @@
                         <i class="fas fa-cloud-upload-alt"></i> Salvar no site
                     </button>
                     <div id="taxasPublishStatus" style="font-size:12px;margin-top:8px;color:var(--text-muted);"></div>
+                    <div style="border-top:1px solid var(--border, #444);margin-top:20px;padding-top:16px;">
+                        <div class="settings-title">🛵 Motoboys</div>
+                        <p style="color: var(--text-muted); font-size: 12px;">Adicione aqui outro motoboy para ele entrar pelo botão "Sou motoboy" na tela inicial, com a senha dele, e só ver as entregas. É o mesmo cadastro de Config &gt; Segurança &gt; Motoboys: mexeu aqui, muda lá também, e as senhas valem em todos os celulares.</p>
+                        <div id="motoboysTaxasLista"></div>
+                        <div class="input-group" style="margin-top:14px;">
+                            <label>Nome do novo motoboy</label>
+                            <input type="text" class="input-field" id="novoMotoboyNomeTaxas" placeholder="Ex: Carlos" autocomplete="off">
+                        </div>
+                        <div class="input-group">
+                            <label>Senha dele</label>
+                            <input type="password" class="input-field" id="novoMotoboySenhaTaxas" placeholder="••••" autocomplete="new-password">
+                        </div>
+                        <button class="btn-primary" onclick="cadastrarMotoboyPDV('Taxas')">
+                            <i class="fas fa-motorcycle"></i> Cadastrar Motoboy
+                        </button>
+                    </div>
                 </div>
             </div>
             
@@ -10219,7 +10235,12 @@
             });
         }
         function renderMotoboysConfig() {
-            var lista = document.getElementById('motoboysConfigLista');
+            // Mesma gestão em Segurança e em Taxas de Entrega:
+            // mesma fonte (state.config.motoboys), ids com sufixo
+            // por tela para não duplicar elemento nem divergir.
+            [['motoboysConfigLista', ''], ['motoboysTaxasLista', 'Taxas']].forEach(function(par) {
+            var lista = document.getElementById(par[0]);
+            var sufixo = par[1];
             if (!lista) return;
             lista.innerHTML = motoboysCadastrados().map(function(m) {
                 var comEntrega = motoboyComEntregaAgora(m);
@@ -10235,20 +10256,22 @@
                     '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">' + agora +
                     ' • Entregas hoje: <b>' + motoboyEntregasHoje(m) + '</b></div>' +
                     '<div class="input-group" style="margin-top:10px;"><label>Nome</label>' +
-                    '<input type="text" class="input-field" id="motoboyNome-' + m.id + '" value="' + escapeHtml(m.nome) + '" autocomplete="off"></div>' +
+                    '<input type="text" class="input-field" id="motoboyNome' + sufixo + '-' + m.id + '" value="' + escapeHtml(m.nome) + '" autocomplete="off"></div>' +
                     '<div class="input-group"><label>Nova senha (deixe vazio para manter)</label>' +
-                    '<input type="password" class="input-field" id="motoboySenha-' + m.id + '" placeholder="••••" autocomplete="new-password"></div>' +
+                    '<input type="password" class="input-field" id="motoboySenha' + sufixo + '-' + m.id + '" placeholder="••••" autocomplete="new-password"></div>' +
                     '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
-                    '<button class="btn-primary" style="flex:1;" onclick="salvarMotoboyPDV(\'' + m.id + '\')">Salvar</button>' +
+                    '<button class="btn-primary" style="flex:1;" onclick="salvarMotoboyPDV(\'' + m.id + '\',\'' + sufixo + '\')">Salvar</button>' +
                     '<button class="btn-primary" style="flex:1;background:' + (m.ativo === false ? '#27AE60' : '#B9770E') + ';" onclick="alternarMotoboyPDV(\'' + m.id + '\')">' +
                     (m.ativo === false ? 'Ativar' : 'Desativar') + '</button>' +
                     '<button class="btn-primary" style="flex:1;background:#C0392B;" onclick="excluirMotoboyPDV(\'' + m.id + '\')">Excluir</button>' +
                     '</div></div>';
             }).join('');
+            });
         }
-        async function cadastrarMotoboyPDV() {
-            var nomeEl = document.getElementById('novoMotoboyNome');
-            var senhaEl = document.getElementById('novoMotoboySenha');
+        async function cadastrarMotoboyPDV(sufixo) {
+            sufixo = sufixo || '';
+            var nomeEl = document.getElementById('novoMotoboyNome' + sufixo);
+            var senhaEl = document.getElementById('novoMotoboySenha' + sufixo);
             var nome = nomeEl ? nomeEl.value.trim() : '';
             var senha = senhaEl ? senhaEl.value : '';
             if (!nome) { showToast('Coloque o nome do motoboy.', 'error'); return; }
@@ -10265,9 +10288,10 @@
             if (senhaEl) senhaEl.value = '';
             showToast('🛵 Motoboy ' + nome + ' cadastrado! Ele entra com a senha dele.');
         }
-        async function salvarMotoboyPDV(id) {
-            var nomeEl = document.getElementById('motoboyNome-' + id);
-            var senhaEl = document.getElementById('motoboySenha-' + id);
+        async function salvarMotoboyPDV(id, sufixo) {
+            sufixo = sufixo || '';
+            var nomeEl = document.getElementById('motoboyNome' + sufixo + '-' + id);
+            var senhaEl = document.getElementById('motoboySenha' + sufixo + '-' + id);
             var nome = nomeEl ? nomeEl.value.trim() : '';
             var senha = senhaEl ? senhaEl.value : '';
             if (!nome) { showToast('O nome do motoboy não pode ficar vazio.', 'error'); return; }
@@ -11679,7 +11703,7 @@
             if (tabName === 'promocoes') { preencherConfigSelo10(); try { carregarCreditosConvitePDV(false); } catch (e) {} }
             if (tabName === 'visitas') { try { carregarEstatisticasVisitasPDV(); } catch (e) {} }
             if (tabName === 'balcao') { try { balcaoRender(); } catch (e) {} }
-            if (tabName === 'seguranca') { try { renderMotoboysConfig(); } catch (e) {} }
+            if (tabName === 'seguranca' || tabName === 'taxas') { try { renderMotoboysConfig(); } catch (e) {} }
         }
 
         // ==========================================
