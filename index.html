@@ -8542,6 +8542,9 @@
         vozAtivo: true, // Pedido por voz (autoatendimento) — PDV > Config > Promoções
         botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, novamente:{lado:'esquerda',ordem:1}, guarana:{lado:'esquerda',ordem:2}, pizza:{lado:'esquerda',ordem:3}, microfone:{lado:'esquerda',ordem:4}, promo:{lado:'esquerda',ordem:5} }, // padrão: todos à esquerda
         vozTexto: "Peça falando! Toque no microfone e diga seu pedido",
+        linkSiteWhatsAtivo: true, // Link do site no fim da mensagem do WhatsApp (PDV > Promoções)
+        linkSiteWhatsTexto: "🍕 Peça pelo nosso cardápio digital:",
+        linkSiteWhatsUrl: "", // vazio = endereço deste site
         // Configuração do Programa de Fidelidade (ATIVE/DESATIVE AQUI)
         fidelidadeAtiva: true, // << ALTERE PARA false PARA DESATIVAR
         fidelidadeValorMinimo: 100, // Valor mínimo por selo (R$)
@@ -9300,6 +9303,45 @@
             formatarDuracaoSelfie: formatarDuracaoSelfieSite,
             selfieSegundosRestantes: selfieSegundosRestantesSite
         };
+    // ===== Link do site na mensagem do WhatsApp =====
+    // Configurado pelo Bruno no PDV (Config > Promoções): liga/
+    // desliga, texto e link. Link vazio = endereço deste próprio
+    // site (Selo10, reserva ou 2027), sempre o certo. A linha vai
+    // no fim da mensagem do pedido/agendamento, sem duplicar e sem
+    // mexer no código PDV1- nem no link ABRIR NO PDV.
+    function linkSiteWhatsUrlAtual() {
+        var url = String((typeof CONFIG !== 'undefined' && CONFIG.linkSiteWhatsUrl) || '').trim();
+        if (/^https?:\/\/[^\s]+\.[^\s]+$/i.test(url)) return url;
+        try {
+            var atual = String(window.location.href || '').split(/[?#]/)[0];
+            if (/^https?:\/\//i.test(atual)) return atual.replace(/index\.html$/i, '').replace(/\/?$/, '/');
+        } catch (e) {}
+        return String((typeof CONFIG !== 'undefined' && CONFIG.selfiePromoLink) || 'https://brendoteco.github.io/Selo10/');
+    }
+    function linhaLinkSiteWhatsApp() {
+        if (typeof CONFIG === 'undefined' || CONFIG.linkSiteWhatsAtivo === false) return '';
+        var url = linkSiteWhatsUrlAtual();
+        var texto = String(CONFIG.linkSiteWhatsTexto || '🍕 Peça pelo nosso cardápio digital:')
+            .replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        if (!texto) texto = '🍕 Peça pelo nosso cardápio digital:';
+        if (texto.indexOf('{link}') !== -1) return texto.split('{link}').join(url);
+        if (texto.indexOf(url) !== -1) return texto;
+        return texto + ' ' + url;
+    }
+    // Acrescenta a linha (já no formato %0A da mensagem do checkout)
+    // só se ela ainda não estiver na mensagem.
+    function acrescentarLinkSiteWhatsApp(mensagem) {
+        var linha = linhaLinkSiteWhatsApp();
+        if (!linha) return mensagem;
+        var url = linkSiteWhatsUrlAtual();
+        if (String(mensagem).indexOf(url) !== -1) return mensagem;
+        if (linha.slice(-url.length) === url) {
+            var texto = linha.slice(0, linha.length - url.length).trim();
+            return mensagem + '%0A%0A' + (texto ? encodeURIComponent(texto) + ' ' : '') + url;
+        }
+        return mensagem + '%0A%0A' + linha.split(url).map(function(parte){ return encodeURIComponent(parte); }).join(url);
+    }
+    window._testeLinkSiteWhats = { url: linkSiteWhatsUrlAtual, linha: linhaLinkSiteWhatsApp, acrescentar: acrescentarLinkSiteWhatsApp };
         var _configLojaAplicada = false;
         function aplicarConfigLoja(dados) {
             if (!dados || typeof dados !== 'object') return;
@@ -9325,6 +9367,9 @@
             if (typeof dados.conviteAtivo === 'boolean') CONFIG.conviteAtivo = dados.conviteAtivo;
             if (typeof dados.vozAtivo === 'boolean') CONFIG.vozAtivo = dados.vozAtivo;
             if (typeof dados.vozTexto === 'string' && dados.vozTexto.trim()) CONFIG.vozTexto = dados.vozTexto.trim().slice(0, 120);
+            if (typeof dados.linkSiteWhatsAtivo === 'boolean') CONFIG.linkSiteWhatsAtivo = dados.linkSiteWhatsAtivo;
+            if (typeof dados.linkSiteWhatsTexto === 'string' && dados.linkSiteWhatsTexto.trim()) CONFIG.linkSiteWhatsTexto = dados.linkSiteWhatsTexto.replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+            if (typeof dados.linkSiteWhatsUrl === 'string') CONFIG.linkSiteWhatsUrl = dados.linkSiteWhatsUrl.trim();
             if (dados.botoesFlutuantes && typeof dados.botoesFlutuantes === 'object' && typeof normalizarBotoesFlutuantes === 'function') CONFIG.botoesFlutuantes = normalizarBotoesFlutuantes(dados.botoesFlutuantes);
             if (typeof vozAtualizarBotao === 'function') vozAtualizarBotao();
             if (typeof aplicarBotoesFlutuantes === 'function') aplicarBotoesFlutuantes();
@@ -14300,6 +14345,7 @@
         mensagem += `%0A📱 *Aqui você encontra o Instagram da pizzaria:*%0A`;
         mensagem += `https://www.instagram.com/pizzariaperfect/%0A`;
         mensagem += `%0A🙏 Obrigado pela preferência!`;
+        mensagem = acrescentarLinkSiteWhatsApp(mensagem);
         
         return mensagem;
     }
@@ -16882,6 +16928,7 @@ function closeLastOrdersModal() {
         mensagem += `%0A📱 *Aqui você encontra o Instagram da pizzaria:*%0A`;
         mensagem += `https://www.instagram.com/pizzariaperfect/%0A`;
         mensagem += `%0A🙏 Obrigado pela preferência!`;
+        mensagem = acrescentarLinkSiteWhatsApp(mensagem);
 
         return mensagem;
     };
@@ -21132,7 +21179,7 @@ function closeLastOrdersModal() {
   }
   function msg(){
     var l=itens().map(function(i){return '• '+i.txt+' - '+R(i.sub);}).join('\n');
-    return (S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':'*📅 AGENDAMENTO DE PIZZA*')+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+(S.selo?'\n🏷️ *'+S.selo+'*':'')+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+'\n\n*Total pago no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME+' - '+PIX_BANCO+' ('+PIX_CHAVE+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.';
+    return (S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':'*📅 AGENDAMENTO DE PIZZA*')+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+(S.selo?'\n🏷️ *'+S.selo+'*':'')+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+'\n\n*Total pago no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME+' - '+PIX_BANCO+' ('+PIX_CHAVE+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.'+((typeof linhaLinkSiteWhatsApp==='function'&&linhaLinkSiteWhatsApp())?'\n\n'+linhaLinkSiteWhatsApp():'');
   }
   function wa(){return 'https://wa.me/55'+String(CONFIG.whatsappNumero||'61999969637').replace(/\D/g,'').replace(/^55/,'')+'?text='+encodeURIComponent(msg());}
   // ---- nuvem: agendamento/evento na fila do PDV (área Agenda) ----
