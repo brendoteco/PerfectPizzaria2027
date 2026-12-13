@@ -5557,6 +5557,18 @@
                         <input type="text" class="input-field" id="cfgVozTexto" maxlength="120" placeholder="Ex: Peça falando! Toque no microfone e diga seu pedido">
                     </div>
                 </div>
+
+                <div class="settings-section">
+                    <div class="settings-title">🎛️ Botões flutuantes do site</div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Escolha de que lado fica cada bolinha flutuante do site do cliente e a ordem na coluna (a primeira da lista fica mais embaixo). O padrão da Perfect Pizzaria é <strong>todos à esquerda</strong>. Depois de salvar e publicar/salvar no site, quem já está com a página aberta recebe sozinho, sem recarregar e sem mexer no carrinho.</p>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+                        <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="botoesFlutuantesTodosPDV('esquerda')">⬅️ Todos para a esquerda</button>
+                        <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="botoesFlutuantesTodosPDV('direita')">➡️ Todos para a direita</button>
+                        <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="botoesFlutuantesPadraoPDV()">↩️ Voltar ao padrão</button>
+                    </div>
+                    <div id="cfgBotoesFlutuantesLista"></div>
+                    <p style="color: var(--text-muted); font-size: 12px;">Use ⬆️ e ⬇️ para mudar a ordem. Botão desligado em outra configuração (microfone ou jogo) some do site e os outros fecham o buraco sozinhos. Não esqueça de tocar em <strong>Salvar Promoções</strong> no fim desta aba.</p>
+                </div>
                 <div class="settings-section">
                     <div class="settings-title">🎮 Jogos e cronômetros do site</div>
                     <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Aqui você configura os jogos e cronômetros que o cliente vê no site. Salve — o site atualiza sozinho em segundos, sem o cliente fechar a página. Jogada já começada termina com a regra que começou.</p>
@@ -6295,7 +6307,8 @@
                     conviteAtivo: true,
                     convitePercentual: 0.30,
                     vozAtivo: true,
-                    vozTexto: 'Peça falando! Toque no microfone e diga seu pedido'
+                    vozTexto: 'Peça falando! Toque no microfone e diga seu pedido',
+                    botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, guarana:{lado:'esquerda',ordem:1}, pizza:{lado:'esquerda',ordem:2}, microfone:{lado:'esquerda',ordem:3}, promo:{lado:'esquerda',ordem:4} }
                 },
                 precoTresSabores: 79.90
             },
@@ -7279,7 +7292,7 @@
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -14295,6 +14308,89 @@
                 botoes.forEach(function(btn, i) { if (rotulos[i]) btn.textContent = rotulos[i]; });
             } catch (e) {}
         }
+
+        // ---- Botões flutuantes do site (lado + ordem) ----
+        var BOTOES_FLUTUANTES_PDV = [
+            { id: 'whatsapp', rotulo: '💬 WhatsApp' },
+            { id: 'guarana', rotulo: '🥤 Jogo do Guaraná' },
+            { id: 'pizza', rotulo: '🍕 Jogo da Pizza' },
+            { id: 'microfone', rotulo: '🎙️ Microfone' },
+            { id: 'promo', rotulo: '🔥 Promoção/Combo' }
+        ];
+        var botoesFlutuantesRascunhoPDV = null;
+        function botoesFlutuantesPadraoPDVConfig() {
+            var p = {};
+            BOTOES_FLUTUANTES_PDV.forEach(function(b, i) { p[b.id] = { lado: 'esquerda', ordem: i }; });
+            return p;
+        }
+        function normalizarBotoesFlutuantesPDV(dados) {
+            var padrao = botoesFlutuantesPadraoPDVConfig();
+            if (!dados || typeof dados !== 'object') return padrao;
+            var saida = {};
+            BOTOES_FLUTUANTES_PDV.forEach(function(b) {
+                var item = dados[b.id];
+                if (typeof item === 'string') item = { lado: item };
+                if (!item || typeof item !== 'object') item = {};
+                var lado = String(item.lado || '').toLowerCase();
+                if (lado !== 'esquerda' && lado !== 'direita') lado = padrao[b.id].lado;
+                var ordem = Number(item.ordem);
+                if (!isFinite(ordem)) ordem = padrao[b.id].ordem;
+                saida[b.id] = { lado: lado, ordem: Math.max(0, Math.min(20, Math.round(ordem))) };
+            });
+            return saida;
+        }
+        function renderBotoesFlutuantesConfigPDV() {
+            var lista = document.getElementById('cfgBotoesFlutuantesLista');
+            if (!lista) return;
+            if (!botoesFlutuantesRascunhoPDV) botoesFlutuantesRascunhoPDV = normalizarBotoesFlutuantesPDV(garantirSelo10Config().botoesFlutuantes);
+            var ordenados = BOTOES_FLUTUANTES_PDV.slice().sort(function(a, b) {
+                return (botoesFlutuantesRascunhoPDV[a.id].ordem - botoesFlutuantesRascunhoPDV[b.id].ordem) || a.id.localeCompare(b.id);
+            });
+            lista.innerHTML = ordenados.map(function(b, i) {
+                var cfg = botoesFlutuantesRascunhoPDV[b.id];
+                return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--surface-light);">'
+                    + '<strong style="flex:1 1 150px;font-size:15px;">' + b.rotulo + '</strong>'
+                    + '<select class="input-field" id="cfgBotaoLado-' + b.id + '" style="width:auto;min-width:150px;" onchange="botoesFlutuantesLadoPDV(\'' + b.id + '\', this.value)">'
+                    + '<option value="esquerda"' + (cfg.lado === 'esquerda' ? ' selected' : '') + '>⬅️ Esquerda</option>'
+                    + '<option value="direita"' + (cfg.lado === 'direita' ? ' selected' : '') + '>➡️ Direita</option></select>'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:9px 12px;" ' + (i === 0 ? 'disabled ' : '') + 'onclick="botoesFlutuantesMoverPDV(\'' + b.id + '\', -1)" aria-label="Descer ' + b.rotulo + '">⬇️</button>'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:9px 12px;" ' + (i === ordenados.length - 1 ? 'disabled ' : '') + 'onclick="botoesFlutuantesMoverPDV(\'' + b.id + '\', 1)" aria-label="Subir ' + b.rotulo + '">⬆️</button>'
+                    + '</div>';
+            }).join('');
+        }
+        function botoesFlutuantesLadoPDV(id, lado) {
+            if (!botoesFlutuantesRascunhoPDV) botoesFlutuantesRascunhoPDV = normalizarBotoesFlutuantesPDV(garantirSelo10Config().botoesFlutuantes);
+            if (botoesFlutuantesRascunhoPDV[id]) botoesFlutuantesRascunhoPDV[id].lado = (lado === 'direita' ? 'direita' : 'esquerda');
+            renderBotoesFlutuantesConfigPDV();
+        }
+        function botoesFlutuantesMoverPDV(id, direcao) {
+            if (!botoesFlutuantesRascunhoPDV) botoesFlutuantesRascunhoPDV = normalizarBotoesFlutuantesPDV(garantirSelo10Config().botoesFlutuantes);
+            var ordenados = BOTOES_FLUTUANTES_PDV.slice().sort(function(a, b) {
+                return (botoesFlutuantesRascunhoPDV[a.id].ordem - botoesFlutuantesRascunhoPDV[b.id].ordem) || a.id.localeCompare(b.id);
+            });
+            var i = ordenados.findIndex(function(b) { return b.id === id; });
+            var j = i + direcao;
+            if (i < 0 || j < 0 || j >= ordenados.length) return;
+            var tmp = ordenados[i]; ordenados[i] = ordenados[j]; ordenados[j] = tmp;
+            ordenados.forEach(function(b, idx) { botoesFlutuantesRascunhoPDV[b.id].ordem = idx; });
+            renderBotoesFlutuantesConfigPDV();
+        }
+        function botoesFlutuantesTodosPDV(lado) {
+            if (!botoesFlutuantesRascunhoPDV) botoesFlutuantesRascunhoPDV = normalizarBotoesFlutuantesPDV(garantirSelo10Config().botoesFlutuantes);
+            BOTOES_FLUTUANTES_PDV.forEach(function(b) { botoesFlutuantesRascunhoPDV[b.id].lado = (lado === 'direita' ? 'direita' : 'esquerda'); });
+            renderBotoesFlutuantesConfigPDV();
+            showToast(lado === 'direita' ? 'Todos os botões para a direita. Toque em Salvar Promoções.' : 'Todos os botões para a esquerda. Toque em Salvar Promoções.');
+        }
+        function botoesFlutuantesPadraoPDV() {
+            botoesFlutuantesRascunhoPDV = botoesFlutuantesPadraoPDVConfig();
+            renderBotoesFlutuantesConfigPDV();
+            showToast('Padrão restaurado: todos à esquerda. Toque em Salvar Promoções.');
+        }
+        window._testeBotoesFlutuantesPDV = {
+            padrao: botoesFlutuantesPadraoPDVConfig,
+            normalizar: normalizarBotoesFlutuantesPDV,
+            botoes: BOTOES_FLUTUANTES_PDV
+        };
         function selo10ConfigPadrao() {
             return {
                 whatsappNumero: '61999969637',
@@ -14311,6 +14407,7 @@
                 convitePercentual: 0.30,
                 vozAtivo: true,
                 vozTexto: 'Peça falando! Toque no microfone e diga seu pedido',
+                botoesFlutuantes: botoesFlutuantesPadraoPDVConfig(),
                 jogoGuaranaAtivo: true, jogoGuaranaTempoAlvo: 10, jogoGuaranaTolerancia: 0,
                 jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
                 jogoPizzaAtivo: true, jogoPizzaTempoAlvo: 10, jogoPizzaTolerancia: 0,
@@ -14327,6 +14424,7 @@
             if (!state.config.selo10 || typeof state.config.selo10 !== 'object') state.config.selo10 = {};
             var c = state.config.selo10;
             Object.keys(padrao).forEach(function(k){ if (c[k] === undefined || c[k] === null) c[k] = padrao[k]; });
+            c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(c.botoesFlutuantes);
             return c;
         }
         function aplicarConfigSelo10PDV(dados) {
@@ -14345,6 +14443,7 @@
             if (typeof dados.conviteAtivo === 'boolean') c.conviteAtivo = dados.conviteAtivo;
             if (typeof dados.vozAtivo === 'boolean') c.vozAtivo = dados.vozAtivo;
             if (typeof dados.vozTexto === 'string' && dados.vozTexto.trim()) c.vozTexto = dados.vozTexto.trim().slice(0, 120);
+            if (dados.botoesFlutuantes && typeof dados.botoesFlutuantes === 'object') c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(dados.botoesFlutuantes);
             if (typeof dados.convitePercentual === 'number' && !isNaN(dados.convitePercentual) && dados.convitePercentual >= 0.01 && dados.convitePercentual <= 0.90) c.convitePercentual = dados.convitePercentual;
             aplicarCronometrosConfigPDV(c, dados);
             atualizarRotulosCodigosBonusPDV();
@@ -14365,6 +14464,8 @@
             set('cfgConviteAtivo', c.conviteAtivo === false ? 'nao' : 'sim');
             set('cfgVozAtivo', c.vozAtivo === false ? 'nao' : 'sim');
             set('cfgVozTexto', c.vozTexto || 'Peça falando! Toque no microfone e diga seu pedido');
+            botoesFlutuantesRascunhoPDV = normalizarBotoesFlutuantesPDV(c.botoesFlutuantes);
+            renderBotoesFlutuantesConfigPDV();
             set('cfgConvitePercentual', String(Math.round((c.convitePercentual || 0.30) * 100)));
             var dec = function(n) { return String(n).replace('.', ','); };
             set('cfgJogoGuaranaAtivo', c.jogoGuaranaAtivo === false ? 'nao' : 'sim');
@@ -14429,6 +14530,7 @@
             var vozTexto = val('cfgVozTexto').trim();
             if (vozTexto.length < 2 || vozTexto.length > 120) { showToast('Texto do botão de microfone inválido — use de 2 a 120 caracteres', 'error'); return; }
             c.vozTexto = vozTexto;
+            c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(botoesFlutuantesRascunhoPDV || c.botoesFlutuantes);
             c.convitePercentual = convPct / 100;
             Object.keys(cronometros.valores).forEach(function(k) { c[k] = cronometros.valores[k]; });
             atualizarRotulosCodigosBonusPDV();
