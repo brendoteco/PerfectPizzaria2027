@@ -7545,6 +7545,87 @@
         </div>
     </div>
 
+    <!-- ===== PRIMEIRA TELA QUE VENDE (12/12/2026) =====
+         Herói enxuto + mais pedidas + taxa sem surpresa.
+         Os banners secundários descem para depois do cardápio
+         (reposicionados pelo script no fim da página). -->
+    <style>
+        .venda-hero{position:relative;margin:12px auto 14px;max-width:860px;border-radius:22px;overflow:hidden;background:#1a0f08;color:#fff;box-shadow:0 14px 36px rgba(0,0,0,.45)}
+        .venda-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.92}
+        .venda-hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.08) 0%,rgba(0,0,0,.38) 42%,rgba(10,4,0,.92) 100%)}
+        .venda-hero-conteudo{position:relative;z-index:1;padding:150px 18px 18px;text-align:left}
+        .venda-hero-selo{display:inline-block;background:#FF6B35;color:#fff;font-weight:800;font-size:13px;letter-spacing:.4px;padding:6px 12px;border-radius:999px;text-transform:uppercase}
+        .venda-hero h2{font-size:clamp(28px,7.5vw,44px);line-height:1.08;margin:10px 0 4px;font-weight:900;text-shadow:0 3px 14px rgba(0,0,0,.65)}
+        .venda-hero-sub{font-size:16px;opacity:.96;margin:0 0 8px;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+        .venda-hero-preco{font-size:clamp(34px,9vw,52px);font-weight:900;color:#FFD23F;line-height:1;text-shadow:0 3px 14px rgba(0,0,0,.7)}
+        .venda-hero-preco .preco-original-riscado{font-size:.52em;color:#fff;opacity:.85}
+        .venda-hero-acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+        .venda-btn-pedir{flex:1 1 200px;background:#25D366;color:#fff;border:none;border-radius:14px;padding:16px 20px;font-size:19px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(37,211,102,.45);touch-action:manipulation}
+        .venda-btn-pedir:active{transform:scale(.98)}
+        .venda-btn-cardapio{background:rgba(255,255,255,.14);color:#fff;border:2px solid rgba(255,255,255,.65);border-radius:14px;padding:14px 18px;font-size:16px;font-weight:800;cursor:pointer;touch-action:manipulation}
+        .venda-confianca{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+        .venda-confianca span{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 11px;font-size:13.5px;font-weight:700}
+        .venda-voz-chamada{display:block;width:100%;margin-top:12px;background:rgba(255,210,63,.16);border:1.5px dashed #FFD23F;color:#FFE9A8;border-radius:12px;padding:12px;font-size:15.5px;font-weight:800;cursor:pointer;touch-action:manipulation}
+        .venda-recuperacao{max-width:860px;margin:0 auto 12px;background:linear-gradient(135deg,#1E8449,#145A32);color:#fff;border-radius:16px;padding:14px 16px;display:none;align-items:center;gap:12px;box-shadow:0 10px 26px rgba(30,132,73,.35)}
+        .venda-recuperacao.mostrar{display:flex}
+        .venda-recuperacao strong{font-size:17px;display:block}
+        .venda-recuperacao small{opacity:.92;font-size:13.5px}
+        .venda-recuperacao button{margin-left:auto;background:#fff;color:#145A32;border:none;border-radius:11px;padding:12px 16px;font-weight:900;font-size:15px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+        .venda-mais-pedidas{max-width:1100px;margin:4px auto 8px;padding:0 14px}
+        .venda-mais-pedidas h3{font-size:22px;margin:8px 2px 4px;color:var(--text,#fff)}
+        .venda-mais-pedidas .venda-mp-sub{color:var(--text-muted,#bbb);font-size:14px;margin:0 2px 12px}
+        .venda-mp-trilho{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+        .venda-mp-card{flex:0 0 172px;scroll-snap-align:start;background:var(--surface,#1e1e1e);border:1px solid rgba(255,255,255,.09);border-radius:18px;overflow:hidden;color:var(--text,#fff);box-shadow:0 10px 24px rgba(0,0,0,.35)}
+        .venda-mp-foto{position:relative;height:104px;background:#2a1608}
+        .venda-mp-foto img{width:100%;height:100%;object-fit:cover;display:block}
+        .venda-mp-selo{position:absolute;top:8px;left:8px;background:#FFD23F;color:#4a2c00;font-size:11.5px;font-weight:900;padding:5px 9px;border-radius:999px}
+        .venda-mp-corpo{padding:11px 12px 13px;text-align:left}
+        .venda-mp-nome{font-size:17px;font-weight:900;line-height:1.15;min-height:39px}
+        .venda-mp-preco{font-size:21px;font-weight:900;color:#FFD23F;margin-top:4px}
+        .venda-mp-preco small{display:block;font-size:12.5px;color:var(--text-muted,#bbb);font-weight:700}
+        .venda-mp-btn{width:100%;margin-top:10px;background:#FF6B35;color:#fff;border:none;border-radius:11px;padding:12px;font-size:15.5px;font-weight:900;cursor:pointer;touch-action:manipulation}
+        .venda-mp-btn:active{transform:scale(.98)}
+        .venda-taxa-linha{max-width:860px;margin:0 auto 6px;padding:0 16px;color:var(--text,#fff);font-size:15px;font-weight:700;text-align:center}
+        .venda-taxa-linha span{opacity:.85;font-weight:600}
+        .venda-secundarios{max-width:860px;margin:10px auto 0;padding:0 16px}
+        .venda-secundarios>*{margin-left:auto!important;margin-right:auto!important}
+        /* Topo antigo enxuto: título grande sai, convite fica compacto */
+        .hero{padding:2px 16px 6px!important}
+        .hero-content>h2,.hero-content>p{display:none!important}
+        #conviteBannerHome{padding:11px 14px!important;margin:8px auto!important;max-width:860px}
+        #conviteBannerHome>div{display:none!important}
+        #creditoConviteBannerHome{max-width:860px;margin:8px auto!important}
+        @media (max-width:480px){.venda-hero{margin:10px 12px 12px}.venda-hero-conteudo{padding:118px 16px 16px}.venda-recuperacao{margin:0 12px 12px}}
+    </style>
+    <section class="venda-hero" id="vendaHero" aria-label="Oferta principal">
+        <img class="venda-hero-img" id="vendaHeroImg" src="imagens/foto-todas.jpg" alt="Pizza da Perfect Pizzaria saindo do forno">
+        <div class="venda-hero-conteudo">
+            <span class="venda-hero-selo" id="vendaHeroSelo">🔥 Promoção do dia</span>
+            <h2 id="vendaHeroTitulo">Pizza Grande 3 Sabores</h2>
+            <p class="venda-hero-sub" id="vendaHeroSub">Escolha 3 sabores do cardápio que você quiser</p>
+            <div class="venda-hero-preco" id="vendaHeroPreco">R$ 79,90</div>
+            <div class="venda-hero-acoes">
+                <button type="button" class="venda-btn-pedir" id="vendaBtnPedir" onclick="vendaPedirAgora()">🍕 Pedir agora</button>
+                <button type="button" class="venda-btn-cardapio" onclick="vendaVerCardapio()">Ver cardápio</button>
+            </div>
+            <div class="venda-confianca">
+                <span id="vendaHorario">🕕 Sex a Dom • 18h às 23h30</span>
+                <span id="vendaTaxaSelo">🛵 Entrega no Recanto a partir de R$ 4,00</span>
+                <span>💳 Pix, cartão ou dinheiro</span>
+            </div>
+            <button type="button" class="venda-voz-chamada" id="vendaVozChamada" onclick="if(typeof vozAbrir==='function')vozAbrir()">🎙️ Não quer digitar? Toque aqui e peça falando</button>
+        </div>
+    </section>
+    <div class="venda-recuperacao" id="vendaRecuperacao" role="status">
+        <div><strong>Sua pizza ainda está aqui 🍕</strong><small id="vendaRecuperacaoTexto">Seu carrinho ficou montado do seu jeito.</small></div>
+        <button type="button" onclick="vendaContinuarCarrinho()">Continuar pedido</button>
+    </div>
+    <section class="venda-mais-pedidas" id="vendaMaisPedidas" aria-label="Pizzas mais pedidas">
+        <h3>⭐ Mais pedidas</h3>
+        <p class="venda-mp-sub">As queridinhas do Recanto — toque e peça a sua.</p>
+        <div class="venda-mp-trilho" id="vendaMpTrilho"></div>
+    </section>
+    <p class="venda-taxa-linha" id="vendaTaxaLinha">🛵 Entrega no Recanto a partir de R$ 4,00 <span>• Pix, cartão ou dinheiro • sem surpresa no total</span></p>
     <!-- Banner - Comprou Pizza, Ganhou Chance de Ganhar Outra Grátis -->
     <div class="pz-banner" id="pzBanner">
         <div class="pz-banner-inner">
@@ -23898,6 +23979,304 @@ function closeLastOrdersModal() {
         formatarEndereco: function (f) { return vozFormatarEndereco(vozNorm(f)); }
     };
 })();
+</script>
+<script>
+    // ==========================================
+    // PRIMEIRA TELA QUE VENDE (12/12/2026)
+    // Herói com a oferta real da config, mais pedidas,
+    // taxa sem surpresa e banners secundários abaixo
+    // das pizzas. Atualiza sozinho (recheck da config/
+    // cardápio) sem recarregar e sem tocar no carrinho.
+    // ==========================================
+    (function () {
+        'use strict';
+        var VENDA_PADRAO_CAMPEAS = ['calabresa', 'da vovo', 'sao paulo', 'calabacon', 'mussarela'];
+        var vendaStatsItens = null; // slug -> adicionadas (últimos dias)
+        var vendaAssinaturaCampeas = '';
+        var vendaCarrinhoDaVolta = false;
+        try {
+            var salvo = JSON.parse(localStorage.getItem('pizzaria_cart') || '[]');
+            vendaCarrinhoDaVolta = Array.isArray(salvo) && salvo.length > 0 &&
+                sessionStorage.getItem('venda_recuperacao_vista') !== '1';
+        } catch (e) {}
+
+        function vendaNorm(s) {
+            return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+        function vendaSlug(nome) {
+            if (typeof slugItemEstatistica === 'function') return slugItemEstatistica(nome);
+            return vendaNorm(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        }
+        function vendaMoeda(v) {
+            return 'R$ ' + (Number(v) || 0).toFixed(2).replace('.', ',');
+        }
+        function vendaPrecoHtml(preco, tipo) {
+            if (typeof htmlPrecoCardapio === 'function') return htmlPrecoCardapio(preco, tipo);
+            return vendaMoeda(preco);
+        }
+        function vendaPizzasAtivas() {
+            return (typeof CARDAPIO !== 'undefined' && Array.isArray(CARDAPIO) ? CARDAPIO : []).filter(function (i) {
+                return i && i.precoGrande != null && i.categoria !== 'bebidas' &&
+                    i.ativo !== false && i.ativa !== false && Number(i.precoGrande) > 0;
+            });
+        }
+
+        // Oferta do herói: sempre preço real cobrado.
+        function vendaOferta() {
+            if (typeof CONFIG !== 'undefined' && CONFIG.promocaoAtiva &&
+                Number(CONFIG.precoTresSaboresGrande) > 0) {
+                return {
+                    tipo: 'promo', selo: '🔥 Promoção do dia',
+                    titulo: 'Pizza Grande 3 Sabores',
+                    sub: 'Escolha 3 sabores do cardápio que você quiser',
+                    preco: Number(CONFIG.precoTresSaboresGrande), precoTipo: 'pizza'
+                };
+            }
+            return {
+                tipo: 'combo', selo: '🔥 Melhor oferta',
+                titulo: 'Combo Família',
+                sub: 'Pizza Grande + Guaraná 1,5L + Borda Grátis',
+                preco: 100, precoTipo: 'combo'
+            };
+        }
+
+        function vendaMenorTaxa(taxas) {
+            var lista = taxas || ((typeof TAXAS_ENTREGA !== 'undefined' && TAXAS_ENTREGA.taxas) || []);
+            var menor = null;
+            lista.forEach(function (l) {
+                if (l && l.ativa !== false && typeof l.valor === 'number' && !isNaN(l.valor) && l.valor >= 0) {
+                    if (menor === null || l.valor < menor) menor = l.valor;
+                }
+            });
+            return menor;
+        }
+
+        function vendaHorarioTexto(agora) {
+            var cfg = (typeof CONFIG !== 'undefined') ? CONFIG : {};
+            var dias = cfg.diasFuncionamento || [5, 6, 0];
+            var abre = cfg.horarioAbertura || { hora: 18, minuto: 0 };
+            var fecha = cfg.horarioFechamento || { hora: 23, minuto: 30 };
+            var d = agora ? new Date(agora) : new Date();
+            var minutos = d.getHours() * 60 + d.getMinutes();
+            var abreMin = abre.hora * 60 + (abre.minuto || 0);
+            var fechaMin = fecha.hora * 60 + (fecha.minuto || 0);
+            function fmt(m) {
+                var h = Math.floor(m / 60), mm = m % 60;
+                return mm ? (h + 'h' + (mm < 10 ? '0' : '') + mm) : (h + 'h');
+            }
+            if (dias.indexOf(d.getDay()) >= 0) {
+                if (minutos >= abreMin && minutos < fechaMin) return '🟢 Aberto até ' + fmt(fechaMin);
+                if (minutos < abreMin) return '🕕 Abre hoje às ' + fmt(abreMin);
+            }
+            var nomes = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+            for (var i = 1; i <= 7; i++) {
+                var prox = (d.getDay() + i) % 7;
+                if (dias.indexOf(prox) >= 0) {
+                    return '🕕 Abre ' + (i === 1 ? 'amanhã' : nomes[prox]) + ' às ' + fmt(abreMin);
+                }
+            }
+            return '🕕 Sex a Dom • ' + fmt(abreMin) + ' às ' + fmt(fechaMin);
+        }
+
+        // Campeãs: ranking real das estatísticas (adicionadas);
+        // sem dado suficiente, ordem padrão da auditoria.
+        function vendaCampeas(statsItens) {
+            var pizzas = vendaPizzasAtivas();
+            if (!pizzas.length) return [];
+            var stats = statsItens || vendaStatsItens || {};
+            var totalStats = 0;
+            pizzas.forEach(function (p) { totalStats += Number(stats[vendaSlug(p.nome)]) || 0; });
+            var ordenadas;
+            if (totalStats >= 3) {
+                ordenadas = pizzas.slice().sort(function (a, b) {
+                    var da = Number(stats[vendaSlug(a.nome)]) || 0;
+                    var db = Number(stats[vendaSlug(b.nome)]) || 0;
+                    if (db !== da) return db - da;
+                    var pa = VENDA_PADRAO_CAMPEAS.indexOf(vendaNorm(a.nome));
+                    var pb = VENDA_PADRAO_CAMPEAS.indexOf(vendaNorm(b.nome));
+                    return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
+                });
+            } else {
+                ordenadas = pizzas.slice().sort(function (a, b) {
+                    var pa = VENDA_PADRAO_CAMPEAS.indexOf(vendaNorm(a.nome));
+                    var pb = VENDA_PADRAO_CAMPEAS.indexOf(vendaNorm(b.nome));
+                    if ((pa < 0 ? 99 : pa) !== (pb < 0 ? 99 : pb)) return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
+                    return Number(a.precoGrande) - Number(b.precoGrande);
+                });
+            }
+            return ordenadas.slice(0, 6);
+        }
+
+        function vendaBuscarStats() {
+            try {
+                var node = (typeof ESTATISTICAS_NODE !== 'undefined' && ESTATISTICAS_NODE) || 'estatisticasSelo10';
+                var dias = [];
+                for (var i = 0; i < 7; i++) {
+                    var d = new Date(Date.now() - i * 86400000);
+                    dias.push(typeof diaEstatisticasSelo10 === 'function'
+                        ? diaEstatisticasSelo10(d)
+                        : d.toISOString().slice(0, 10));
+                }
+                Promise.all(dias.map(function (dia) {
+                    return fetch('https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/' +
+                        node + '/' + dia + '/itens.json', { cache: 'no-store' })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .catch(function () { return null; });
+                })).then(function (resultados) {
+                    var mapa = {};
+                    resultados.forEach(function (itens) {
+                        if (!itens || typeof itens !== 'object') return;
+                        Object.keys(itens).forEach(function (slug) {
+                            var n = Number(itens[slug] && itens[slug].adicionadas) || 0;
+                            if (n > 0) mapa[slug] = (mapa[slug] || 0) + n;
+                        });
+                    });
+                    if (Object.keys(mapa).length) {
+                        vendaStatsItens = mapa;
+                        vendaAtualizar();
+                    }
+                }).catch(function () {});
+            } catch (e) {}
+        }
+
+        function vendaMoverBanners() {
+            var menu = document.querySelector('.menu-container');
+            if (!menu || document.getElementById('vendaSecundarios')) return;
+            var caixa = document.createElement('div');
+            caixa.className = 'venda-secundarios';
+            caixa.id = 'vendaSecundarios';
+            caixa.setAttribute('aria-label', 'Promoções e vantagens');
+            menu.parentNode.insertBefore(caixa, menu.nextSibling);
+            ['#pzBanner', '.fidelity-banner', '.delivery-info',
+             '#promoDescontoEntregaBanner', '.agd-banner',
+             '.combo-familia-banner', '.promo-dia-banner',
+             '.monte-pizza-btn', '#selfieBanner'].forEach(function (sel) {
+                var el = document.querySelector(sel);
+                if (el) caixa.appendChild(el);
+            });
+            // Tradicionais antes de Chef nas abas
+            var cats = document.getElementById('categories');
+            if (cats) {
+                var btns = cats.querySelectorAll('.category-btn');
+                var trad = null, chef = null;
+                btns.forEach(function (b) {
+                    var oc = b.getAttribute('onclick') || '';
+                    if (oc.indexOf("'pizzas'") >= 0) trad = b;
+                    if (oc.indexOf("'chef'") >= 0) chef = b;
+                });
+                if (trad && chef && chef.compareDocumentPosition(trad) & Node.DOCUMENT_POSITION_FOLLOWING) {
+                    cats.insertBefore(trad, chef);
+                }
+            }
+        }
+
+        function vendaRenderCampeas() {
+            var trilho = document.getElementById('vendaMpTrilho');
+            var secao = document.getElementById('vendaMaisPedidas');
+            if (!trilho || !secao) return;
+            var campeas = vendaCampeas();
+            if (!campeas.length) { secao.style.display = 'none'; return; }
+            secao.style.display = '';
+            var assinatura = campeas.map(function (p) {
+                return p.id + ':' + p.precoGrande + ':' + vendaPrecoHtml(p.precoGrande, 'pizza');
+            }).join('|');
+            if (assinatura === vendaAssinaturaCampeas) return;
+            vendaAssinaturaCampeas = assinatura;
+            trilho.innerHTML = campeas.map(function (p, idx) {
+                var nome = String(p.nome || '').replace(/</g, '&lt;');
+                var img = String(p.imagem || 'imagens/foto-todas.jpg').replace(/"/g, '');
+                return '<article class="venda-mp-card">' +
+                    '<div class="venda-mp-foto"><img src="' + img + '" alt="' + nome + '" loading="lazy" ' +
+                    'onerror="this.src=\'imagens/foto-todas.jpg\'">' +
+                    (idx === 0 ? '<span class="venda-mp-selo">⭐ Mais pedida</span>' : '') + '</div>' +
+                    '<div class="venda-mp-corpo"><div class="venda-mp-nome">' + nome + '</div>' +
+                    '<div class="venda-mp-preco">' + vendaPrecoHtml(p.precoGrande, 'pizza') +
+                    '<small>Grande • Média ' + vendaMoeda(p.preco) + '</small></div>' +
+                    '<button type="button" class="venda-mp-btn" onclick="openModalWithSize(' + Number(p.id) +
+                    ',\'grande\',\'inteira\')" aria-label="Pedir ' + nome + ' grande">🍕 Pedir essa</button>' +
+                    '</div></article>';
+            }).join('');
+        }
+
+        function vendaAtualizar() {
+            try {
+                var oferta = vendaOferta();
+                var set = function (id, txt) {
+                    var el = document.getElementById(id);
+                    if (el && el.textContent !== txt) el.textContent = txt;
+                };
+                set('vendaHeroSelo', oferta.selo);
+                set('vendaHeroTitulo', oferta.titulo);
+                set('vendaHeroSub', oferta.sub);
+                var precoEl = document.getElementById('vendaHeroPreco');
+                if (precoEl) {
+                    var html = vendaPrecoHtml(oferta.preco, oferta.precoTipo);
+                    if (precoEl.innerHTML !== html) precoEl.innerHTML = html;
+                }
+                set('vendaHorario', vendaHorarioTexto());
+                var menor = vendaMenorTaxa();
+                var taxaTxt = menor !== null
+                    ? '🛵 Entrega no Recanto a partir de ' + vendaMoeda(menor)
+                    : '🛵 Entrega no Recanto das Emas';
+                set('vendaTaxaSelo', taxaTxt);
+                var linha = document.getElementById('vendaTaxaLinha');
+                if (linha) {
+                    var linhaHtml = taxaTxt + ' <span>• Pix, cartão ou dinheiro • sem surpresa no total</span>';
+                    if (linha.innerHTML !== linhaHtml) linha.innerHTML = linhaHtml;
+                }
+                var voz = document.getElementById('vendaVozChamada');
+                if (voz) voz.style.display =
+                    (typeof CONFIG !== 'undefined' && CONFIG.vozAtivo === false) ? 'none' : '';
+                // Não duplicar a oferta do herói nos banners de baixo
+                var bannerPromo = document.querySelector('.promo-dia-banner');
+                if (bannerPromo) bannerPromo.style.display = oferta.tipo === 'promo' ? 'none' : '';
+                var bannerCombo = document.querySelector('.combo-familia-banner');
+                if (bannerCombo) bannerCombo.style.display = oferta.tipo === 'combo' ? 'none' : '';
+                // Recuperação de carrinho
+                var rec = document.getElementById('vendaRecuperacao');
+                if (rec) {
+                    var temCarrinho = typeof AppState !== 'undefined' &&
+                        Array.isArray(AppState.cart) && AppState.cart.length > 0;
+                    rec.classList.toggle('mostrar', !!(vendaCarrinhoDaVolta && temCarrinho));
+                    if (temCarrinho) {
+                        var qtd = AppState.cart.reduce(function (s, i) { return s + (parseInt(i.qty, 10) || 1); }, 0);
+                        set('vendaRecuperacaoTexto',
+                            qtd + (qtd === 1 ? ' item esperando' : ' itens esperando') + ' no seu carrinho.');
+                    }
+                }
+                vendaRenderCampeas();
+            } catch (e) { console.warn('[Primeira tela] atualização falhou:', e); }
+        }
+
+        window.vendaPedirAgora = function () {
+            var oferta = vendaOferta();
+            if (oferta.tipo === 'promo' && typeof abrirPromocaoDoDia === 'function') abrirPromocaoDoDia();
+            else if (typeof openPromoModal === 'function') openPromoModal();
+            else vendaVerCardapio();
+        };
+        window.vendaVerCardapio = function () {
+            var alvo = document.getElementById('categories') || document.querySelector('.menu-container');
+            if (alvo) alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        window.vendaContinuarCarrinho = function () {
+            try { sessionStorage.setItem('venda_recuperacao_vista', '1'); } catch (e) {}
+            vendaCarrinhoDaVolta = false;
+            vendaAtualizar();
+            if (typeof toggleCart === 'function') toggleCart();
+        };
+
+        vendaMoverBanners();
+        vendaAtualizar();
+        vendaBuscarStats();
+        // Acompanha config/cardápio do recheck de 60s (e o relógio
+        // do horário) sem recarregar e sem tocar no carrinho.
+        setInterval(vendaAtualizar, 10000);
+        window._testeVendaPrimeiraTela = {
+            oferta: vendaOferta, menorTaxa: vendaMenorTaxa,
+            campeas: vendaCampeas, horarioTexto: vendaHorarioTexto,
+            atualizar: vendaAtualizar
+        };
+    })();
 </script>
 </body>
 </html>
