@@ -5506,6 +5506,26 @@
                         </div>
                         <p style="color: var(--text-muted); font-size: 12px;">Deixando o link como está, cada sistema usa o endereço certo dele sozinho. Se você trocar o link, vale o que você colocou.</p>
                     </div>
+                    <div style="border-top:1px solid var(--surface-light);margin-top:14px;padding-top:12px;">
+                        <strong style="display:block;font-size:15px;margin-bottom:6px;">⭐ Avaliação no Google</strong>
+                        <p style="color: var(--text-muted); font-size: 12px; margin-top: 0;">No fim da mensagem do pedido (e do agendamento/evento), depois do cardápio digital, entra o pedido de avaliação no Google. Depois de enviar o pedido, o site também mostra um convite discreto para avaliar. Salve em <strong>Salvar Promoções</strong> no fim desta aba: sincroniza com o outro celular e o site atualiza ao vivo em segundos.</p>
+                        <div class="input-group">
+                            <label>Mostrar o pedido de avaliação no Google</label>
+                            <select class="input-field" id="cfgAvaliacaoGoogleAtivo">
+                                <option value="sim">Sim — mostra na mensagem e após o envio</option>
+                                <option value="nao">Não — não mostra</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Texto antes do link</label>
+                            <input type="text" class="input-field" id="cfgAvaliacaoGoogleTexto" maxlength="120" placeholder="Ex: ⭐ Gostou? Avalie a gente no Google:">
+                        </div>
+                        <div class="input-group">
+                            <label>Link de avaliação do Google</label>
+                            <input type="url" class="input-field" id="cfgAvaliacaoGoogleUrl" placeholder="Ex: https://share.google/CTqu376ssZKnMm5pb">
+                        </div>
+                        <p style="color: var(--text-muted); font-size: 12px;">Se apagar o link e salvar, ele volta sozinho para o link padrão da pizzaria. Use {link} no texto se quiser o link no meio da frase.</p>
+                    </div>
                 </div>
                 <div class="settings-section">
                     <div class="settings-title">Pix</div>
@@ -6339,6 +6359,9 @@
                     linkSiteWhatsAtivo: true,
                     linkSiteWhatsTexto: '🍕 Peça pelo nosso cardápio digital:',
                     linkSiteWhatsUrl: '',
+                    avaliacaoGoogleAtivo: true,
+                    avaliacaoGoogleTexto: '⭐ Gostou? Avalie a gente no Google:',
+                    avaliacaoGoogleUrl: 'https://share.google/CTqu376ssZKnMm5pb',
                     botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, novamente:{lado:'esquerda',ordem:1}, guarana:{lado:'esquerda',ordem:2}, pizza:{lado:'esquerda',ordem:3}, microfone:{lado:'esquerda',ordem:4}, promo:{lado:'esquerda',ordem:5} }
                 },
                 precoTresSabores: 79.90
@@ -7457,7 +7480,7 @@
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -14779,6 +14802,24 @@
             };
         }
         window._testeLinkSiteWhatsPDV = { padrao: linkSiteWhatsPadraoPDV, publico: linkSiteWhatsPublicoPDV };
+        // ===== Avaliação no Google (mensagem do WhatsApp + convite pós-envio) =====
+        // Mesmo padrão do link do site acima: Bruno configura no PDV
+        // (Config > Promoções), sincroniza entre celulares e vai ao
+        // site ao vivo pelo caminho isolado do 2027. Link apagado ou
+        // inválido volta ao padrão da pizzaria.
+        function avaliacaoGooglePadraoPDV() {
+            return 'https://share.google/CTqu376ssZKnMm5pb';
+        }
+        function avaliacaoGooglePublicoPDV() {
+            var c = garantirSelo10Config();
+            var url = String(c.avaliacaoGoogleUrl || '').trim();
+            return {
+                avaliacaoGoogleAtivo: c.avaliacaoGoogleAtivo !== false,
+                avaliacaoGoogleTexto: String(c.avaliacaoGoogleTexto || '⭐ Gostou? Avalie a gente no Google:').replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120),
+                avaliacaoGoogleUrl: /^https?:\/\/[^\s]+\.[^\s]+$/i.test(url) ? url : avaliacaoGooglePadraoPDV()
+            };
+        }
+        window._testeAvaliacaoGooglePDV = { padrao: avaliacaoGooglePadraoPDV, publico: avaliacaoGooglePublicoPDV };
         function selo10ConfigPadrao() {
             return {
                 whatsappNumero: '61999969637',
@@ -14799,6 +14840,9 @@
                 linkSiteWhatsAtivo: true,
                 linkSiteWhatsTexto: '🍕 Peça pelo nosso cardápio digital:',
                 linkSiteWhatsUrl: '',
+                avaliacaoGoogleAtivo: true,
+                avaliacaoGoogleTexto: '⭐ Gostou? Avalie a gente no Google:',
+                avaliacaoGoogleUrl: avaliacaoGooglePadraoPDV(),
                 botoesFlutuantes: botoesFlutuantesPadraoPDVConfig(),
                 jogoGuaranaAtivo: true, jogoGuaranaTempoAlvo: 10, jogoGuaranaTolerancia: 0,
                 jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
@@ -14821,6 +14865,9 @@
             if (typeof c.linkSiteWhatsAtivo !== 'boolean') c.linkSiteWhatsAtivo = true;
             if (typeof c.linkSiteWhatsTexto !== 'string' || !c.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = '🍕 Peça pelo nosso cardápio digital:';
             if (typeof c.linkSiteWhatsUrl !== 'string') c.linkSiteWhatsUrl = '';
+            if (typeof c.avaliacaoGoogleAtivo !== 'boolean') c.avaliacaoGoogleAtivo = true;
+            if (typeof c.avaliacaoGoogleTexto !== 'string' || !c.avaliacaoGoogleTexto.trim()) c.avaliacaoGoogleTexto = '⭐ Gostou? Avalie a gente no Google:';
+            if (typeof c.avaliacaoGoogleUrl !== 'string' || !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(c.avaliacaoGoogleUrl.trim())) c.avaliacaoGoogleUrl = avaliacaoGooglePadraoPDV();
             return c;
         }
         function aplicarConfigSelo10PDV(dados) {
@@ -14844,6 +14891,9 @@
             if (typeof dados.linkSiteWhatsAtivo === 'boolean') c.linkSiteWhatsAtivo = dados.linkSiteWhatsAtivo;
             if (typeof dados.linkSiteWhatsTexto === 'string' && dados.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = dados.linkSiteWhatsTexto.replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
             if (typeof dados.linkSiteWhatsUrl === 'string') c.linkSiteWhatsUrl = dados.linkSiteWhatsUrl.trim();
+            if (typeof dados.avaliacaoGoogleAtivo === 'boolean') c.avaliacaoGoogleAtivo = dados.avaliacaoGoogleAtivo;
+            if (typeof dados.avaliacaoGoogleTexto === 'string' && dados.avaliacaoGoogleTexto.trim()) c.avaliacaoGoogleTexto = dados.avaliacaoGoogleTexto.replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+            if (typeof dados.avaliacaoGoogleUrl === 'string') c.avaliacaoGoogleUrl = /^https?:\/\/[^\s]+\.[^\s]+$/i.test(dados.avaliacaoGoogleUrl.trim()) ? dados.avaliacaoGoogleUrl.trim() : avaliacaoGooglePadraoPDV();
             if (typeof dados.convitePercentual === 'number' && !isNaN(dados.convitePercentual) && dados.convitePercentual >= 0.01 && dados.convitePercentual <= 0.90) c.convitePercentual = dados.convitePercentual;
             aplicarCronometrosConfigPDV(c, dados);
             atualizarRotulosCodigosBonusPDV();
@@ -14855,6 +14905,9 @@
             set('cfgLinkSiteWhatsAtivo', c.linkSiteWhatsAtivo === false ? 'nao' : 'sim');
             set('cfgLinkSiteWhatsTexto', c.linkSiteWhatsTexto || '🍕 Peça pelo nosso cardápio digital:');
             set('cfgLinkSiteWhatsUrl', c.linkSiteWhatsUrl || linkSiteWhatsPadraoPDV());
+            set('cfgAvaliacaoGoogleAtivo', c.avaliacaoGoogleAtivo === false ? 'nao' : 'sim');
+            set('cfgAvaliacaoGoogleTexto', c.avaliacaoGoogleTexto || '⭐ Gostou? Avalie a gente no Google:');
+            set('cfgAvaliacaoGoogleUrl', c.avaliacaoGoogleUrl || avaliacaoGooglePadraoPDV());
             set('cfgSelo10ChavePix', c.chavePix);
             set('cfgSelo10NomePix', c.nomePix);
             set('cfgSelo10BancoPix', c.bancoPix);
@@ -14918,12 +14971,20 @@
             if (linkSiteTexto.length < 2 || linkSiteTexto.length > 120) { showToast('Texto do link do site inválido — use de 2 a 120 caracteres', 'error'); return; }
             var linkSiteUrl = val('cfgLinkSiteWhatsUrl').trim();
             if (linkSiteUrl && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(linkSiteUrl)) { showToast('Link do site inválido — cole o endereço completo, começando com https://', 'error'); return; }
+            var avaliacaoTexto = val('cfgAvaliacaoGoogleTexto').replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim();
+            if (avaliacaoTexto.length < 2 || avaliacaoTexto.length > 120) { showToast('Texto da avaliação no Google inválido — use de 2 a 120 caracteres', 'error'); return; }
+            var avaliacaoUrl = val('cfgAvaliacaoGoogleUrl').trim();
+            if (avaliacaoUrl && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(avaliacaoUrl)) { showToast('Link de avaliação inválido — cole o endereço completo, começando com https:// (ou apague para voltar ao padrão)', 'error'); return; }
             c.whatsappNumero = whats;
             c.linkSiteWhatsAtivo = val('cfgLinkSiteWhatsAtivo') === 'sim';
             c.linkSiteWhatsTexto = linkSiteTexto;
             // Link igual ao padrão deste sistema fica vazio (automático):
             // assim a reserva/2027 sincronizados usam o endereço certo deles.
             c.linkSiteWhatsUrl = (linkSiteUrl === linkSiteWhatsPadraoPDV()) ? '' : linkSiteUrl;
+            c.avaliacaoGoogleAtivo = val('cfgAvaliacaoGoogleAtivo') === 'sim';
+            c.avaliacaoGoogleTexto = avaliacaoTexto;
+            // Link apagado volta ao padrão da pizzaria.
+            c.avaliacaoGoogleUrl = avaliacaoUrl || avaliacaoGooglePadraoPDV();
             var chave = val('cfgSelo10ChavePix').trim();
             if (!chave) { showToast('Informe a chave Pix', 'error'); return; }
             c.chavePix = chave;

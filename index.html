@@ -8545,6 +8545,9 @@
         linkSiteWhatsAtivo: true, // Link do site no fim da mensagem do WhatsApp (PDV > Promoções)
         linkSiteWhatsTexto: "🍕 Peça pelo nosso cardápio digital:",
         linkSiteWhatsUrl: "", // vazio = endereço deste site
+        avaliacaoGoogleAtivo: true, // Pedido de avaliação no Google (PDV > Promoções)
+        avaliacaoGoogleTexto: "⭐ Gostou? Avalie a gente no Google:",
+        avaliacaoGoogleUrl: "https://share.google/CTqu376ssZKnMm5pb", // apagado/inválido volta a este padrão
         // Configuração do Programa de Fidelidade (ATIVE/DESATIVE AQUI)
         fidelidadeAtiva: true, // << ALTERE PARA false PARA DESATIVAR
         fidelidadeValorMinimo: 100, // Valor mínimo por selo (R$)
@@ -9342,6 +9345,88 @@
         return mensagem + '%0A%0A' + linha.split(url).map(function(parte){ return encodeURIComponent(parte); }).join(url);
     }
     window._testeLinkSiteWhats = { url: linkSiteWhatsUrlAtual, linha: linhaLinkSiteWhatsApp, acrescentar: acrescentarLinkSiteWhatsApp };
+    // ===== Avaliação no Google =====
+    // Configurado pelo Bruno no PDV (Config > Promoções), igual ao
+    // link do site acima: liga/desliga, texto e link. A linha vai no
+    // fim da mensagem do WhatsApp, DEPOIS do cardápio digital, sem
+    // duplicar e sem mexer no código PDV1- nem no link ABRIR NO PDV.
+    // Link apagado ou inválido volta ao padrão da pizzaria.
+    var AVALIACAO_GOOGLE_URL_PADRAO = 'https://share.google/CTqu376ssZKnMm5pb';
+    var AVALIACAO_GOOGLE_TEXTO_PADRAO = '⭐ Gostou? Avalie a gente no Google:';
+    function avaliacaoGoogleUrlAtual() {
+        var url = String((typeof CONFIG !== 'undefined' && CONFIG.avaliacaoGoogleUrl) || '').trim();
+        if (/^https?:\/\/[^\s]+\.[^\s]+$/i.test(url)) return url;
+        return AVALIACAO_GOOGLE_URL_PADRAO;
+    }
+    function linhaAvaliacaoGoogleWhatsApp() {
+        if (typeof CONFIG === 'undefined' || CONFIG.avaliacaoGoogleAtivo === false) return '';
+        var url = avaliacaoGoogleUrlAtual();
+        var texto = String(CONFIG.avaliacaoGoogleTexto || AVALIACAO_GOOGLE_TEXTO_PADRAO)
+            .replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        if (!texto) texto = AVALIACAO_GOOGLE_TEXTO_PADRAO;
+        if (texto.indexOf('{link}') !== -1) return texto.split('{link}').join(url);
+        if (texto.indexOf(url) !== -1) return texto;
+        return texto + ' ' + url;
+    }
+    // Acrescenta a linha (formato %0A do checkout) só se o link ainda
+    // não estiver na mensagem — nunca duplica.
+    function acrescentarAvaliacaoGoogleWhatsApp(mensagem) {
+        var linha = linhaAvaliacaoGoogleWhatsApp();
+        if (!linha) return mensagem;
+        var url = avaliacaoGoogleUrlAtual();
+        if (String(mensagem).indexOf(url) !== -1) return mensagem;
+        if (linha.slice(-url.length) === url) {
+            var texto = linha.slice(0, linha.length - url.length).trim();
+            return mensagem + '%0A%0A' + (texto ? encodeURIComponent(texto) + ' ' : '') + url;
+        }
+        return mensagem + '%0A%0A' + linha.split(url).map(function(parte){ return encodeURIComponent(parte); }).join(url);
+    }
+    // Versão em texto puro (agendamento/evento, que depois passa por
+    // encodeURIComponent): mesma linha, sem duplicar.
+    function acrescentarAvaliacaoGoogleTexto(mensagem) {
+        var linha = linhaAvaliacaoGoogleWhatsApp();
+        if (!linha) return mensagem;
+        if (String(mensagem).indexOf(avaliacaoGoogleUrlAtual()) !== -1) return mensagem;
+        return mensagem + '\n\n' + linha;
+    }
+    // Convite discreto pós-envio: cartãozinho no rodapé, com botão
+    // para o link e X para fechar. Só aparece depois que o WhatsApp
+    // já abriu (nunca bloqueia o envio) e respeita o liga/desliga ao
+    // vivo sem mexer no carrinho: desligar no PDV esconde na hora;
+    // religar só reexibe quem já tinha enviado (não surge do nada).
+    var _avaliacaoGoogleConviteExibir = false;
+    function atualizarConviteAvaliacaoGoogle() {
+        var el = document.getElementById('avaliacaoGoogleConvite');
+        if (!el) return;
+        var link = el.querySelector('a');
+        if (link) link.href = avaliacaoGoogleUrlAtual();
+        var mostrar = _avaliacaoGoogleConviteExibir && (typeof CONFIG === 'undefined' || CONFIG.avaliacaoGoogleAtivo !== false);
+        el.style.display = mostrar ? 'flex' : 'none';
+    }
+    function mostrarConviteAvaliacaoGoogle() {
+        try {
+            if (typeof CONFIG !== 'undefined' && CONFIG.avaliacaoGoogleAtivo === false) return;
+            var el = document.getElementById('avaliacaoGoogleConvite');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'avaliacaoGoogleConvite';
+                el.setAttribute('role', 'complementary');
+                el.setAttribute('aria-label', 'Avaliação no Google');
+                el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(96px + var(--safe-bottom, 0px));z-index:5900;display:none;align-items:center;gap:10px;max-width:520px;margin:0 auto;background:#fff;color:#222;border:2px solid #F1C40F;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,0.35);font-family:inherit;';
+                el.innerHTML = '<span style="flex:1;font-size:15px;font-weight:700;line-height:1.35;">⭐ Gostou do atendimento? Avalie a gente no Google</span>'
+                    + '<a target="_blank" rel="noopener noreferrer" style="flex:none;background:#F1C40F;color:#222;font-weight:900;font-size:15px;text-decoration:none;border-radius:999px;padding:10px 16px;">Avaliar no Google</a>'
+                    + '<button type="button" aria-label="Fechar convite de avaliação" style="flex:none;background:none;border:none;color:#666;font-size:20px;line-height:1;cursor:pointer;padding:6px;">✕</button>';
+                el.querySelector('button').addEventListener('click', function() {
+                    _avaliacaoGoogleConviteExibir = false;
+                    atualizarConviteAvaliacaoGoogle();
+                });
+                document.body.appendChild(el);
+            }
+            _avaliacaoGoogleConviteExibir = true;
+            atualizarConviteAvaliacaoGoogle();
+        } catch (e) {}
+    }
+    window._testeAvaliacaoGoogle = { url: avaliacaoGoogleUrlAtual, linha: linhaAvaliacaoGoogleWhatsApp, acrescentar: acrescentarAvaliacaoGoogleWhatsApp, acrescentarTexto: acrescentarAvaliacaoGoogleTexto, mostrarConvite: mostrarConviteAvaliacaoGoogle, atualizarConvite: atualizarConviteAvaliacaoGoogle };
         var _configLojaAplicada = false;
         function aplicarConfigLoja(dados) {
             if (!dados || typeof dados !== 'object') return;
@@ -9370,6 +9455,10 @@
             if (typeof dados.linkSiteWhatsAtivo === 'boolean') CONFIG.linkSiteWhatsAtivo = dados.linkSiteWhatsAtivo;
             if (typeof dados.linkSiteWhatsTexto === 'string' && dados.linkSiteWhatsTexto.trim()) CONFIG.linkSiteWhatsTexto = dados.linkSiteWhatsTexto.replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
             if (typeof dados.linkSiteWhatsUrl === 'string') CONFIG.linkSiteWhatsUrl = dados.linkSiteWhatsUrl.trim();
+            if (typeof dados.avaliacaoGoogleAtivo === 'boolean') CONFIG.avaliacaoGoogleAtivo = dados.avaliacaoGoogleAtivo;
+            if (typeof dados.avaliacaoGoogleTexto === 'string' && dados.avaliacaoGoogleTexto.trim()) CONFIG.avaliacaoGoogleTexto = dados.avaliacaoGoogleTexto.replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+            if (typeof dados.avaliacaoGoogleUrl === 'string') CONFIG.avaliacaoGoogleUrl = dados.avaliacaoGoogleUrl.trim();
+            if (typeof atualizarConviteAvaliacaoGoogle === 'function') atualizarConviteAvaliacaoGoogle();
             if (dados.botoesFlutuantes && typeof dados.botoesFlutuantes === 'object' && typeof normalizarBotoesFlutuantes === 'function') CONFIG.botoesFlutuantes = normalizarBotoesFlutuantes(dados.botoesFlutuantes);
             if (typeof vozAtualizarBotao === 'function') vozAtualizarBotao();
             if (typeof aplicarBotoesFlutuantes === 'function') aplicarBotoesFlutuantes();
@@ -13473,6 +13562,7 @@
         if (btnEnviar) { btnEnviar.disabled = false; btnEnviar.style.opacity = ''; }
 
         showToast('🚀 Pedido enviado! Redirecionando...');
+        try { mostrarConviteAvaliacaoGoogle(); } catch (e) {}
         
         // Se ganhou selos, mostrar confetes adicionais
         if (pendingStamps > 0) {
@@ -14345,7 +14435,7 @@
         mensagem += `%0A📱 *Aqui você encontra o Instagram da pizzaria:*%0A`;
         mensagem += `https://www.instagram.com/pizzariaperfect/%0A`;
         mensagem += `%0A🙏 Obrigado pela preferência!`;
-        mensagem = acrescentarLinkSiteWhatsApp(mensagem);
+        mensagem = acrescentarAvaliacaoGoogleWhatsApp(acrescentarLinkSiteWhatsApp(mensagem));
         
         return mensagem;
     }
@@ -16928,7 +17018,7 @@ function closeLastOrdersModal() {
         mensagem += `%0A📱 *Aqui você encontra o Instagram da pizzaria:*%0A`;
         mensagem += `https://www.instagram.com/pizzariaperfect/%0A`;
         mensagem += `%0A🙏 Obrigado pela preferência!`;
-        mensagem = acrescentarLinkSiteWhatsApp(mensagem);
+        mensagem = acrescentarAvaliacaoGoogleWhatsApp(acrescentarLinkSiteWhatsApp(mensagem));
 
         return mensagem;
     };
@@ -21179,7 +21269,7 @@ function closeLastOrdersModal() {
   }
   function msg(){
     var l=itens().map(function(i){return '• '+i.txt+' - '+R(i.sub);}).join('\n');
-    return (S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':'*📅 AGENDAMENTO DE PIZZA*')+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+(S.selo?'\n🏷️ *'+S.selo+'*':'')+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+'\n\n*Total pago no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME+' - '+PIX_BANCO+' ('+PIX_CHAVE+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.'+((typeof linhaLinkSiteWhatsApp==='function'&&linhaLinkSiteWhatsApp())?'\n\n'+linhaLinkSiteWhatsApp():'');
+    return acrescentarAvaliacaoGoogleTexto((S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':'*📅 AGENDAMENTO DE PIZZA*')+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+(S.selo?'\n🏷️ *'+S.selo+'*':'')+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+'\n\n*Total pago no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME+' - '+PIX_BANCO+' ('+PIX_CHAVE+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.'+((typeof linhaLinkSiteWhatsApp==='function'&&linhaLinkSiteWhatsApp())?'\n\n'+linhaLinkSiteWhatsApp():''));
   }
   function wa(){return 'https://wa.me/55'+String(CONFIG.whatsappNumero||'61999969637').replace(/\D/g,'').replace(/^55/,'')+'?text='+encodeURIComponent(msg());}
   // ---- nuvem: agendamento/evento na fila do PDV (área Agenda) ----
@@ -21319,6 +21409,7 @@ function closeLastOrdersModal() {
     $('agdBody').innerHTML='<div class="agd-ok"><div class="big">📲</div><h3>Falta só um passo!</h3><div class="agd-sub">Código do agendamento: <b>'+S.cod+'</b></div></div><div class="agd-aviso"><b>Envie o comprovante do Pix no WhatsApp.</b><br>Anexe a foto ou o PDF do comprovante na conversa que abriu e envie. Assim que recebermos, seu agendamento fica <b>registrado para '+fmtDia(S.dia)+' às '+S.hora+'</b>.<br><br>Sem o comprovante, o dia e a hora <b>não são reservados</b>.</div><button class="agd-btn g" onclick="window.open(agdLink(),\'_blank\')"><i class="fab fa-whatsapp"></i> Abrir WhatsApp e enviar comprovante</button>';
     $('agdFoot').innerHTML='<button class="agd-btn l" style="margin:0" onclick="agdNovo()">Fazer outro agendamento</button>';
     window.open(wa(),'_blank');
+    try{if(typeof mostrarConviteAvaliacaoGoogle==='function')mostrarConviteAvaliacaoGoogle();}catch(e){}
   };
   window.agdLink=wa;
   window.agdNovo=function(){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:dq()};S={modo:S.modo,evt:'',passo:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:''};render();};
