@@ -6308,7 +6308,7 @@
                     convitePercentual: 0.30,
                     vozAtivo: true,
                     vozTexto: 'Peça falando! Toque no microfone e diga seu pedido',
-                    botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, guarana:{lado:'esquerda',ordem:1}, pizza:{lado:'esquerda',ordem:2}, microfone:{lado:'esquerda',ordem:3}, promo:{lado:'esquerda',ordem:4} }
+                    botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, novamente:{lado:'esquerda',ordem:1}, guarana:{lado:'esquerda',ordem:2}, pizza:{lado:'esquerda',ordem:3}, microfone:{lado:'esquerda',ordem:4}, promo:{lado:'esquerda',ordem:5} }
                 },
                 precoTresSabores: 79.90
             },
@@ -14312,6 +14312,7 @@
         // ---- Botões flutuantes do site (lado + ordem) ----
         var BOTOES_FLUTUANTES_PDV = [
             { id: 'whatsapp', rotulo: '💬 WhatsApp' },
+            { id: 'novamente', rotulo: '🔁 Pedir novamente' },
             { id: 'guarana', rotulo: '🥤 Jogo do Guaraná' },
             { id: 'pizza', rotulo: '🍕 Jogo da Pizza' },
             { id: 'microfone', rotulo: '🎙️ Microfone' },
@@ -14337,6 +14338,14 @@
                 if (!isFinite(ordem)) ordem = padrao[b.id].ordem;
                 saida[b.id] = { lado: lado, ordem: Math.max(0, Math.min(20, Math.round(ordem))) };
             });
+            // Config antiga (antes do Pedir novamente): entra logo acima do
+            // WhatsApp e empurra os demais uma posição, sem empatar ordem.
+            if (!dados.novamente) {
+                BOTOES_FLUTUANTES_PDV.forEach(function(b) {
+                    if (b.id !== 'novamente' && saida[b.id].ordem >= 1) saida[b.id].ordem += 1;
+                });
+                saida.novamente = { lado: 'esquerda', ordem: 1 };
+            }
             return saida;
         }
         function renderBotoesFlutuantesConfigPDV() {
