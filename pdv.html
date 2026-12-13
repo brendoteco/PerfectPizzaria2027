@@ -5519,6 +5519,13 @@
                         <label>Preço da Pizza Grande 3 Sabores (R$)</label>
                         <input type="text" class="input-field" id="cfgSelo10PrecoTres" inputmode="decimal" placeholder="Ex: 79,90">
                     </div>
+                    <div style="border-top:1px solid var(--surface-light);margin-top:14px;padding-top:12px;">
+                        <strong style="display:block;font-size:15px;margin-bottom:6px;">🍕 Sabores fora da promoção 3 Sabores</strong>
+                        <p style="color: var(--text-muted); font-size: 12px; margin-top: 0;">Marque <strong>Fora da promoção</strong> nas pizzas que o cliente <strong>não</strong> pode escolher na Pizza Grande 3 Sabores. Desmarcada = pode pedir na promoção. A pizza marcada continua no cardápio pelo preço normal, fora da promoção. Salve em <strong>Salvar Promoções</strong> no fim desta aba: sincroniza com o outro celular e o site atualiza ao vivo em segundos.</p>
+                        <div id="cfgPromoTresForaResumo" style="font-size:13px;font-weight:700;margin:8px 0;"></div>
+                        <button type="button" class="btn-primary" style="width:auto;padding:9px 12px;margin-bottom:8px;" onclick="promoTresForaLiberarTodasPDV()">↩️ Liberar todas na promoção</button>
+                        <div id="cfgPromoTresForaLista"></div>
+                    </div>
                 </div>
                 <div class="settings-section">
                     <div class="settings-title">🎁 Convide e ganhe</div>
@@ -6301,6 +6308,7 @@
                     promocaoAtiva: true,
                     promocaoTexto: '🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 79,90 exceto califórnia!',
                     precoTresSaboresGrande: 79.90,
+                    promoTresSaboresFora: [],
                     cupomAtivo: false,
                     cupomCodigo: 'PIZZA10',
                     cupomDesconto: 0.10,
@@ -7399,6 +7407,7 @@
                 var fotoPublica = fotoPublicaItem(p, ex);
                 var item = {
                     id: ex ? ex.id : (++maxId),
+                    pdvId: p.id,
                     nome: p.nome,
                     categoria: p.categoria || 'pizzas',
                     preco: p.preco || 0,
@@ -7425,7 +7434,7 @@
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -9245,7 +9254,12 @@
             try {
                 if (area === 'geral') {
                     var senhaLocal = state.config ? state.config.senha : undefined;
-                    state.config = Object.assign({}, state.config, pdvSyncClone(dados));
+                    var dadosGeral = pdvSyncClone(dados);
+                    // Firebase apaga lista vazia: sem o campo, vale
+                    // "nenhum sabor fora" (liberou todas no outro
+                    // celular), nunca a marcacao antiga deste aparelho.
+                    if (dadosGeral.selo10 && dadosGeral.selo10.promoTresSaboresFora === undefined) dadosGeral.selo10.promoTresSaboresFora = [];
+                    state.config = Object.assign({}, state.config, dadosGeral);
                     if (senhaLocal !== undefined) state.config.senha = senhaLocal;
                     var set = function(id, v) { var el = document.getElementById(id); if (el && document.activeElement !== el) el.value = (v === undefined || v === null) ? '' : v; };
                     set('configNome', state.config.nome); set('configTel', state.config.telefone);
@@ -11579,7 +11593,19 @@
                 bordasGrupos: bordasGrupos, bebidasGrupos: bebidasGrupos, beneficios: beneficios,
                 comboAtivo: c.comboAtivo !== false,
                 comboPreco: (typeof c.comboPreco === 'number' && c.comboPreco > 0) ? c.comboPreco : 100,
-                promocaoAtiva: c.promocaoAtiva !== false,
+                promocaoAtiva: c.promocaoAtiva !== false && (function() {
+                    var foraBalcao = normalizarPromoTresForaPDV(c.promoTresSaboresFora);
+                    var elegiveisBalcao = cardapio.filter(function(p) {
+                        return p.categoria !== 'bebidas' && Number(p.precoGrande || p.preco) > 0 && !foraBalcao.some(function(e) {
+                            return (e.id !== undefined && String(e.id) === String(p.id)) || promoTresNormPDV(e.nome) === promoTresNormPDV(p.nome);
+                        });
+                    });
+                    return elegiveisBalcao.length >= 3;
+                })(),
+                promoTextoTres: (function() {
+                    var foraNomes = normalizarPromoTresForaPDV(c.promoTresSaboresFora).map(function(e){ return e.nome; }).filter(Boolean);
+                    return 'Pizza Grande 3 Sabores' + (foraNomes.length ? ' (exceto ' + foraNomes.join(', ') + ')' : '');
+                })(),
                 precoTresSabores: (typeof c.precoTresSaboresGrande === 'number' && c.precoTresSaboresGrande > 0) ? c.precoTresSaboresGrande
                     : ((typeof cfg.precoTresSabores === 'number' && cfg.precoTresSabores > 0) ? cfg.precoTresSabores : 79.90),
                 horario: c.horarioFuncionamento || 'Sex a Dom • 18h às 23h30',
@@ -11671,7 +11697,7 @@
                         + '<div style="font-size:18px;font-weight:900;color:#ffd76a;line-height:1.1;text-shadow:0 2px 3px rgba(0,0,0,.7);">' + balcaoCampo(ajustes, 'comboPreco', balcaoPreco(dados.comboPreco)) + '</div></div>' : '')
                     + (dados.promocaoAtiva ? '<div style="flex:1;text-align:center;padding:3px 10px 4px 10px;border:1.5px solid #d9a441;border-radius:12px;background:linear-gradient(180deg,rgba(23,69,31,.9),rgba(12,42,18,.92));box-shadow:inset 0 0 22px rgba(0,0,0,.5);">'
                         + '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:14.5px;font-weight:700;color:#f7e8c9;letter-spacing:1.1px;">' + balcaoCampo(ajustes, 'promoTitulo', '⭐ PROMOÇÃO DO DIA') + '</div>'
-                        + '<div style="font-size:10.5px;font-weight:700;color:#fff;line-height:1.2;">' + balcaoCampo(ajustes, 'promoTexto', 'Pizza Grande 3 Sabores (exceto Nossa Califórnia)') + '</div>'
+                        + '<div style="font-size:10.5px;font-weight:700;color:#fff;line-height:1.2;">' + balcaoCampo(ajustes, 'promoTexto', dados.promoTextoTres || 'Pizza Grande 3 Sabores') + '</div>'
                         + '<div style="font-size:18px;font-weight:900;color:#ffd76a;line-height:1.1;text-shadow:0 2px 3px rgba(0,0,0,.7);">' + balcaoCampo(ajustes, 'promoPreco', balcaoPreco(dados.precoTresSabores)) + '</div></div>' : '')
                     + '</div>' : '')
                 + '<div style="text-align:center;margin-top:3px;font-size:10.5px;font-weight:700;color:#f7e8c9;text-shadow:0 1px 2px rgba(0,0,0,.8);">'
@@ -13511,6 +13537,14 @@
                 showToast('Pizza não encontrada', 'error');
                 return;
             }
+            if (tamanho === 'grande' && maxSabores === 3 && promoTresSaborFora(pizza)) {
+                showToast('🚫 ' + pizza.nome + ' está fora da promoção 3 Sabores. Escolha outro sabor base ou peça fora da promoção.', 'error');
+                return;
+            }
+            if (tamanho === 'grande' && maxSabores === 3 && !promoTresDisponivelPDV()) {
+                showToast('🚫 Promoção 3 Sabores indisponível: menos de 3 sabores participantes.', 'error');
+                return;
+            }
             
             state.multiFlavor = {
                 base: pizza,
@@ -13578,6 +13612,17 @@
             if (!second) {
                 showToast('Selecione pelo menos 2 sabores', 'error');
                 return;
+            }
+            if (tamanho === 'grande' && max === 3) {
+                const foraConfirm = [base, second, third].filter(Boolean).filter(promoTresSaborFora)[0];
+                if (foraConfirm) {
+                    showToast('🚫 ' + foraConfirm.nome + ' está fora da promoção 3 Sabores. Troque esse sabor.', 'error');
+                    return;
+                }
+                if (!promoTresDisponivelPDV()) {
+                    showToast('🚫 Promoção 3 Sabores indisponível: menos de 3 sabores participantes.', 'error');
+                    return;
+                }
             }
             
             const total = calculateMultiFlavorTotal();
@@ -13651,13 +13696,15 @@
             list.innerHTML = pizzas.map(p => {
                 const preco = state.multiFlavor.tamanho === 'media' ? p.preco : (p.precoGrande || p.preco);
                 const isSelected = state.multiFlavor[target]?.id === p.id;
+                const foraPromo = state.multiFlavor.tamanho === 'grande' && state.multiFlavor.max === 3 && promoTresSaborFora(p);
                 
                 return `
-                    <div class="flavor-option ${isSelected ? 'selected' : ''}" 
+                    <div class="flavor-option ${isSelected ? 'selected' : ''}" ${foraPromo ? 'aria-disabled="true" style="opacity:.45;filter:grayscale(.4);"' : ''}
                          onclick="selectFlavor(${p.id}, '${target}')">
                         <h4>${numPizza(p)}${p.nome}</h4>
                         <p>${(p.descricao || '').substring(0, 60)}...</p>
                         <div class="price">${formatMoney(preco)}</div>
+                        ${foraPromo ? '<div style="font-size:11px;font-weight:800;color:#E74C3C;">🚫 Fora da promoção</div>' : ''}
                     </div>
                 `;
             }).join('');
@@ -13666,6 +13713,10 @@
         function selectFlavor(pizzaId, target) {
             const pizza = state.CARDAPIO.find(p => p.id === pizzaId);
             if (!pizza) return;
+            if (state.multiFlavor.tamanho === 'grande' && state.multiFlavor.max === 3 && promoTresSaborFora(pizza)) {
+                showToast('🚫 ' + pizza.nome + ' está fora da promoção 3 Sabores. Escolha outro sabor.', 'error');
+                return;
+            }
             
             state.multiFlavor[target] = pizza;
             
@@ -14549,6 +14600,139 @@
             normalizar: normalizarBotoesFlutuantesPDV,
             botoes: BOTOES_FLUTUANTES_PDV
         };
+
+        // ===== Sabores fora da Pizza Grande 3 Sabores =====
+        // Bruno marca no PDV quais pizzas o cliente NAO pode
+        // escolher na promocao. Desmarcada = pode (padrao: todas
+        // podem). A marcada continua vendendo pelo preco normal
+        // fora da promocao. Guarda id do PDV + nome: o site casa
+        // pelo pdvId do cardapio ao vivo e pelo nome na reserva.
+        var promoTresForaRascunhoPDV = null;
+        function promoTresNormPDV(v) {
+            return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+        function normalizarPromoTresForaPDV(dados) {
+            var lista = [];
+            if (Array.isArray(dados)) lista = dados;
+            else if (dados && typeof dados === 'object') {
+                lista = Object.keys(dados).sort(function(a,b){ return (Number(a)||0)-(Number(b)||0); }).map(function(k){ return dados[k]; });
+            }
+            var vistos = {}, saida = [];
+            lista.forEach(function(item) {
+                if (saida.length >= 200) return;
+                var id = null, nome = '';
+                if (typeof item === 'string') nome = item;
+                else if (typeof item === 'number') id = item;
+                else if (item && typeof item === 'object') {
+                    id = (item.id !== undefined && item.id !== null && item.id !== '') ? item.id : item.pdvId;
+                    nome = item.nome || item.name || '';
+                }
+                nome = String(nome || '').trim().slice(0, 80);
+                if ((id === null || id === undefined || id === '' || Number(id) === 0) && !nome) return; // sentinela de lista vazia
+                var chave = (id !== null && id !== undefined && id !== '') ? 'id:' + id : 'nome:' + promoTresNormPDV(nome);
+                if (vistos[chave]) return;
+                vistos[chave] = true;
+                var entrada = { nome: nome };
+                if (id !== null && id !== undefined && id !== '') entrada.id = isNaN(Number(id)) ? id : Number(id);
+                saida.push(entrada);
+            });
+            return saida;
+        }
+        function promoTresForaAtualizadaPDV(dados) {
+            // Atualiza o nome pelo cardapio atual (pizza renomeada
+            // continua fora) e mantem marcada pizza desativada,
+            // para ela voltar fora da promocao se for reativada.
+            return normalizarPromoTresForaPDV(dados).map(function(entrada) {
+                var pizza = (state.CARDAPIO || []).filter(function(p) {
+                    return (entrada.id !== undefined && String(p.id) === String(entrada.id)) ||
+                        promoTresNormPDV(p.nome) === promoTresNormPDV(entrada.nome);
+                })[0];
+                return pizza ? { id: pizza.id, nome: pizza.nome } : entrada;
+            });
+        }
+        function promoTresForaPublicaPDV() {
+            var lista = promoTresForaAtualizadaPDV(garantirSelo10Config().promoTresSaboresFora);
+            // Firebase apaga lista vazia: a sentinela garante que
+            // "liberei todas" chegue ao site em vez de manter a
+            // marcacao antiga. O site ignora a sentinela.
+            return lista.length ? lista : [{ id: 0, nome: '' }];
+        }
+        function promoTresSaborFora(item) {
+            if (!item) return false;
+            var lista = [];
+            try { lista = normalizarPromoTresForaPDV(garantirSelo10Config().promoTresSaboresFora); } catch (e) {}
+            var id = (typeof item === 'object') ? item.id : null;
+            var nome = (typeof item === 'object') ? item.nome : item;
+            return lista.some(function(entrada) {
+                return (entrada.id !== undefined && id !== null && id !== undefined && String(entrada.id) === String(id)) ||
+                    (!!entrada.nome && promoTresNormPDV(entrada.nome) === promoTresNormPDV(nome));
+            });
+        }
+        function promoTresPizzasElegiveisPDV() {
+            return (state.CARDAPIO || []).filter(function(p) {
+                return p && p.categoria !== 'bebidas' && itemAtivo(p) && Number(p.precoGrande || p.preco) > 0 && !promoTresSaborFora(p);
+            });
+        }
+        function promoTresDisponivelPDV() {
+            var c = garantirSelo10Config();
+            return c.promocaoAtiva !== false && Number(c.precoTresSaboresGrande) > 0 && promoTresPizzasElegiveisPDV().length >= 3;
+        }
+        function promoTresDisponivel() { return promoTresDisponivelPDV(); }
+        function renderPromoTresForaConfigPDV() {
+            var listaEl = document.getElementById('cfgPromoTresForaLista');
+            var resumoEl = document.getElementById('cfgPromoTresForaResumo');
+            if (!listaEl) return;
+            if (!promoTresForaRascunhoPDV) promoTresForaRascunhoPDV = promoTresForaAtualizadaPDV(garantirSelo10Config().promoTresSaboresFora);
+            var pizzas = (state.CARDAPIO || []).filter(function(p) {
+                return p && p.categoria !== 'bebidas' && itemAtivo(p) && Number(p.precoGrande || p.preco) > 0;
+            }).slice().sort(function(a,b){ return ((a.num || 999) - (b.num || 999)) || String(a.nome).localeCompare(String(b.nome)); });
+            function marcada(p) {
+                return promoTresForaRascunhoPDV.some(function(e) {
+                    return (e.id !== undefined && String(e.id) === String(p.id)) || promoTresNormPDV(e.nome) === promoTresNormPDV(p.nome);
+                });
+            }
+            var fora = pizzas.filter(marcada).length;
+            var participantes = pizzas.length - fora;
+            if (resumoEl) {
+                resumoEl.textContent = participantes >= 3
+                    ? '✅ ' + participantes + ' sabor(es) na promoção • ' + fora + ' fora'
+                    : '⚠️ Só ' + participantes + ' sabor(es) na promoção: com menos de 3, a promoção some do site e do balcão.';
+                resumoEl.style.color = participantes >= 3 ? 'var(--success, #27AE60)' : '#E74C3C';
+            }
+            listaEl.innerHTML = pizzas.map(function(p) {
+                var idSeguro = String(p.id).replace(/'/g, '');
+                return '<label style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--surface-light);cursor:pointer;">'
+                    + '<input type="checkbox" style="width:22px;height:22px;flex:0 0 auto;" ' + (marcada(p) ? 'checked ' : '')
+                    + 'onchange="promoTresForaAlternarPDV(\'' + idSeguro + '\', this.checked)">'
+                    + '<span style="flex:1 1 auto;font-size:15px;"><strong>' + escapeHtml(p.nome) + '</strong>'
+                    + '<small style="display:block;color:var(--text-muted);">Grande ' + formatMoney(p.precoGrande || p.preco) + '</small></span>'
+                    + '<span style="font-size:12px;font-weight:800;color:' + (marcada(p) ? '#E74C3C' : 'var(--text-muted)') + ';">Fora da promoção</span>'
+                    + '</label>';
+            }).join('') || '<p style="color:var(--text-muted);font-size:13px;">Nenhuma pizza ativa no cardápio.</p>';
+        }
+        function promoTresForaAlternarPDV(id, marcado) {
+            if (!promoTresForaRascunhoPDV) promoTresForaRascunhoPDV = promoTresForaAtualizadaPDV(garantirSelo10Config().promoTresSaboresFora);
+            var pizza = (state.CARDAPIO || []).filter(function(p){ return String(p.id) === String(id); })[0];
+            if (!pizza) return;
+            promoTresForaRascunhoPDV = promoTresForaRascunhoPDV.filter(function(e) {
+                return !(String(e.id) === String(pizza.id) || promoTresNormPDV(e.nome) === promoTresNormPDV(pizza.nome));
+            });
+            if (marcado) promoTresForaRascunhoPDV.push({ id: pizza.id, nome: pizza.nome });
+            renderPromoTresForaConfigPDV();
+        }
+        function promoTresForaLiberarTodasPDV() {
+            promoTresForaRascunhoPDV = [];
+            renderPromoTresForaConfigPDV();
+            showToast('Todas liberadas na promoção. Toque em Salvar Promoções.');
+        }
+        window._testePromoTresPDV = {
+            normalizar: normalizarPromoTresForaPDV,
+            publica: promoTresForaPublicaPDV,
+            fora: promoTresSaborFora,
+            elegiveis: promoTresPizzasElegiveisPDV,
+            disponivel: promoTresDisponivelPDV,
+            render: renderPromoTresForaConfigPDV
+        };
         function selo10ConfigPadrao() {
             return {
                 whatsappNumero: '61999969637',
@@ -14558,6 +14742,7 @@
                 promocaoAtiva: true,
                 promocaoTexto: '🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 79,90 exceto califórnia!',
                 precoTresSaboresGrande: 79.90,
+                promoTresSaboresFora: [],
                 cupomAtivo: false,
                 cupomCodigo: 'PIZZA10',
                 cupomDesconto: 0.10,
@@ -14583,6 +14768,7 @@
             var c = state.config.selo10;
             Object.keys(padrao).forEach(function(k){ if (c[k] === undefined || c[k] === null) c[k] = padrao[k]; });
             c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(c.botoesFlutuantes);
+            c.promoTresSaboresFora = normalizarPromoTresForaPDV(c.promoTresSaboresFora);
             return c;
         }
         function aplicarConfigSelo10PDV(dados) {
@@ -14602,6 +14788,7 @@
             if (typeof dados.vozAtivo === 'boolean') c.vozAtivo = dados.vozAtivo;
             if (typeof dados.vozTexto === 'string' && dados.vozTexto.trim()) c.vozTexto = dados.vozTexto.trim().slice(0, 120);
             if (dados.botoesFlutuantes && typeof dados.botoesFlutuantes === 'object') c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(dados.botoesFlutuantes);
+            if (dados.promoTresSaboresFora !== undefined) c.promoTresSaboresFora = normalizarPromoTresForaPDV(dados.promoTresSaboresFora);
             if (typeof dados.convitePercentual === 'number' && !isNaN(dados.convitePercentual) && dados.convitePercentual >= 0.01 && dados.convitePercentual <= 0.90) c.convitePercentual = dados.convitePercentual;
             aplicarCronometrosConfigPDV(c, dados);
             atualizarRotulosCodigosBonusPDV();
@@ -14624,6 +14811,8 @@
             set('cfgVozTexto', c.vozTexto || 'Peça falando! Toque no microfone e diga seu pedido');
             botoesFlutuantesRascunhoPDV = normalizarBotoesFlutuantesPDV(c.botoesFlutuantes);
             renderBotoesFlutuantesConfigPDV();
+            promoTresForaRascunhoPDV = promoTresForaAtualizadaPDV(c.promoTresSaboresFora);
+            renderPromoTresForaConfigPDV();
             set('cfgConvitePercentual', String(Math.round((c.convitePercentual || 0.30) * 100)));
             var dec = function(n) { return String(n).replace('.', ','); };
             set('cfgJogoGuaranaAtivo', c.jogoGuaranaAtivo === false ? 'nao' : 'sim');
@@ -14689,6 +14878,7 @@
             if (vozTexto.length < 2 || vozTexto.length > 120) { showToast('Texto do botão de microfone inválido — use de 2 a 120 caracteres', 'error'); return; }
             c.vozTexto = vozTexto;
             c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(botoesFlutuantesRascunhoPDV || c.botoesFlutuantes);
+            c.promoTresSaboresFora = promoTresForaAtualizadaPDV(promoTresForaRascunhoPDV || c.promoTresSaboresFora);
             c.convitePercentual = convPct / 100;
             Object.keys(cronometros.valores).forEach(function(k) { c[k] = cronometros.valores[k]; });
             atualizarRotulosCodigosBonusPDV();
@@ -19653,7 +19843,7 @@
     // ==========================================
     var CARDAPIO = [];
     var BORDAS = [];
-    var CONFIG = { precoTresSaboresGrande: 79.90, vozAtivo: true, vozTexto: 'Fazer pedido falando' };
+    var CONFIG = { precoTresSaboresGrande: 79.90, promocaoAtiva: true, promoTresSaboresFora: [], vozAtivo: true, vozTexto: 'Fazer pedido falando' };
     var ADICIONAIS = [
         { id: 'mussarela', nome: 'Mussarela', tipo: 'kg', precoKg: 99.90, icon: '🧀', min: 0, max: 1000, step: 50 },
         { id: 'calabresa', nome: 'Calabresa', tipo: 'kg', precoKg: 189.90, icon: '🍖', min: 0, max: 1000, step: 50 },
@@ -19699,6 +19889,7 @@
             };
         });
         try { CONFIG.precoTresSaboresGrande = getPrecoTresSabores(); } catch (e) {}
+        try { var cfgVozPDV = garantirSelo10Config(); CONFIG.promocaoAtiva = cfgVozPDV.promocaoAtiva !== false; CONFIG.promoTresSaboresFora = normalizarPromoTresForaPDV(cfgVozPDV.promoTresSaboresFora); } catch (e) {}
     }
     // Taxa pela quadra/área falada, nas taxas ativas do PDV.
     function vozPDVTaxaEndereco(endereco) {
@@ -20312,6 +20503,29 @@
         }
         return 1;
     }
+
+    // Sabor fora da promocao 3 Sabores (marcado no PDV): a voz
+    // recusa falando e sugere trocar. Fora da promocao (1 ou 2
+    // sabores, ou media) o mesmo sabor continua pedivel normal.
+    function vozPromoTresInvalida(tamanho, sabores) {
+        if (tamanho !== 'grande' || !sabores || sabores.length !== 3) return '';
+        var fora = sabores.filter(function (s) {
+            return typeof promoTresSaborFora === 'function' && promoTresSaborFora(s);
+        });
+        if (fora.length) {
+            var sugestoes = vozPizzasCardapio().filter(function (s) {
+                return vozItemAtivo(s) && !(typeof promoTresSaborFora === 'function' && promoTresSaborFora(s));
+            }).slice(0, 3).map(function (s) { return s.nome; }).join(', ');
+            return 'O sabor ' + fora.map(function (s) { return s.nome; }).join(', ') +
+                ' está fora da promoção Pizza Grande 3 Sabores, então não consigo colocar ele nessa promoção.' +
+                (sugestoes ? ' Temos por exemplo: ' + sugestoes + '.' : '') +
+                ' Troque esse sabor por outro participante, por favor. Se quiser esse sabor, ele continua no cardápio fora da promoção, pelo preço normal.';
+        }
+        if (typeof promoTresDisponivel === 'function' && !promoTresDisponivel()) {
+            return 'A promoção Pizza Grande 3 Sabores está indisponível no momento, porque tem menos de três sabores participantes. Escolha uma pizza de um ou dois sabores, por favor.';
+        }
+        return '';
+    }
     function vozPrecoPizza(tamanho, sabores) {
         if (tamanho === 'grande' && sabores.length === 3) {
             // Mesma regra do site: Grande 3 sabores = preço fixo.
@@ -20598,6 +20812,13 @@
                 resultado.erros.push('O sabor ' + desativado.nome + ' está indisponível hoje.' +
                     (sugestoes ? ' Temos por exemplo: ' + sugestoes + '.' : '') + ' Escolha outro sabor, por favor.');
                 return;
+            }
+            if (sabores.length === 3 && tamanho !== 'media') {
+                var erroPromoVoz = vozPromoTresInvalida('grande', sabores);
+                if (erroPromoVoz) {
+                    resultado.erros.push(erroPromoVoz);
+                    return;
+                }
             }
             var limite = tamanho === 'media' ? 2 : 3;
             if (tamanho && sabores.length > limite) {
@@ -21403,6 +21624,11 @@
         var p = voz.pendenteTamanho;
         voz.pendenteTamanho = null;
         var limite = tamanho === 'media' ? 2 : 3;
+        var erroPromoTam = vozPromoTresInvalida(tamanho, p.sabores);
+        if (erroPromoTam) {
+            vozEtapaPedido(erroPromoTam + ' Fale o pedido de novo, por favor.');
+            return;
+        }
         if (p.sabores.length > limite) {
             vozEtapaPedido('Na pizza ' + (tamanho === 'media' ? 'média' : 'grande') + ' cabem até ' + limite + ' sabores. Fale o pedido de novo, por favor.');
             return;
@@ -21675,6 +21901,11 @@
             var novos = dados.sabores.map(function (s) {
                 return vozNorm(s.nome) === vozNorm(acao.sai.nome) ? acao.entra : s;
             });
+            var erroPromoTroca = vozPromoTresInvalida(dados.tamanho || (novos.length === 3 ? 'grande' : ''), novos);
+            if (erroPromoTroca) {
+                vozDepoisEdicao(erroPromoTroca);
+                return;
+            }
             // Trocou para um sabor que já estava: vira inteira dele.
             var vistos = {};
             novos = novos.filter(function (s) {
@@ -21699,6 +21930,11 @@
                 vozFalar('Na pizza média cabem só dois sabores, e essa tem ' + d2.sabores.length + ': ' +
                     d2.sabores.map(function (s) { return s.nome; }).join(', ') +
                     '. Qual sabor você quer tirar? Pode falar o nome dele.', true);
+                return;
+            }
+            var erroPromoMudaTam = vozPromoTresInvalida(acao.tamanho, d2.sabores);
+            if (erroPromoMudaTam) {
+                vozDepoisEdicao(erroPromoMudaTam);
                 return;
             }
             vozSnapshotEdicao();
@@ -22655,6 +22891,11 @@
                 vozFalar('Por aqui consigo até ' + VOZ_LIMITE_QTD + ' pizzas no pedido. Para um pedido maior, fale com a gente no WhatsApp, na parte de eventos. Não adicionei essas, tá bom?', true);
                 return;
             }
+            var erroPromoDessas = vozPromoTresInvalida(ultimaPizza.tamanho, ultimaPizza.sabores);
+            if (erroPromoDessas) {
+                vozFalar(erroPromoDessas, true);
+                return;
+            }
             voz.pizzas.push({
                 qty: qtyDessas, tamanho: ultimaPizza.tamanho, sabores: ultimaPizza.sabores.slice(),
                 borda: ultimaPizza.borda, bordaDefinida: ultimaPizza.bordaDefinida, obs: ultimaPizza.obs
@@ -22732,6 +22973,20 @@
     // entrega, imprime uma vez se a MPT-II estiver conectada e a
     // venda entra no histórico/caixa como as outras. ----------
     window.vozFinalizar = function () {
+        var invalidaVoz = (voz.pizzas || []).map(function (p) {
+            return vozPromoTresInvalida(p.tamanho, p.sabores);
+        }).filter(Boolean)[0];
+        if (!invalidaVoz && typeof promoTresCarrinhoInvalido === 'function') {
+            var nomesCarrinhoVoz = promoTresCarrinhoInvalido();
+            if (nomesCarrinhoVoz.length) {
+                invalidaVoz = 'O sabor ' + nomesCarrinhoVoz.join(', ') +
+                    ' está fora da promoção Pizza Grande 3 Sabores. Troque esse sabor ou retire essa pizza para finalizar.';
+            }
+        }
+        if (invalidaVoz) {
+            vozEtapaMais(invalidaVoz + ' O resto do pedido ficou como estava.');
+            return;
+        }
         if (!voz.pizzas.length && !voz.bebidas.length &&
             !(typeof AppState !== 'undefined' && AppState.cart && AppState.cart.length)) {
             vozEtapaPedido('Ainda não tem nada na comanda. Pode falar o pedido.');
