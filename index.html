@@ -7604,7 +7604,7 @@
         @media (max-width:480px){.venda-hero{margin:10px 12px 12px}.venda-hero-conteudo{padding:118px 16px 16px}.venda-recuperacao{margin:0 12px 12px}}
     </style>
     <section class="venda-hero" id="vendaHero" aria-label="Oferta principal">
-        <img class="venda-hero-img" id="vendaHeroImg" src="imagens/foto-todas.jpg" alt="Pizza da Perfect Pizzaria saindo do forno">
+        <img class="venda-hero-img" id="vendaHeroImg" src="imagens/foto-todas.jpg" data-foto-original="imagens/foto-todas.jpg" data-foto-retry="1" onerror="fotoItemErro(this)" alt="Pizza da Perfect Pizzaria saindo do forno">
         <div class="venda-hero-conteudo">
             <span class="venda-hero-selo" id="vendaHeroSelo">🔥 Promoção do dia</span>
             <h2 id="vendaHeroTitulo">Pizza Grande 3 Sabores</h2>
@@ -8181,7 +8181,7 @@
                 <i class="fas fa-times"></i>
             </button>
             <div class="modal-image-container">
-                <img src="" alt="" class="modal-image" id="modalImage">
+                <img src="" alt="" class="modal-image" id="modalImage" onerror="fotoItemErro(this)">
             </div>
             <div class="modal-body">
                 <h2 class="modal-title" id="modalTitle"></h2>
@@ -9033,6 +9033,91 @@
     function fotoClienteGenerica(valor) {
         return /(^|\/)foto-todas\.jpg($|\?)/i.test(String(valor || ''));
     }
+
+    // Foto recem-enviada pode chegar ao site (Firebase) antes de o
+    // GitHub Pages publicar o arquivo: a URL responde 404 por
+    // alguns minutos. Antes, o onerror trocava pela generica/
+    // placeholder e nunca tentava de novo — cliente com o site
+    // aberto nao via a foto nem depois da publicacao (caso
+    // "Fran/Bacon", 13/12/2026; a barra do nome nao entra na URL,
+    // nao era a causa). Agora a generica e temporaria e a foto
+    // real e sondada de novo, com cache-bust, em intervalos
+    // crescentes ate ~10 min; quando carrega, troca sozinha, sem
+    // recarregar a pagina nem mexer no carrinho. Vale card do
+    // cardapio (lazy-load intacto: so sonda depois que a imagem
+    // entra na tela e falha), Mais Pedidas, hero, modal e
+    // miniaturas (carrinho/upsell). Sem loop infinito: no maximo
+    // 6 sondagens por imagem; reabrir/recarregar tenta de novo.
+    var FOTO_ITEM_RETRY_DELAYS = [10000, 30000, 60000, 120000, 180000, 240000];
+    var FOTO_ITEM_GENERICA = 'imagens/foto-todas.jpg';
+    var fotoItemUrlsConfirmadas = {};
+    function fotoItemUrlComCacheBust(url) {
+        var u = String(url || '');
+        return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'fotoRetry=' + Date.now();
+    }
+    function fotoItemPreparar(img, url) {
+        if (!img) return;
+        var original = String(url || '');
+        if (img._fotoItemOriginal !== original) {
+            img._fotoItemOriginal = original;
+            img._fotoItemTentativas = 0;
+            if (img._fotoItemTimer) { clearTimeout(img._fotoItemTimer); img._fotoItemTimer = null; }
+        }
+        if (original && img.dataset) img.dataset.fotoOriginal = original;
+    }
+    function fotoItemAgendarRetry(img) {
+        if (!img || img._fotoItemTimer) return;
+        var original = img._fotoItemOriginal || (img.dataset && img.dataset.fotoOriginal) || '';
+        if (!original || /^data:/i.test(original)) return;
+        if (fotoClienteGenerica(original) && !(img.dataset && img.dataset.fotoRetry === '1')) return;
+        var tentativa = img._fotoItemTentativas || 0;
+        if (tentativa >= FOTO_ITEM_RETRY_DELAYS.length) return;
+        img._fotoItemTimer = setTimeout(function () {
+            img._fotoItemTimer = null;
+            img._fotoItemTentativas = tentativa + 1;
+            if (img._fotoItemOriginal !== original) return;
+            if (typeof document !== 'undefined' && document.contains && !document.contains(img)) return;
+            var urlNova = fotoItemUrlComCacheBust(original);
+            var sonda = new Image();
+            sonda.onload = function () {
+                fotoItemUrlsConfirmadas[original] = urlNova;
+                if (img._fotoItemOriginal !== original) return;
+                if (typeof document !== 'undefined' && document.contains && !document.contains(img)) return;
+                img.style.display = '';
+                img.src = urlNova;
+            };
+            sonda.onerror = function () { fotoItemAgendarRetry(img); };
+            sonda.src = urlNova;
+        }, FOTO_ITEM_RETRY_DELAYS[tentativa]);
+    }
+    function fotoItemErro(img) {
+        if (!img) return;
+        var original = img._fotoItemOriginal || (img.dataset && (img.dataset.fotoOriginal || img.dataset.src)) || img.getAttribute('src') || '';
+        if (original && fotoItemUrlsConfirmadas[original]) {
+            img.style.display = '';
+            if (img.getAttribute('src') !== fotoItemUrlsConfirmadas[original]) img.src = fotoItemUrlsConfirmadas[original];
+            return;
+        }
+        if (!original || /via\.placeholder\.com/i.test(original)) {
+            if (!fotoClienteGenerica(img.getAttribute('src') || '')) img.src = FOTO_ITEM_GENERICA;
+            return;
+        }
+        fotoItemPreparar(img, original);
+        if (!fotoClienteGenerica(img.getAttribute('src') || '')) img.src = FOTO_ITEM_GENERICA;
+        img.style.display = '';
+        fotoItemAgendarRetry(img);
+    }
+    function fotoItemDefinir(img, url) {
+        if (!img) return;
+        fotoItemPreparar(img, url);
+        img.style.display = '';
+        img.src = fotoItemUrlsConfirmadas[String(url || '')] || url || FOTO_ITEM_GENERICA;
+    }
+    // Hero ja pode ter falhado antes deste script rodar.
+    try {
+        var _fotoHero = (typeof document !== 'undefined') ? document.getElementById('vendaHeroImg') : null;
+        if (_fotoHero && _fotoHero.complete && _fotoHero.naturalWidth === 0 && _fotoHero.getAttribute('src')) fotoItemErro(_fotoHero);
+    } catch (e) {}
     function mesclarFotosCardapioCliente(novos) {
         if (!Array.isArray(novos)) return novos;
         var atuais = {};
@@ -11506,8 +11591,8 @@
         
         card.innerHTML = `
             <div class="menu-item-image-container">
-                <img data-src="${item.imagem}" alt="${item.nome}" class="menu-item-image lazy-load" 
-                     onerror="this.src='https://via.placeholder.com/400x300/1a1a1a/ffffff?text=${encodeURIComponent(item.nome)}'">
+                <img data-src="${item.imagem}" data-foto-original="${item.imagem}" alt="${item.nome}" class="menu-item-image lazy-load" 
+                     onerror="fotoItemErro(this)">
                 ${item.destaque ? '<span class="menu-item-badge">⭐ Destaque</span>' : ''}
                 <button class="menu-item-favorite ${favorited ? 'active' : ''}" 
                         onclick="toggleFavorite(${item.id}, event)" 
@@ -11615,7 +11700,7 @@
         AppState.selectedBordaSimple = BORDAS[0];
         
         const modalImg = document.getElementById('modalImage');
-        modalImg.src = item.imagem;
+        fotoItemDefinir(modalImg, item.imagem);
         modalImg.alt = item.nome;
         
         document.getElementById('modalTitle').textContent = item.nome;
@@ -12614,8 +12699,8 @@
         }
         
         cartItem.innerHTML = `
-            <img src="${item.imagem}" alt="${item.nome}" class="cart-item-image" 
-                 onerror="this.src='https://via.placeholder.com/80x80/1a1a1a/ffffff?text=+'" loading="lazy">
+            <img src="${item.imagem}" data-foto-original="${item.imagem}" alt="${item.nome}" class="cart-item-image" 
+                 onerror="fotoItemErro(this)" loading="lazy">
             <div class="cart-item-details">
                 <div class="cart-item-title">${item.isMultiFlavors ? (item.isMontarPizza ? 'Pizza Personalizada' : 'Pizza Multi-Sabores') : (item.isPromo ? 'COMBO PROMOCIONAL' : item.nome)}</div>
                 ${flavorsHtml}
@@ -17314,7 +17399,7 @@ function closeLastOrdersModal() {
             card.setAttribute('role', 'button');
             card.setAttribute('tabindex', '0');
             card.innerHTML =
-                `<img src="${item.imagem}" alt="" loading="lazy" onerror="this.style.display='none'">` +
+                `<img src="${item.imagem}" data-foto-original="${item.imagem}" alt="" loading="lazy" onerror="fotoItemErro(this)">` +
                 `<div class="upsell-pizza-info">` +
                     `<div class="upsell-pizza-num">Pizza ${u.numero}</div>` +
                     `<div class="upsell-pizza-nome">${Utils.escapeHtml(nome)}</div>` +
@@ -24827,7 +24912,7 @@ function closeLastOrdersModal() {
             if (!campeas.length) { secao.style.display = 'none'; return; }
             secao.style.display = '';
             var assinatura = campeas.map(function (p) {
-                return p.id + ':' + p.precoGrande + ':' + vendaPrecoHtml(p.precoGrande, 'pizza');
+                return p.id + ':' + (p.imagem || '') + ':' + p.precoGrande + ':' + vendaPrecoHtml(p.precoGrande, 'pizza');
             }).join('|');
             if (assinatura === vendaAssinaturaCampeas) return;
             vendaAssinaturaCampeas = assinatura;
@@ -24835,8 +24920,8 @@ function closeLastOrdersModal() {
                 var nome = String(p.nome || '').replace(/</g, '&lt;');
                 var img = String(p.imagem || 'imagens/foto-todas.jpg').replace(/"/g, '');
                 return '<article class="venda-mp-card">' +
-                    '<div class="venda-mp-foto"><img src="' + img + '" alt="' + nome + '" loading="lazy" ' +
-                    'onerror="this.src=\'imagens/foto-todas.jpg\'">' +
+                    '<div class="venda-mp-foto"><img src="' + img + '" data-foto-original="' + img + '" alt="' + nome + '" loading="lazy" ' +
+                    'onerror="fotoItemErro(this)">' +
                     (idx === 0 ? '<span class="venda-mp-selo">⭐ Mais pedida</span>' : '') + '</div>' +
                     '<div class="venda-mp-corpo"><div class="venda-mp-nome">' + nome + '</div>' +
                     '<div class="venda-mp-preco">' + vendaPrecoHtml(p.precoGrande, 'pizza') +

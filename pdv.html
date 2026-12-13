@@ -6747,6 +6747,60 @@
             return caminho;
         }
 
+        // Foto nova: o arquivo vai ao GitHub na hora e o vinculo
+        // chega ao site ao vivo, mas o GitHub Pages pode levar
+        // alguns minutos para publicar a URL publica — nesse
+        // meio-tempo ela responde 404 e o site mostra a generica
+        // (tentando de novo sozinho). O aviso ao salvar e honesto
+        // sobre essa espera e a URL publica e verificada em
+        // segundo plano (intervalos crescentes, ~10 min), sem
+        // travar o salvar; quando responder 200, avisa que ja
+        // aparece. Se nao aparecer, avisa tambem — nada falha
+        // em silencio e a foto continua salva.
+        var fotoPublicaVerificando = {};
+        var FOTO_PUBLICA_DELAYS = [5000, 15000, 30000, 60000, 120000, 180000, 240000];
+        function fotoPublicaUrl(imagem) {
+            if (!imagem || /^data:/i.test(imagem)) return '';
+            return imagemSelo10Url(imagem);
+        }
+        function verificarFotoPublica(imagem, tentativa) {
+            var url = fotoPublicaUrl(imagem);
+            if (!url || fotoPublicaVerificando[url]) return;
+            tentativa = tentativa || 0;
+            if (tentativa >= FOTO_PUBLICA_DELAYS.length) {
+                showToast('A foto está salva, mas ainda não apareceu no site. Ela não se perdeu: o site tenta de novo sozinho e, ao reabrir, mostra a foto.', 'error');
+                return;
+            }
+            fotoPublicaVerificando[url] = true;
+            setTimeout(function () {
+                delete fotoPublicaVerificando[url];
+                var urlTeste = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'fotoCheck=' + Date.now();
+                var concluir = function (ok) {
+                    if (ok) showToast('Foto já aparece no site ✓');
+                    else verificarFotoPublica(imagem, tentativa + 1);
+                };
+                if (typeof fetch === 'function') {
+                    fetch(urlTeste, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+                        if (r && r.ok) concluir(true);
+                        else if (r && (r.status === 405 || r.status === 501)) {
+                            fetch(urlTeste, { cache: 'no-store' }).then(function (r2) { concluir(!!(r2 && r2.ok)); }).catch(function () { concluir(false); });
+                        } else concluir(false);
+                    }).catch(function () { concluir(false); });
+                } else {
+                    var sonda = new Image();
+                    sonda.onload = function () { concluir(true); };
+                    sonda.onerror = function () { concluir(false); };
+                    sonda.src = urlTeste;
+                }
+            }, FOTO_PUBLICA_DELAYS[tentativa]);
+        }
+        function avisarFotoSalva(imagem) {
+            if (!imagem) { showToast('Foto removida do cardápio e do site ✓'); return; }
+            if (/^data:/i.test(imagem)) { showToast('Foto salva ✓ O site atualiza ao vivo em segundos.'); return; }
+            showToast('Foto salva ✓ O site pode levar alguns minutos para mostrar (publicação do GitHub).');
+            verificarFotoPublica(imagem, 0);
+        }
+
         // ---- Proteção das fotos do cardápio ----
         // Causa do defeito (13/12/2026): ao recarregar, a mescla com
         // o cardapio.json publicado (reserva antiga, foto genérica)
@@ -17070,7 +17124,7 @@
             try { renderPromoTresForaConfigPDV(); } catch (e) {}
             try { balcaoRender(); } catch (e) {}
             closePizzaModal();
-            showToast(fotoPizzaMudou ? 'Foto salva no cardápio e no site ✓' : 'Pizza salva!');
+            if (fotoPizzaMudou) avisarFotoSalva(imagem); else showToast('Pizza salva!');
         }
 
         // Cria automaticamente uma Ficha Técnica vazia para uma pizza nova,
@@ -17214,7 +17268,7 @@
             renderBebidas();
             try { balcaoRender(); } catch (e) {}
             closeBebidaModal();
-            showToast(fotoBebidaMudou ? 'Foto salva no cardápio e no site ✓' : 'Bebida salva!');
+            if (fotoBebidaMudou) avisarFotoSalva(imagem); else showToast('Bebida salva!');
         }
 
         function deleteBebida(id) {
