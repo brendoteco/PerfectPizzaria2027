@@ -5369,29 +5369,35 @@
 
         .last-orders-btn {
             position: fixed;
-            bottom: calc(190px + var(--safe-bottom));
-            right: calc(20px + var(--safe-right));
-            height: 52px;
-            padding: 0 18px;
-            border-radius: 26px;
+            bottom: calc(98px + var(--safe-bottom));
+            left: calc(24px + var(--safe-left));
+            width: 60px;
+            height: 60px;
+            padding: 0;
+            border-radius: 50%;
             background: linear-gradient(135deg, #9B59B6 0%, #8E44AD 100%);
             display: flex;
-            flex-direction: row;
             align-items: center;
             justify-content: center;
-            gap: 8px;
             color: white;
-            font-weight: 800;
-            font-size: 14px;
-            white-space: nowrap;
+            font-size: 28px;
+            line-height: 1;
             cursor: pointer;
             z-index: 998;
             box-shadow: 0 8px 25px rgba(155, 89, 182, 0.5), 0 0 0 3px rgba(155, 89, 182, 0.2);
             transition: var(--transition);
-            text-decoration: none;
             touch-action: manipulation;
             animation: pulse-purple 2s infinite;
             border: 2px solid white;
+        }
+
+        .last-orders-btn .last-orders-label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
         }
 
         @keyframes pulse-purple {
@@ -5403,9 +5409,9 @@
             transform: scale(1.1);
         }
 
-        .last-orders-btn i {
-            font-size: 18px;
-            margin-bottom: 0;
+        .last-orders-btn .last-orders-icon {
+            font-size: 28px;
+            line-height: 1;
         }
 
         .last-orders-btn .order-count {
@@ -7185,11 +7191,11 @@
     <!-- ==========================================
          BOTÃO DE ÚLTIMOS PEDIDOS - NOVO
          ========================================== -->
-    <div class="last-orders-btn" id="lastOrdersBtn" onclick="openLastOrdersModal()" style="display: none;">
-        <i class="fas fa-history"></i>
-        <span>Pedir novamente</span>
+    <button type="button" class="last-orders-btn" id="lastOrdersBtn" onclick="openLastOrdersModal()" style="display: none;" aria-label="Pedir novamente" title="Pedir novamente">
+        <span class="last-orders-icon" aria-hidden="true">🔁</span>
+        <span class="last-orders-label">Pedir novamente</span>
         <span class="order-count" id="lastOrdersCount" style="display: none;">0</span>
-    </div>
+    </button>
 
     <!-- ==========================================
          MODAL DE ÚLTIMOS PEDIDOS - NOVO
@@ -8533,7 +8539,7 @@
         conviteAtivo: true,
         convitePercentual: 0.30,
         vozAtivo: true, // Pedido por voz (autoatendimento) — PDV > Config > Promoções
-        botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, guarana:{lado:'esquerda',ordem:1}, pizza:{lado:'esquerda',ordem:2}, microfone:{lado:'esquerda',ordem:3}, promo:{lado:'esquerda',ordem:4} }, // padrão: todos à esquerda
+        botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, novamente:{lado:'esquerda',ordem:1}, guarana:{lado:'esquerda',ordem:2}, pizza:{lado:'esquerda',ordem:3}, microfone:{lado:'esquerda',ordem:4}, promo:{lado:'esquerda',ordem:5} }, // padrão: todos à esquerda
         vozTexto: "Peça falando! Toque no microfone e diga seu pedido",
         // Configuração do Programa de Fidelidade (ATIVE/DESATIVE AQUI)
         fidelidadeAtiva: true, // << ALTERE PARA false PARA DESATIVAR
@@ -15716,6 +15722,7 @@ function initLastOrders() {
             btn.style.display = 'none';
             badge.style.display = 'none';
         }
+        if (typeof aplicarBotoesFlutuantes === 'function') aplicarBotoesFlutuantes();
     }
 
     function saveOrderToHistory() {
@@ -15884,6 +15891,9 @@ function initLastOrders() {
     }
 
     function addLastOrderToCart(orderId) {
+        const agoraRepetir = Date.now();
+        if (window._repetirPedidoTrava && window._repetirPedidoTrava.id === orderId && agoraRepetir - window._repetirPedidoTrava.quando < 1500) return;
+        window._repetirPedidoTrava = { id: orderId, quando: agoraRepetir };
         const savedOrders = localStorage.getItem('pizzaria_last_orders');
         if (!savedOrders) return;
 
@@ -15898,6 +15908,7 @@ function initLastOrders() {
 
             let itensAdicionados = 0;
             let itensAtualizados = 0;
+            let itensIndisponiveis = 0;
 
             // Pedido repetido do histórico NUNCA herda brinde de cliente novo
             window._ncClienteNovo = false;
@@ -15916,6 +15927,14 @@ function initLastOrders() {
                 // SINCRONIZAR PIZZAS MULTI-SABORES (2 ou 3 sabores)
                 // ==========================================
                 if (item.isMultiFlavors && item.flavorIds && item.flavorIds.length > 0) {
+                    const saborIndisponivel = item.flavorIds.some(flavorId => {
+                        const saborAtual = CARDAPIO.find(ci => ci.id === flavorId);
+                        return !saborAtual || saborAtual.ativo === false || saborAtual.ativa === false;
+                    });
+                    if (saborIndisponivel) {
+                        itensIndisponiveis++;
+                        return;
+                    }
                     let precoAtualizado = 0;
 
                     // Se for pizza de 3 sabores grande com preço fixo
@@ -16020,6 +16039,11 @@ function initLastOrders() {
                     }
                 }
 
+                if (!item.isPromo && (!cardapioItem || cardapioItem.ativo === false || cardapioItem.ativa === false)) {
+                    itensIndisponiveis++;
+                    return;
+                }
+
                 // Criar novo item com dados atualizados
                 const newItem = { 
                     ...item, 
@@ -16080,6 +16104,11 @@ function initLastOrders() {
                 itensAdicionados++;
             });
 
+            if (itensAdicionados === 0) {
+                showToast('⚠️ Os itens desse pedido não estão mais disponíveis no cardápio.', 'error');
+                return;
+            }
+
             saveCart();
             renderCart();
             closeLastOrdersModal();
@@ -16092,6 +16121,9 @@ function initLastOrders() {
             let msg = `🛒 ${itensAdicionados} item(s) do pedido anterior adicionado(s)!`;
             if (itensAtualizados > 0) {
                 msg += ` (${itensAtualizados} com preço atualizado)`;
+            }
+            if (itensIndisponiveis > 0) {
+                msg += ` ⚠️ ${itensIndisponiveis} item(ns) fora do cardápio não entrou(aram).`;
             }
             showToast(msg);
 
@@ -24296,16 +24328,18 @@ function closeLastOrdersModal() {
 <style>
     /* Padrão inicial (antes da config chegar): todos à esquerda. */
     .whatsapp-float{left:calc(24px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(24px + var(--safe-bottom,0px))!important}
-    #cronoFloatBtn{left:calc(26px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(98px + var(--safe-bottom,0px))!important}
-    #pzFloatBtn{left:calc(26px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(180px + var(--safe-bottom,0px))!important}
-    #vozBotaoFlutuante{left:calc(24px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(262px + var(--safe-bottom,0px))!important}
-    #promoFloatBall{left:calc(20px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(336px + var(--safe-bottom,0px))!important}
+    #lastOrdersBtn{left:calc(24px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(98px + var(--safe-bottom,0px))!important}
+    #cronoFloatBtn{left:calc(26px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(172px + var(--safe-bottom,0px))!important}
+    #pzFloatBtn{left:calc(26px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(254px + var(--safe-bottom,0px))!important}
+    #vozBotaoFlutuante{left:calc(24px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(336px + var(--safe-bottom,0px))!important}
+    #promoFloatBall{left:calc(20px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(410px + var(--safe-bottom,0px))!important}
 </style>
 <script>
 (function () {
     'use strict';
     var BOTOES_FLUTUANTES = [
         { id: 'whatsapp', rotulo: 'WhatsApp', seletor: '.whatsapp-float', largura: 60, altura: 60 },
+        { id: 'novamente', rotulo: 'Pedir novamente', seletor: '#lastOrdersBtn', largura: 60, altura: 60 },
         { id: 'guarana', rotulo: 'Jogo do Guaraná', seletor: '#cronoFloatBtn', largura: 68, altura: 68 },
         { id: 'pizza', rotulo: 'Jogo da Pizza', seletor: '#pzFloatBtn', largura: 68, altura: 68 },
         { id: 'microfone', rotulo: 'Microfone', seletor: '#vozBotaoFlutuante', largura: 60, altura: 60 },
@@ -24331,6 +24365,14 @@ function closeLastOrdersModal() {
             ordem = Math.max(0, Math.min(20, Math.round(ordem)));
             saida[b.id] = { lado: lado, ordem: ordem };
         });
+        // Config antiga (antes do Pedir novamente): entra logo acima do
+        // WhatsApp e empurra os demais uma posição, sem empatar ordem.
+        if (!dados.novamente) {
+            BOTOES_FLUTUANTES.forEach(function (b) {
+                if (b.id !== 'novamente' && saida[b.id].ordem >= 1) saida[b.id].ordem += 1;
+            });
+            saida.novamente = { lado: 'esquerda', ordem: 1 };
+        }
         return saida;
     }
     // Cálculo puro (testável): ordem menor = mais embaixo na coluna.
