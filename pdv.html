@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-14a-horario-agendado -->
+<!-- PDV-VERSAO: 2026-12-14b-simulador-cupom -->
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -5721,7 +5721,16 @@
                     </div>
                     <div class="input-group">
                         <label>Desconto do cupom (%)</label>
-                        <input type="text" class="input-field" id="cfgSelo10CupomDesconto" inputmode="decimal" placeholder="Ex: 10">
+                        <input type="text" class="input-field" id="cfgSelo10CupomDesconto" inputmode="decimal" placeholder="Ex: 10" oninput="renderSimuladorCupomPDV(true)">
+                    </div>
+                    <div style="border:2px solid var(--warning,#F39C12);border-radius:12px;padding:14px;margin:14px 0;background:rgba(243,156,18,0.06);">
+                        <strong style="font-size:15px;">🧮 Quanto o cupom tira do seu lucro?</strong>
+                        <p style="color:var(--text-muted);font-size:12px;margin:6px 0;">Simulação com o custo real das fichas técnicas (Custos &gt; Fichas de Pizza). O cupom desconta dos <b>itens do pedido</b> (pizzas, bebidas e borda) — a taxa de entrega não entra. Aqui é por pizza, para você ver o lucro que sobra de verdade. Não ativa o cupom sozinho.</p>
+                        <div class="input-group" style="max-width:220px;">
+                            <label>Simular cupom de (%)</label>
+                            <input type="text" class="input-field" id="simCupomPct" inputmode="decimal" placeholder="Ex: 10" oninput="renderSimuladorCupomPDV()">
+                        </div>
+                        <div id="simCupomResultado" style="font-size:13px;">Abra esta aba para calcular.</div>
                     </div>
                     <button class="btn-primary" onclick="salvarConfigSelo10()">
                         <i class="fas fa-save"></i> Salvar Promoções
@@ -9934,7 +9943,7 @@
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-14a-horario-agendado';
+        var PDV_VERSAO_ATUAL = '2026-12-14b-simulador-cupom';
         var motoboyPresencaAtual = null;
         var motoboyPresencasMapa = {};
         var motoboyPresencaPrimeira = true;
@@ -12210,7 +12219,7 @@
             if (tabName === 'bebidas') renderBebidasConfig();
             if (tabName === 'bordas') renderBordasConfig();
             if (tabName === 'financeiro') loadFinanceData();
-            if (tabName === 'promocoes') { preencherConfigSelo10(); try { carregarCreditosConvitePDV(false); } catch (e) {} }
+            if (tabName === 'promocoes') { preencherConfigSelo10(); try { renderSimuladorCupomPDV(true); } catch (e) {} try { carregarCreditosConvitePDV(false); } catch (e) {} }
             if (tabName === 'visitas') { try { carregarEstatisticasVisitasPDV(); } catch (e) {} }
             if (tabName === 'balcao') { try { balcaoRender(); } catch (e) {} }
             if (tabName === 'seguranca' || tabName === 'taxas') { try { renderMotoboysConfig(); } catch (e) {} }
@@ -19158,12 +19167,113 @@
             `;
         }
 
+
+        // ---- Simulador do cupom: quanto sai do lucro (pedido do Bruno 14/12/2026) ----
+        function simCupomCalcular(preco, custo, pct) {
+            preco = Number(preco) || 0; pct = Number(pct) || 0;
+            var desconto = Math.round(preco * pct) / 100;
+            var precoCom = Math.round((preco - desconto) * 100) / 100;
+            var temCusto = custo !== null && custo !== undefined && isFinite(Number(custo)) && Number(custo) > 0;
+            var lucroSem = temCusto ? preco - Number(custo) : null;
+            var lucroCom = temCusto ? precoCom - Number(custo) : null;
+            return {
+                preco: preco, desconto: desconto, precoCom: precoCom,
+                custo: temCusto ? Number(custo) : null,
+                lucroSem: lucroSem, lucroCom: lucroCom,
+                margemCom: (temCusto && precoCom > 0) ? (lucroCom / precoCom * 100) : null,
+                equilibrioExtraPct: (temCusto && lucroCom > 0) ? (desconto / lucroCom * 100) : null
+            };
+        }
+
+        function simCupomPctAtual(sincronizar) {
+            var cfgEl = document.getElementById('cfgSelo10CupomDesconto') || document.getElementById('cfgSuper10CupomDesconto');
+            var simEl = document.getElementById('simCupomPct');
+            var cfgVal = cfgEl ? parseFloat(String(cfgEl.value).replace(',', '.')) : NaN;
+            if (sincronizar && simEl && isFinite(cfgVal) && cfgVal > 0) simEl.value = String(cfgVal).replace('.', ',');
+            var v = simEl ? parseFloat(String(simEl.value).replace(',', '.')) : NaN;
+            if (!isFinite(v) || v < 0) v = (isFinite(cfgVal) && cfgVal > 0) ? cfgVal : 10;
+            if (v > 90) v = 90;
+            return v;
+        }
+
+        function renderSimuladorCupomPDV(sincronizarPct) {
+            var box = document.getElementById('simCupomResultado');
+            if (!box) return;
+            try {
+                var pct = simCupomPctAtual(!!sincronizarPct);
+                var esc = function(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+                var pizzas = (state.CARDAPIO || []).filter(function(p) { return p.categoria !== 'bebidas' && itemAtivo(p) && Number(p.precoGrande || p.preco) > 0; });
+                var linhas = [], somaDesc = 0, somaSem = 0, somaCom = 0, comCusto = 0, semCusto = 0, vermelhas = 0;
+                pizzas.forEach(function(p) {
+                    var ficha = (typeof fichaDaPizza === 'function') ? fichaDaPizza(p) : null;
+                    var custo = (ficha && ficha.itens && ficha.itens.length)
+                        ? ficha.itens.reduce(function(s, it) { return s + calcItemCustoNum(it); }, 0) : null;
+                    if (!(custo > 0)) custo = null;
+                    [['Grande', Number(p.precoGrande || p.preco)], ['Média', Number(p.preco)]].forEach(function(tam) {
+                        if (!(tam[1] > 0)) return;
+                        var r = simCupomCalcular(tam[1], custo, pct);
+                        if (tam[0] === 'Grande') {
+                            somaDesc += r.desconto;
+                            if (r.custo !== null) { comCusto++; somaSem += r.lucroSem; somaCom += r.lucroCom; if (r.lucroCom <= 0) vermelhas++; }
+                            else semCusto++;
+                        }
+                        var cor = (r.lucroCom !== null && r.lucroCom <= 0) ? '#E74C3C' : 'inherit';
+                        linhas.push('<tr' + (r.lucroCom !== null && r.lucroCom <= 0 ? ' style="background:rgba(231,76,60,0.12);"' : '') + '>'
+                            + '<td style="padding:6px;font-weight:600;">' + esc(p.nome) + ' <span style="color:var(--text-muted);font-weight:400;">' + tam[0] + '</span></td>'
+                            + '<td style="padding:6px;text-align:right;">' + formatMoney(r.preco) + '</td>'
+                            + '<td style="padding:6px;text-align:right;">' + formatMoney(r.precoCom) + '</td>'
+                            + '<td style="padding:6px;text-align:right;color:#E74C3C;font-weight:700;">-' + formatMoney(r.desconto) + '</td>'
+                            + (r.custo === null
+                                ? '<td colspan="4" style="padding:6px;text-align:center;color:var(--warning,#F39C12);">sem custo cadastrado na ficha</td>'
+                                : '<td style="padding:6px;text-align:right;">' + formatMoney(r.custo) + '</td>'
+                                + '<td style="padding:6px;text-align:right;">' + formatMoney(r.lucroSem) + '</td>'
+                                + '<td style="padding:6px;text-align:right;font-weight:800;color:' + cor + ';">' + formatMoney(r.lucroCom) + '</td>'
+                                + '<td style="padding:6px;text-align:right;color:' + cor + ';">' + r.margemCom.toFixed(1).replace('.', ',') + '%</td>')
+                            + '</tr>');
+                    });
+                });
+                var n = pizzas.length || 1;
+                var descMedio = somaDesc / n;
+                var html = '<div style="background:var(--surface-light);border-radius:10px;padding:12px;margin-bottom:10px;line-height:1.55;">'
+                    + '🎟️ Cupom de <b>' + String(pct).replace('.', ',') + '%</b> tira em média <b style="color:#E74C3C;">' + formatMoney(descMedio) + ' por pizza Grande</b> do seu bolso.';
+                if (comCusto > 0) {
+                    var lucroSemMedio = somaSem / comCusto, lucroComMedio = somaCom / comCusto;
+                    html += '<br>💰 Lucro médio da Grande: <b>' + formatMoney(lucroSemMedio) + '</b> sem cupom → <b>' + formatMoney(lucroComMedio) + '</b> com cupom.';
+                    if (lucroComMedio > 0) {
+                        var extraPct = descMedio / lucroComMedio * 100;
+                        html += '<br>⚖️ Para compensar, precisa vender <b>' + extraPct.toFixed(1).replace('.', ',') + '% a mais</b> de pizzas (ex.: onde vendia 10, precisa vender ' + (10 + Math.ceil(10 * descMedio / lucroComMedio)) + '). Se não vender a mais, o cupom só come lucro.';
+                    } else {
+                        html += '<br><b style="color:#E74C3C;">🚨 Com esse cupom o lucro médio fica zero ou negativo — vender mais não compensa.</b>';
+                    }
+                    if (vermelhas > 0) html += '<br><b style="color:#E74C3C;">🚨 ' + vermelhas + ' pizza(s) Grande ficam sem lucro ou no prejuízo com esse cupom (linhas vermelhas).</b>';
+                }
+                if (semCusto > 0) html += '<br>⚠️ ' + semCusto + ' pizza(s) sem custo cadastrado na ficha — cadastre em Custos &gt; Fichas de Pizza para o lucro aparecer (não inventei número).';
+                var bebidas = (state.CARDAPIO || []).filter(function(p) { return p.categoria === 'bebidas' && itemAtivo(p) && Number(p.preco) > 0; });
+                if (bebidas.length) {
+                    var descBeb = bebidas.reduce(function(s, p) { return s + Number(p.preco) * pct / 100; }, 0) / bebidas.length;
+                    html += '<br>🥤 Bebida e borda também entram no desconto do cupom (sem custo cadastrado aqui): bebida tira em média <b style="color:#E74C3C;">-' + formatMoney(descBeb) + '</b> por unidade.';
+                }
+                html += '<br><span style="color:var(--text-muted);font-size:11px;">Custo é o da ficha técnica (ingredientes + lenha + embalagem, igual ao painel Custo &amp; Lucro); Média usa o mesmo custo da ficha. Custos fixos do mês não estão nesta conta por pizza.</span></div>';
+                html += '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;">'
+                    + '<thead><tr style="background:var(--surface-light);">'
+                    + '<th style="padding:6px;text-align:left;">PIZZA</th><th style="padding:6px;text-align:right;">PREÇO</th>'
+                    + '<th style="padding:6px;text-align:right;">COM CUPOM</th><th style="padding:6px;text-align:right;">SAI DO BOLSO</th>'
+                    + '<th style="padding:6px;text-align:right;">CUSTO</th><th style="padding:6px;text-align:right;">LUCRO SEM</th>'
+                    + '<th style="padding:6px;text-align:right;">LUCRO COM</th><th style="padding:6px;text-align:right;">MARGEM</th></tr></thead>'
+                    + '<tbody>' + linhas.join('') + '</tbody></table></div>';
+                box.innerHTML = html;
+            } catch (e) {
+                box.innerHTML = 'Não consegui calcular agora — confira as fichas em Custos e tente de novo.';
+            }
+        }
+
         function atualizarFicha(fi) {
             const ingEl = document.getElementById('ficha-ings-' + fi);
             const custoEl = document.getElementById('ficha-custo-' + fi);
             if (ingEl) ingEl.innerHTML = renderFichaItens(fi);
             if (custoEl) custoEl.innerHTML = calcFichaCusto(fi);
             renderPainelCustoLucro();
+            try { renderSimuladorCupomPDV(); } catch (e) {}
             // Auto-save: garante que ingrediente/quantidade da ficha não se percam
             // ao atualizar a página, mesmo sem clicar no botão "Salvar Fichas".
             salvarCustosState();
