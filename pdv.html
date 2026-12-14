@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- PDV-VERSAO: 2026-12-13c-comandas-sync -->
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -9849,8 +9850,11 @@
         var MOTOBOY_SENHA_HASH_PADRAO = '9d4e09940a9063030a589856ddde1a3e25f59b3fe9b447063e2b408ba628a1f5';
         var comandasSync = {
             pronto: false, iniciou: false, aplicando: false,
-            snapshot: {}, lapides: {}, timerVigiar: null, avisoEm: 0
+            snapshot: {}, lapides: {}, timerVigiar: null, avisoEm: 0,
+            ouvindo: false, erro: false, iniciouEm: 0, ultimoOkEm: 0,
+            timerReconectar: null, ref: null, versaoChecadaEm: 0
         };
+        var PDV_VERSAO_ATUAL = '2026-12-13c-comandas-sync';
         var motoboyPresencaAtual = null;
         var motoboyPresencasMapa = {};
         var motoboyPresencaPrimeira = true;
@@ -9880,21 +9884,36 @@
         function comandasSyncFilaGravar(fila) {
             try { localStorage.setItem(comandasSyncFilaChave(), JSON.stringify(fila || {})); } catch (e) {}
         }
-        function comandasSyncAvisarPendente() {
-            var agora = Date.now();
+        // Banner de status: sincronização de comandas NUNCA falha em
+        // silêncio — fila pendente, ouvinte caído ou conexão que não
+        // completa em 8s mostram o aviso até resolver.
+        function comandasSyncAtualizarBanner() {
             var banner = null;
             try { banner = document.getElementById('comandasSyncAviso'); } catch (e) {}
-            if (banner) banner.style.display = 'block';
+            if (!banner) return;
+            var fila = 0;
+            try { fila = Object.keys(comandasSyncFilaLer()).length; } catch (e) {}
+            var semConexao = (!comandasSync.pronto && comandasSync.iniciouEm &&
+                (Date.now() - comandasSync.iniciouEm > 8000)) ||
+                (comandasSync.erro && (Date.now() - (comandasSync.ultimoOkEm || 0) > 90000));
+            if (fila) {
+                banner.textContent = '⚠️ Comanda ainda não sincronizou com os outros celulares (sem internet?). Ela vai sozinha quando a internet voltar.';
+                banner.style.display = 'block';
+            } else if (semConexao) {
+                banner.textContent = '⚠️ Comandas entre celulares ainda não conectou neste aparelho — tentando de novo sozinho. Se continuar, feche e abra o PDV.';
+                banner.style.display = 'block';
+            } else {
+                banner.style.display = 'none';
+            }
+        }
+        function comandasSyncAvisarPendente() {
+            var agora = Date.now();
+            comandasSyncAtualizarBanner();
             if (agora - comandasSync.avisoEm < 60000) return;
             comandasSync.avisoEm = agora;
             try { showToast('⚠️ Comanda salva neste celular, mas ainda NÃO sincronizou com os outros (sem internet?). Vai sozinha quando a internet voltar.', 'error'); } catch (e) {}
         }
-        function comandasSyncEsconderAviso() {
-            try {
-                var banner = document.getElementById('comandasSyncAviso');
-                if (banner && !Object.keys(comandasSyncFilaLer()).length) banner.style.display = 'none';
-            } catch (e) {}
-        }
+        function comandasSyncEsconderAviso() { comandasSyncAtualizarBanner(); }
         function comandasSyncEnviar(chave, registro) {
             var fila = comandasSyncFilaLer();
             fila[chave] = registro;
@@ -9923,7 +9942,7 @@
         // criar, editar, imprimir, status do motoboy, finalizar,
         // excluir) e sobe o que mudou; o que sumiu vira lápide.
         function comandasSyncVigiar() {
-            if (!comandasSync.pronto || comandasSync.aplicando) return;
+            if (!comandasSync.pronto || comandasSync.aplicando) { comandasSyncAtualizarBanner(); return; }
             var vistas = {};
             (state.comandas || []).forEach(function(c) {
                 var chave = comandasSyncChave(c);
@@ -9964,7 +9983,7 @@
             var mudou = false;
             comandasSync.aplicando = true;
             try {
-                Object.keys(nuvem).forEach(function(chave) {
+                Object.keys(nuvem).forEach(function(chave) { try {
                     var reg = nuvem[chave];
                     if (!reg || typeof reg !== 'object') return;
                     // Poda de lápides velhas (7 dias): some da nuvem.
@@ -10023,7 +10042,7 @@
                     } else if (!comandasSync.snapshot[chave]) {
                         comandasSync.snapshot[chave] = { hash: comandasSyncHashComanda(local), em: local.atualizadoEm || reg.em || 0 };
                     }
-                });
+                } catch (eItem) { console.warn('[comandasSync] Item ignorado:', chave, eItem); } });
                 if (primeira) {
                     // Migração: comanda aberta que já existia neste
                     // aparelho e não está na nuvem sobe (sem duplicar:
@@ -10045,29 +10064,115 @@
                 try { atualizarDashCustos(); } catch (e) {}
                 try { renderMotoboy(); } catch (e) {}
             }
+            comandasSync.ultimoOkEm = Date.now();
             comandasSyncVigiar();
+            comandasSyncAtualizarBanner();
         }
-        function iniciarComandasSync() {
-            if (comandasSync.iniciou) return;
-            comandasSync.iniciou = true;
+        function comandasSyncAgendarReconectar(ms) {
+            if (comandasSync.timerReconectar) return;
+            comandasSync.timerReconectar = setTimeout(function() {
+                comandasSync.timerReconectar = null;
+                comandasSync.ouvindo = false;
+                iniciarComandasSync();
+            }, ms || 10000);
+        }
+        // Reconciliação: relê a nuvem de tempos em tempos e ao voltar
+        // para a aba — se o ouvinte ao vivo morreu em silêncio (aba em
+        // segundo plano, rede trocou), as comandas chegam mesmo assim.
+        function comandasSyncReconciliar() {
             var db = null;
             try { db = firebaseAppPDV(); } catch (e) { db = null; }
-            if (!db) return;
-            var primeira = true;
-            db.ref(comandasSyncNo()).on('value', function(snap) {
-                comandasSyncProcessarRemoto(snap.val() || {}, primeira);
-                primeira = false;
+            if (!db) { comandasSync.erro = true; comandasSyncAtualizarBanner(); comandasSyncAgendarReconectar(5000); return; }
+            db.ref(comandasSyncNo()).once('value').then(function(snap) {
+                comandasSyncProcessarRemoto(snap.val() || {}, !comandasSync.pronto);
                 comandasSync.pronto = true;
+                comandasSync.erro = false;
+                comandasSync.ultimoOkEm = Date.now();
                 comandasSyncDescarregarFila();
                 comandasSyncVigiar();
-            }, function(err) {
-                console.warn('[comandasSync] Ouvinte cancelado:', err);
-                try { showToast('⚠️ Comandas entre celulares indisponíveis agora (permissão/rede). Elas ficam neste celular até voltar.', 'error'); } catch (e) {}
+                comandasSyncAtualizarBanner();
+                if (!comandasSync.ouvindo) iniciarComandasSync();
+            }).catch(function(err) {
+                console.warn('[comandasSync] Reconciliação falhou:', err);
+                comandasSync.erro = true;
+                comandasSyncAtualizarBanner();
+                comandasSyncAgendarReconectar(10000);
             });
+        }
+        // Auto-atualização: aba antiga aberta há dias não recebe as
+        // correções (foi assim que comanda manual não apareceu no
+        // outro celular). Se a versão publicada mudou, recarrega uma
+        // vez — comandas estão salvas neste aparelho e na nuvem.
+        // Não recarrega com pedido em andamento nem digitando.
+        function comandasSyncVerificarVersao() {
+            if (!window.fetch || document.hidden) return;
+            if (Date.now() - comandasSync.versaoChecadaEm < 5 * 60 * 1000) return;
+            comandasSync.versaoChecadaEm = Date.now();
+            fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-2047' } })
+                .then(function(r) { return r.text(); })
+                .then(function(t) {
+                    var m = t.match(/PDV-VERSAO:\s*([A-Za-z0-9._-]+)/);
+                    if (!m || m[1] === PDV_VERSAO_ATUAL) return;
+                    try { if (sessionStorage.getItem('pp_pdv_versao_tentou') === m[1]) return; } catch (e) {}
+                    if (state.pedidoEmAndamento && state.pedidoEmAndamento.ativo) return;
+                    var el = document.activeElement;
+                    if (el && /input|textarea|select/i.test(el.tagName || '')) return;
+                    try { sessionStorage.setItem('pp_pdv_versao_tentou', m[1]); } catch (e) {}
+                    try { saveData(); } catch (e) {}
+                    try { showToast('🔄 Atualizando o PDV para a versão nova…'); } catch (e) {}
+                    setTimeout(function() { location.reload(); }, 800);
+                }).catch(function() {});
+        }
+        function iniciarComandasSync() {
+            if (!comandasSync.iniciouEm) comandasSync.iniciouEm = Date.now();
+            if (!comandasSync.ouvindo) {
+                var db = null;
+                try { db = firebaseAppPDV(); } catch (e) { db = null; }
+                if (!db) {
+                    // Antes: desistia para sempre em silêncio. Agora
+                    // avisa no banner e tenta de novo sozinho.
+                    comandasSync.erro = true;
+                    comandasSyncAtualizarBanner();
+                    comandasSyncAgendarReconectar(5000);
+                } else {
+                    comandasSync.ouvindo = true;
+                    var primeira = !comandasSync.pronto;
+                    try { if (comandasSync.ref) comandasSync.ref.off('value'); } catch (e) {}
+                    comandasSync.ref = db.ref(comandasSyncNo());
+                    comandasSync.ref.on('value', function(snap) {
+                        try { comandasSyncProcessarRemoto(snap.val() || {}, primeira); }
+                        catch (e) { console.warn('[comandasSync] Falha ao aplicar comandas:', e); }
+                        primeira = false;
+                        comandasSync.pronto = true;
+                        comandasSync.erro = false;
+                        comandasSync.ultimoOkEm = Date.now();
+                        comandasSyncDescarregarFila();
+                        comandasSyncVigiar();
+                        comandasSyncAtualizarBanner();
+                    }, function(err) {
+                        console.warn('[comandasSync] Ouvinte cancelado:', err);
+                        comandasSync.ouvindo = false;
+                        comandasSync.pronto = false;
+                        comandasSync.erro = true;
+                        comandasSyncAtualizarBanner();
+                        try { showToast('⚠️ Comandas entre celulares indisponíveis agora (permissão/rede). Tentando reconectar sozinho…', 'error'); } catch (e) {}
+                        comandasSyncAgendarReconectar(10000);
+                    });
+                }
+            }
+            if (comandasSync.iniciou) { comandasSyncAtualizarBanner(); return; }
+            comandasSync.iniciou = true;
             setInterval(comandasSyncVigiar, 1500);
             setInterval(comandasSyncDescarregarFila, 30000);
-            try { window.addEventListener('online', comandasSyncDescarregarFila); } catch (e) {}
+            setInterval(comandasSyncReconciliar, 30000);
+            setInterval(comandasSyncVerificarVersao, 15 * 60 * 1000);
+            setTimeout(comandasSyncVerificarVersao, 90000);
+            try { window.addEventListener('online', function() { comandasSyncDescarregarFila(); comandasSyncReconciliar(); }); } catch (e) {}
+            try { document.addEventListener('visibilitychange', function() {
+                if (!document.hidden) { comandasSyncReconciliar(); comandasSyncVerificarVersao(); }
+            }); } catch (e) {}
             if (Object.keys(comandasSyncFilaLer()).length) comandasSyncAvisarPendente();
+            comandasSyncAtualizarBanner();
         }
         // Impressão automática reivindicada: só um celular imprime.
         // Sem rede/sem banco, imprime local (não trava a cozinha).
