@@ -5365,6 +5365,8 @@
         .pix-qr img, .pix-qr canvas, .pix-qr table { max-width: 170px; max-height: 170px; }
         .pix-chave { font-size: 13px; color: var(--text-muted, #ccc); word-break: break-all; margin: 0 0 10px; }
         .pix-copiar-btn { background: #27ae60; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-weight: 700; font-size: 14px; cursor: pointer; }
+        .pix-copiar-codigo-btn { display: block; width: 100%; margin: 0 0 8px; padding: 12px 18px; font-size: 15px; }
+        .pix-copiar-chave-btn { background: transparent; color: #27ae60; border: 1px solid #27ae60; }
         .pix-obs { font-size: 12px; color: var(--text-muted, #ccc); margin: 10px 0 0; }
 
         .last-orders-btn {
@@ -8398,7 +8400,8 @@
                     <p class="pix-box-title"><i class="fas fa-qrcode"></i> Pague com Pix — <span id="pixValor"></span></p>
                     <div class="pix-qr" id="pixQr"></div>
                     <p class="pix-chave">Chave Pix: <strong id="pixChaveTexto"></strong></p>
-                    <button type="button" class="pix-copiar-btn" onclick="copiarChavePix()">Copiar chave Pix</button>
+                    <button type="button" class="pix-copiar-btn pix-copiar-codigo-btn" onclick="copiarCodigoPix()">📋 Copiar código Pix com valor</button>
+                    <button type="button" class="pix-copiar-btn pix-copiar-chave-btn" onclick="copiarChavePix()">Copiar chave Pix</button>
                     <p class="pix-obs">Pague e envie o comprovante no WhatsApp junto com o pedido.</p>
                 </div>
             </div>
@@ -12952,20 +12955,32 @@
     }
     window.atualizarPixBox = atualizarPixBox;
 
-    function copiarChavePix() {
-        var chave = (typeof CONFIG !== 'undefined' && CONFIG.chavePix) ? CONFIG.chavePix : 'carla_33kk@hotmail.com';
+    function copiarTextoPix(texto, msg) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(chave).then(function() { showToast('Chave Pix copiada!'); }, function() { copiarChavePixFallback(chave); });
-        } else { copiarChavePixFallback(chave); }
+            navigator.clipboard.writeText(texto).then(function() { showToast(msg); }, function() { copiarTextoPixFallback(texto, msg); });
+        } else { copiarTextoPixFallback(texto, msg); }
     }
-    window.copiarChavePix = copiarChavePix;
 
-    function copiarChavePixFallback(chave) {
+    function copiarTextoPixFallback(texto, msg) {
         var a = document.createElement('textarea');
-        a.value = chave; document.body.appendChild(a); a.select();
-        try { document.execCommand('copy'); showToast('Chave Pix copiada!'); } catch (e) {}
+        a.value = texto; document.body.appendChild(a); a.select();
+        try { document.execCommand('copy'); showToast(msg); } catch (e) { showToast('Não consegui copiar. Use o QR Code acima.', 'error'); }
         document.body.removeChild(a);
     }
+
+    // Copia o mesmo payload do QR (copia e cola), com o total vigente
+    // no momento do clique: o valor já vai preenchido no banco.
+    function copiarCodigoPix() {
+        if (typeof window.agdPixPayload !== 'function') { showToast('Código Pix indisponível. Use o QR Code acima.', 'error'); return; }
+        copiarTextoPix(window.agdPixPayload(totalComTaxa()), 'Código Pix copiado! Cole no seu banco, o valor já vai preenchido.');
+    }
+    window.copiarCodigoPix = copiarCodigoPix;
+
+    function copiarChavePix() {
+        var chave = (typeof CONFIG !== 'undefined' && CONFIG.chavePix) ? CONFIG.chavePix : 'carla_33kk@hotmail.com';
+        copiarTextoPix(chave, 'Chave Pix copiada!');
+    }
+    window.copiarChavePix = copiarChavePix;
 
     // ==========================================
     // ENTREGA/RETIRADA
@@ -21381,7 +21396,17 @@ function closeLastOrdersModal() {
   var CATS={pizzas:'🍕 Pizzas Tradicionais',chef:'👨‍🍳 Especiais do Chef',doces:'🍫 Pizzas Doces'};
   var DIAS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
   var MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-  var PIX_CHAVE=CONFIG.chavePix||'carla_33kk@hotmail.com', PIX_NOME=CONFIG.nomePix||'Carla Arcanjo Costa', PIX_BANCO=CONFIG.bancoPix||'Nubank';
+  // Pix unificado: chave/nome/banco SEMPRE da config vigente (o PDV
+  // manda ao vivo e o QR/codigo acompanham na hora); se a config vier
+  // vazia, fallback seguro para os valores atuais. Lido a cada uso,
+  // nunca capturado na abertura da pagina.
+  function pixCfg(campo,padrao){var v=(typeof CONFIG!=='undefined'&&CONFIG)?CONFIG[campo]:'';v=(typeof v==='string')?v.trim():'';return v||padrao;}
+  function PIX_CHAVE(){return pixCfg('chavePix','carla_33kk@hotmail.com');}
+  function PIX_NOME(){return pixCfg('nomePix','Carla Arcanjo Costa');}
+  function PIX_BANCO(){return pixCfg('bancoPix','Nubank');}
+  // Nome do recebedor no padrao Pix (campo 59): sem acento, maiusculas,
+  // so letras/numeros/espaco, no maximo 25 caracteres.
+  function pixNomePayload(){var n=PIX_NOME().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').replace(/\s+/g,' ').trim().slice(0,25).trim();return n||'RECEBEDOR';}
   function $(i){return document.getElementById(i);}
   function R(v){return 'R$ '+v.toFixed(2).replace('.',',');}
   function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -21418,7 +21443,7 @@ function closeLastOrdersModal() {
   // ---- Pix copia e cola (BR Code) ----
   function tlv(id,v){return id+('0'+v.length).slice(-2)+v;}
   function crc16(s){var c=0xFFFF;for(var i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(var j=0;j<8;j++)c=(c&0x8000)?((c<<1)^0x1021):(c<<1);c&=0xFFFF;}return ('000'+c.toString(16).toUpperCase()).slice(-4);}
-  function pixPayload(v){var p=tlv('00','01')+tlv('01','11')+tlv('26',tlv('00','BR.GOV.BCB.PIX')+tlv('01',PIX_CHAVE))+tlv('52','0000')+tlv('53','986')+(v>0?tlv('54',v.toFixed(2)):'')+tlv('58','BR')+tlv('59','CARLA ARCANJO COSTA')+tlv('60','BRASILIA')+tlv('62',tlv('05','AGENDA'))+'6304';return p+crc16(p);}
+  function pixPayload(v){var p=tlv('00','01')+tlv('01','11')+tlv('26',tlv('00','BR.GOV.BCB.PIX')+tlv('01',PIX_CHAVE()))+tlv('52','0000')+tlv('53','986')+(v>0?tlv('54',v.toFixed(2)):'')+tlv('58','BR')+tlv('59',pixNomePayload())+tlv('60','BRASILIA')+tlv('62',tlv('05','AGENDA'))+'6304';return p+crc16(p);}
   window.agdPixPayload=pixPayload;
   function copiar(t,msg){function ok(){showToast(msg||'Copiado!');}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,function(){fb();});}else fb();function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok();}catch(e){}document.body.removeChild(a);}}
   // ---- telas ----
@@ -21462,7 +21487,7 @@ function closeLastOrdersModal() {
     }else if(S.passo===4){
       var t=total(),li=itens().map(function(i){return esc(i.txt)+' <span style="float:right">'+R(i.sub)+'</span>';}).join('<br>');
       h='<h3>4. Pagamento via Pix</h3><div class="agd-sub">O pagamento é feito agora, na hora do agendamento.</div><div class="agd-res">'+li+(S.modo==='evento'?'<br>🍕 Total: '+npz()+' pizzas'+(S.evt?'<br>🎉 '+esc(S.evt):''):'')+'<br>📅 '+fmtDia(S.dia)+' às '+S.hora+' — '+(S.tipo==='entrega'?'Entrega':'Retirada')+'<div class="t"><span>Valor do Pix</span><span>'+R(t)+'</span></div></div>'
-      +'<div class="agd-pix"><h4>Pague com o Pix:</h4><div id="agdQr"></div><code id="agdCopia">'+pixPayload(t)+'</code><button class="agd-btn p" onclick="agdCopiaPix()"><i class="fas fa-copy"></i> Copiar Pix Copia e Cola</button><div class="agd-chave">ou use a chave Pix (e-mail):<br><b>'+PIX_CHAVE+'</b><br>Nome: <b>'+PIX_NOME+'</b><br>Banco: <b>'+PIX_BANCO+'</b></div><button class="agd-btn l" style="background:#e5e5e5;color:#111;margin:0" onclick="agdCopiaChave()"><i class="fas fa-key"></i> Copiar chave Pix</button></div>'
+      +'<div class="agd-pix"><h4>Pague com o Pix:</h4><div id="agdQr"></div><code id="agdCopia">'+pixPayload(t)+'</code><button class="agd-btn p" onclick="agdCopiaPix()">📋 Copiar código Pix com valor</button><div class="agd-chave">ou use a chave Pix (e-mail):<br><b>'+PIX_CHAVE()+'</b><br>Nome: <b>'+PIX_NOME()+'</b><br>Banco: <b>'+PIX_BANCO()+'</b></div><button class="agd-btn l" style="background:#e5e5e5;color:#111;margin:0" onclick="agdCopiaChave()"><i class="fas fa-key"></i> Copiar chave Pix</button></div>'
       +'<div class="agd-aviso"><b>⚠️ Importante — como registrar seu agendamento:</b><ol><li>Faça o Pix do valor acima.</li><li>Toque em <b>Finalizar agendamento</b> abaixo.</li><li>No WhatsApp que abrir, <b>anexe o comprovante do Pix</b> e envie.</li></ol>Só depois que recebermos o comprovante o seu <b>dia e hora ficam registrados</b>.</div>'
       +'<label class="agd-ck"><input type="checkbox" id="agdPago" onchange="agdPagoCk(this.checked)"'+(S.pago?' checked':'')+'> Já fiz o pagamento do Pix</label>';
       b.innerHTML=h;foot('<i class="fab fa-whatsapp"></i> Finalizar agendamento','agdFinalizar()',!S.pago,true);
@@ -21472,7 +21497,7 @@ function closeLastOrdersModal() {
   }
   function msg(){
     var l=itens().map(function(i){return '• '+i.txt+' - '+R(i.sub);}).join('\n');
-    return acrescentarAvaliacaoGoogleTexto((S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':'*📅 AGENDAMENTO DE PIZZA*')+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+(S.selo?'\n🏷️ *'+S.selo+'*':'')+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+'\n\n*Total pago no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME+' - '+PIX_BANCO+' ('+PIX_CHAVE+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.'+((typeof linhaLinkSiteWhatsApp==='function'&&linhaLinkSiteWhatsApp())?'\n\n'+linhaLinkSiteWhatsApp():''));
+    return acrescentarAvaliacaoGoogleTexto((S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':'*📅 AGENDAMENTO DE PIZZA*')+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+(S.selo?'\n🏷️ *'+S.selo+'*':'')+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+'\n\n*Total pago no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME()+' - '+PIX_BANCO()+' ('+PIX_CHAVE()+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.'+((typeof linhaLinkSiteWhatsApp==='function'&&linhaLinkSiteWhatsApp())?'\n\n'+linhaLinkSiteWhatsApp():''));
   }
   function wa(){return 'https://wa.me/55'+String(CONFIG.whatsappNumero||'61999969637').replace(/\D/g,'').replace(/^55/,'')+'?text='+encodeURIComponent(msg());}
   // ---- nuvem: agendamento/evento na fila do PDV (área Agenda) ----
@@ -21583,8 +21608,8 @@ function closeLastOrdersModal() {
     S.passo=n;render();};
   window.agdVoltar=function(){agdDado();S.passo=Math.max(1,S.passo-1);render();};
   window.agdPagoCk=function(v){S.pago=v;$('agdNext').disabled=!v;};
-  window.agdCopiaPix=function(){copiar(pixPayload(total()),'Pix Copia e Cola copiado! Cole no app do seu banco.');};
-  window.agdCopiaChave=function(){copiar(PIX_CHAVE,'Chave Pix copiada!');};
+  window.agdCopiaPix=function(){copiar(pixPayload(total()),'Código Pix copiado! Cole no seu banco, o valor já vai preenchido.');};
+  window.agdCopiaChave=function(){copiar(PIX_CHAVE(),'Chave Pix copiada!');};
   window.agdFinalizar=async function(){
     if(!S.pago)return;
     var invFin=invalidosAgenda();if(invFin.length){showToast('🚫 '+invFin.join(', ')+' está fora da promoção 3 Sabores. Remova essa pizza e monte com outro sabor.','error');S.passo=1;render(true);return;}
