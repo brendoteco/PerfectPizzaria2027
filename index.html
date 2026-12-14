@@ -7591,6 +7591,13 @@
         .venda-mp-preco small{display:block;font-size:12.5px;color:var(--text-muted,#bbb);font-weight:700}
         .venda-mp-btn{width:100%;margin-top:10px;background:#FF6B35;color:#fff;border:none;border-radius:11px;padding:12px;font-size:15.5px;font-weight:900;cursor:pointer;touch-action:manipulation}
         .venda-mp-btn:active{transform:scale(.98)}
+        .venda-mp-btn-rapido{background:#25D366;box-shadow:0 8px 20px rgba(37,211,102,.35)}
+        .venda-mp-btn-montar{background:transparent;border:1.5px solid rgba(255,255,255,.35);font-size:14px;padding:10px}
+        .venda-confianca .venda-prova-social{background:rgba(255,210,63,.18);border-color:#FFD23F;color:#FFE9A8}
+        .venda-confianca .venda-taxa-destaque{border-color:rgba(37,211,102,.8);color:#B9F6CA}
+        .btn-rapido-grande{width:100%;background:#25D366;color:#fff;border:none;border-radius:12px;padding:14px 12px;font-size:16.5px;font-weight:900;cursor:pointer;touch-action:manipulation;box-shadow:0 8px 20px rgba(37,211,102,.35)}
+        .btn-rapido-grande:active{transform:scale(.98)}
+        .btn-rapido-grande.adicionada{background:#1E8449}
         .venda-taxa-linha{max-width:860px;margin:0 auto 6px;padding:0 16px;color:var(--text,#fff);font-size:15px;font-weight:700;text-align:center}
         .venda-taxa-linha span{opacity:.85;font-weight:600}
         .venda-secundarios{max-width:860px;margin:10px auto 0;padding:0 16px}
@@ -7615,8 +7622,9 @@
                 <button type="button" class="venda-btn-cardapio" onclick="vendaVerCardapio()">Ver cardápio</button>
             </div>
             <div class="venda-confianca">
+                <span class="venda-prova-social">⭐ 4,6 em 132 avaliações no Google</span>
                 <span id="vendaHorario">🕕 Sex a Dom • 18h às 23h30</span>
-                <span id="vendaTaxaSelo">🛵 Entrega no Recanto a partir de R$ 4,00</span>
+                <span id="vendaTaxaSelo" class="venda-taxa-destaque">🛵 Entrega no Recanto a partir de R$ 4,00</span>
                 <span>💳 Pix, cartão ou dinheiro</span>
             </div>
             <button type="button" class="venda-voz-chamada" id="vendaVozChamada" onclick="if(typeof vozAbrir==='function')vozAbrir()">🎙️ Não quer digitar? Toque aqui e peça falando</button>
@@ -11623,6 +11631,7 @@
     function createPizzaActions(item) {
         return `
             <div class="pizza-actions">
+                <button type="button" class="btn-rapido-grande" onclick="adicionarRapidoGrande(${item.id}, this)" aria-label="Adicionar ${item.nome} grande ao carrinho com um toque">⚡ Adicionar Grande • ${htmlPrecoCardapio(item.precoGrande, 'pizza')}</button>
                 <div class="size-row">
                     <div class="size-info">
                         <span class="size-name">🍕 Média <small style="color: var(--text-muted); font-weight: 400;">(6 fatias)</small></span>
@@ -12570,6 +12579,37 @@
         renderCart();
         animateCartButton();
     }
+
+    // Adicionar rápido (1 toque): Grande inteira, sem borda e sem
+    // adicionais, direto no carrinho — sem abrir o configurador.
+    // Item normal pelo preço ao vivo do cardápio (NÃO é a promoção
+    // Grande 3 Sabores). Montar meio a meio/borda continua nos
+    // botões Inteira/2 Sabores/3 Sabores do card.
+    function adicionarRapidoGrande(itemId, btn) {
+        const item = CARDAPIO.find(i => i.id === itemId);
+        if (!item || item.ativo === false || item.ativa === false ||
+            !(precoNumero(item.precoGrande) > 0)) {
+            showToast('🚫 Esse sabor está indisponível agora.', 'error');
+            return false;
+        }
+        if (btn && btn.dataset.adicionando === '1') return false;
+        // Sem adicionais fantasmas de um configurador anterior.
+        AppState.currentAdicionais = [];
+        addPizzaToCart(item, 'grande', 'inteira', BORDAS[0], '');
+        if (btn) {
+            btn.dataset.adicionando = '1';
+            const rotulo = btn.innerHTML;
+            btn.classList.add('adicionada');
+            btn.innerHTML = '✓ Adicionada ao carrinho!';
+            setTimeout(() => {
+                btn.innerHTML = rotulo;
+                btn.classList.remove('adicionada');
+                delete btn.dataset.adicionando;
+            }, 1400);
+        }
+        return true;
+    }
+    window.adicionarRapidoGrande = adicionarRapidoGrande;
 
     function addToCartSimple(itemId) {
         const item = CARDAPIO.find(i => i.id === itemId);
@@ -24975,8 +25015,10 @@ function closeLastOrdersModal() {
                     '<div class="venda-mp-corpo"><div class="venda-mp-nome">' + nome + '</div>' +
                     '<div class="venda-mp-preco">' + vendaPrecoHtml(p.precoGrande, 'pizza') +
                     '<small>Grande • Média ' + vendaMoeda(p.preco) + '</small></div>' +
-                    '<button type="button" class="venda-mp-btn" onclick="openModalWithSize(' + Number(p.id) +
-                    ',\'grande\',\'inteira\')" aria-label="Pedir ' + nome + ' grande">🍕 Pedir essa</button>' +
+                    '<button type="button" class="venda-mp-btn venda-mp-btn-rapido" onclick="adicionarRapidoGrande(' + Number(p.id) +
+                    ', this)" aria-label="Adicionar ' + nome + ' grande ao carrinho com um toque">⚡ Adicionar Grande</button>' +
+                    '<button type="button" class="venda-mp-btn venda-mp-btn-montar" onclick="openModalWithSize(' + Number(p.id) +
+                    ',\'grande\',\'inteira\')" aria-label="Montar ' + nome + ' do meu jeito">Montar do meu jeito</button>' +
                     '</div></article>';
             }).join('');
         }
