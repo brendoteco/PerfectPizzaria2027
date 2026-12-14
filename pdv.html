@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-13c-comandas-sync -->
+<!-- PDV-VERSAO: 2026-12-13d-fila-comandas -->
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -4254,7 +4254,7 @@
         <div id="presencaFaixa" style="display:none;" onclick="alternarResumoPresencaPDV()" role="button" title="Toque para ver o resumo de visitas"></div>
         <div id="presencaResumo" style="display:none;"></div>
         <div id="motoboyFaixa" style="display:none;align-items:center;gap:8px;justify-content:space-between;background:#2E5A88;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;border-radius:10px;"><span id="motoboyFaixaTexto">🛵 Motoboy a caminho</span><button onclick="dispensarFaixaMotoboy()" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:6px 10px;font-weight:800;cursor:pointer;">✕</button></div>
-        <div id="comandasSyncAviso" style="display:none;background:#B9770E;color:#fff;font-weight:700;font-size:13px;padding:10px 14px;margin-bottom:12px;border-radius:10px;">⚠️ Comanda ainda não sincronizou com os outros celulares (sem internet?). Ela vai sozinha quando a internet voltar.</div>
+        <div id="comandasSyncAviso" style="display:none;background:#B9770E;color:#fff;font-weight:700;font-size:13px;padding:10px 14px;margin-bottom:12px;border-radius:10px;">🔄 Sincronizando comandas com os outros celulares…</div>
         <div id="firebaseAlerta" style="display:none;position:sticky;top:calc(var(--fixo-sticky-top, 71px) + var(--presenca-faixa-h, 0px) + var(--presenca-painel-h, 0px) + 12px);z-index:950;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;background:#C0392B;color:#fff;font-weight:700;font-size:14px;padding:10px 14px;margin-bottom:12px;"><span id="firebaseAlertaTexto" style="min-width:0;flex:1 1 auto;">⚠️ Pedido aguardando impressora</span> <span style="display:flex;gap:8px;flex-shrink:0;"><button onclick="tentarImprimirPendentesFirebase()" style="background:#fff;color:#C0392B;border:none;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">🖨️ Tentar imprimir agora</button> <button onclick="document.getElementById('firebaseAlerta').style.display='none'" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 10px;font-weight:800;cursor:pointer;">✕</button></span></div>
 
         <!-- DASHBOARD SECTION -->
@@ -9852,9 +9852,10 @@
             pronto: false, iniciou: false, aplicando: false,
             snapshot: {}, lapides: {}, timerVigiar: null, avisoEm: 0,
             ouvindo: false, erro: false, iniciouEm: 0, ultimoOkEm: 0,
-            timerReconectar: null, ref: null, versaoChecadaEm: 0
+            timerReconectar: null, ref: null, versaoChecadaEm: 0,
+            enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-13c-comandas-sync';
+        var PDV_VERSAO_ATUAL = '2026-12-13d-fila-comandas';
         var motoboyPresencaAtual = null;
         var motoboyPresencasMapa = {};
         var motoboyPresencaPrimeira = true;
@@ -9884,59 +9885,229 @@
         function comandasSyncFilaGravar(fila) {
             try { localStorage.setItem(comandasSyncFilaChave(), JSON.stringify(fila || {})); } catch (e) {}
         }
+        // ---- Fila de pendentes: meta local (desde quando espera,
+        // tentativas, próxima tentativa). A pendência só existe até
+        // a nuvem confirmar; se a escrita chegou mas a confirmação
+        // se perdeu, a reconciliação limpa (ver
+        // comandasSyncLimparPendentesNaNuvem) — antes o item ficava
+        // na fila para sempre e o banner "sem internet" nunca
+        // sumia, mesmo com internet e comanda já no outro celular.
+        function comandasSyncFilaMetaChave() { return pdvSyncPrefixo() + 'comandas_sync_fila_meta_v1'; }
+        function comandasSyncFilaMetaLer() {
+            try { return JSON.parse(localStorage.getItem(comandasSyncFilaMetaChave()) || '{}') || {}; } catch (e) { return {}; }
+        }
+        function comandasSyncFilaMetaGravar(meta) {
+            try { localStorage.setItem(comandasSyncFilaMetaChave(), JSON.stringify(meta || {})); } catch (e) {}
+        }
+        function comandasSyncOnline() {
+            try { return navigator.onLine !== false; } catch (e) { return true; }
+        }
+        function comandasSyncFilaInfo() {
+            var fila = comandasSyncFilaLer();
+            var meta = comandasSyncFilaMetaLer();
+            var chaves = Object.keys(fila);
+            var referencia = comandasSync.iniciouEm || 0;
+            var maisAntiga = 0, maxTentativas = 0;
+            chaves.forEach(function(chave) {
+                var m = meta[chave] || {};
+                var desde = Math.max(m.desde || (fila[chave] && fila[chave].em) || Date.now(), referencia);
+                if (!maisAntiga || desde < maisAntiga) maisAntiga = desde;
+                if ((m.tentativas || 0) > maxTentativas) maxTentativas = m.tentativas || 0;
+            });
+            return { total: chaves.length, idadeMs: maisAntiga ? (Date.now() - maisAntiga) : 0, maxTentativas: maxTentativas };
+        }
+        function comandasSyncLimparPendente(chave, em) {
+            var fila = comandasSyncFilaLer();
+            if (!fila[chave]) return false;
+            if (em !== undefined && em !== null && fila[chave].em !== em) return false;
+            delete fila[chave];
+            comandasSyncFilaGravar(fila);
+            var meta = comandasSyncFilaMetaLer();
+            if (meta[chave]) { delete meta[chave]; comandasSyncFilaMetaGravar(meta); }
+            delete comandasSync.enviando[chave];
+            comandasSyncAtualizarBanner();
+            return true;
+        }
+        // Se a nuvem já tem esta comanda igual (ou versão mais nova),
+        // a pendência local está resolvida: limpa sem reenviar.
+        function comandasSyncLimparPendentesNaNuvem(nuvem) {
+            if (!nuvem) return;
+            var fila = comandasSyncFilaLer();
+            Object.keys(fila).forEach(function(chave) {
+                var regNuvem = nuvem[chave];
+                var pendente = fila[chave];
+                if (!regNuvem || !pendente) return;
+                if ((regNuvem.em || 0) > (pendente.em || 0)) {
+                    comandasSyncLimparPendente(chave, pendente.em); // versão mais nova venceu
+                } else if ((regNuvem.em || 0) === (pendente.em || 0)) {
+                    var igual = (!!regNuvem.excluida === !!pendente.excluida) &&
+                        (pendente.excluida || comandasSyncHashComanda(regNuvem.comanda || {}) === comandasSyncHashComanda(pendente.comanda || {}));
+                    if (igual) comandasSyncLimparPendente(chave, pendente.em);
+                }
+            });
+        }
+        function comandasSyncRegistrarFalha(chave, err) {
+            var meta = comandasSyncFilaMetaLer();
+            var m = meta[chave] || { desde: Date.now(), tentativas: 0 };
+            m.tentativas = (m.tentativas || 0) + 1;
+            m.ultima = Date.now();
+            // Backoff com teto: 3s, 6s, 12s, 24s, 48s, 60s… depois
+            // de muitas falhas, tenta devagar (5 min) em vez de
+            // martelar — mas nunca desiste nem apaga a comanda.
+            var espera = m.tentativas >= 10 ? 5 * 60 * 1000
+                : Math.min(60000, 3000 * Math.pow(2, m.tentativas - 1));
+            m.proxima = Date.now() + espera;
+            meta[chave] = m;
+            comandasSyncFilaMetaGravar(meta);
+            if (err) console.warn('[comandasSync] Falha ao sincronizar (' + m.tentativas + 'ª tentativa):', err);
+            // Falhou várias vezes: confere se já não está na nuvem
+            // igual (confirmação perdida) para limpar a pendência.
+            if (m.tentativas === 5) { try { comandasSyncReconciliar(); } catch (e) {} }
+            comandasSyncAtualizarBanner();
+        }
+        // Firebase recusa chave com . # $ [ ] / e valores undefined/
+        // NaN — um item assim lançava erro síncrono e travava a fila
+        // inteira. Sanitiza antes de enviar.
+        function comandasSyncSanitizarRegistro(v) {
+            if (Array.isArray(v)) return v.map(comandasSyncSanitizarRegistro);
+            if (v && typeof v === 'object') {
+                var o = {};
+                Object.keys(v).forEach(function(k) {
+                    if (v[k] === undefined) return;
+                    o[String(k).replace(/[.#$\[\]\/]/g, '_')] = comandasSyncSanitizarRegistro(v[k]);
+                });
+                return o;
+            }
+            if (typeof v === 'number' && !isFinite(v)) return null;
+            return v;
+        }
         // Banner de status: sincronização de comandas NUNCA falha em
-        // silêncio — fila pendente, ouvinte caído ou conexão que não
-        // completa em 8s mostram o aviso até resolver.
+        // silêncio — mas também não assusta à toa: pendência recente
+        // (sincronizando normalmente) não mostra banner; só depois
+        // de alguns segundos, e com texto honesto (não diz "sem
+        // internet" quando há internet).
         function comandasSyncAtualizarBanner() {
             var banner = null;
             try { banner = document.getElementById('comandasSyncAviso'); } catch (e) {}
             if (!banner) return;
-            var fila = 0;
-            try { fila = Object.keys(comandasSyncFilaLer()).length; } catch (e) {}
+            var info = { total: 0, idadeMs: 0, maxTentativas: 0 };
+            try { info = comandasSyncFilaInfo(); } catch (e) {}
             var semConexao = (!comandasSync.pronto && comandasSync.iniciouEm &&
                 (Date.now() - comandasSync.iniciouEm > 8000)) ||
                 (comandasSync.erro && (Date.now() - (comandasSync.ultimoOkEm || 0) > 90000));
-            if (fila) {
-                banner.textContent = '⚠️ Comanda ainda não sincronizou com os outros celulares (sem internet?). Ela vai sozinha quando a internet voltar.';
+            if (info.total && info.idadeMs > 6000) {
+                if (!comandasSyncOnline()) {
+                    banner.textContent = '⚠️ Comanda ainda não sincronizou com os outros celulares — este aparelho está sem internet. Ela vai sozinha quando a internet voltar.';
+                } else if (info.maxTentativas >= 5) {
+                    banner.textContent = '⚠️ Comanda ainda não confirmou a sincronização com os outros celulares (internet presente). Tentando de novo sozinho — não apague a comanda.';
+                } else {
+                    banner.textContent = '🔄 Comanda sincronizando com os outros celulares… aguardando confirmação.';
+                }
                 banner.style.display = 'block';
             } else if (semConexao) {
                 banner.textContent = '⚠️ Comandas entre celulares ainda não conectou neste aparelho — tentando de novo sozinho. Se continuar, feche e abra o PDV.';
                 banner.style.display = 'block';
             } else {
                 banner.style.display = 'none';
+                // Pendência recente: reavalia quando passar a graça,
+                // para o banner aparecer se não resolver sozinho.
+                if (info.total && !comandasSync.timerBanner) {
+                    comandasSync.timerBanner = setTimeout(function() {
+                        comandasSync.timerBanner = null;
+                        comandasSyncAtualizarBanner();
+                    }, 6500);
+                }
             }
         }
         function comandasSyncAvisarPendente() {
-            var agora = Date.now();
             comandasSyncAtualizarBanner();
+            var info = comandasSyncFilaInfo();
+            if (!info.total || info.idadeMs <= 8000) return; // ainda dentro do normal
+            var agora = Date.now();
             if (agora - comandasSync.avisoEm < 60000) return;
             comandasSync.avisoEm = agora;
-            try { showToast('⚠️ Comanda salva neste celular, mas ainda NÃO sincronizou com os outros (sem internet?). Vai sozinha quando a internet voltar.', 'error'); } catch (e) {}
+            var texto = comandasSyncOnline()
+                ? '⚠️ Comanda salva neste celular, aguardando confirmar a sincronização com os outros. Tentando de novo sozinho.'
+                : '⚠️ Comanda salva neste celular, mas ainda NÃO sincronizou com os outros — sem internet. Vai sozinha quando a internet voltar.';
+            try { showToast(texto, 'error'); } catch (e) {}
         }
         function comandasSyncEsconderAviso() { comandasSyncAtualizarBanner(); }
-        function comandasSyncEnviar(chave, registro) {
+        function comandasSyncEnviar(chave, registro, forcar) {
+            try {
+                registro = comandasSyncSanitizarRegistro(pdvSyncClone(registro));
+            } catch (eClone) {
+                console.warn('[comandasSync] Registro inválido descartado da fila:', chave, eClone);
+                comandasSyncLimparPendente(chave);
+                return;
+            }
+            if (!registro || typeof registro !== 'object' || (!registro.comanda && !registro.excluida)) {
+                // Item órfão/velho sem comanda: nada a sincronizar.
+                // Se a comanda existe aqui, a vigia reenvia direito.
+                console.warn('[comandasSync] Pendência órfã removida da fila:', chave);
+                comandasSyncLimparPendente(chave);
+                return;
+            }
+            if (!registro.em) registro.em = Date.now();
             var fila = comandasSyncFilaLer();
+            var meta = comandasSyncFilaMetaLer();
+            var mesmaVersao = fila[chave] && fila[chave].em === registro.em;
             fila[chave] = registro;
             comandasSyncFilaGravar(fila);
+            if (!mesmaVersao || !meta[chave]) {
+                meta[chave] = { desde: Date.now(), tentativas: 0, proxima: 0 };
+                comandasSyncFilaMetaGravar(meta);
+            }
+            if (comandasSync.enviando[chave] === registro.em) return; // já a caminho
+            var m = meta[chave] || {};
+            if (!forcar && m.tentativas > 0 && m.proxima && Date.now() < m.proxima) {
+                comandasSyncAtualizarBanner();
+                return; // aguardando o backoff; a descarga periódica retoma
+            }
             var db = null;
             try { db = firebaseAppPDV(); } catch (e) { db = null; }
-            if (!db) { comandasSyncAvisarPendente(); return; }
+            if (!db) { comandasSyncRegistrarFalha(chave, null); comandasSyncAvisarPendente(); return; }
+            comandasSync.enviando[chave] = registro.em;
             var terminou = false;
-            var relogio = setTimeout(function() { if (!terminou) comandasSyncAvisarPendente(); }, 8000);
-            db.ref(comandasSyncNo() + '/' + chave).set(registro).then(function() {
+            var relogio = setTimeout(function() {
+                if (terminou) return;
+                terminou = true;
+                if (comandasSync.enviando[chave] === registro.em) delete comandasSync.enviando[chave];
+                comandasSyncRegistrarFalha(chave, 'sem confirmação em 10s');
+                comandasSyncAvisarPendente();
+            }, 10000);
+            var promessa;
+            try {
+                promessa = db.ref(comandasSyncNo() + '/' + chave).set(registro);
+            } catch (errSync) {
+                // Erro síncrono de um item NÃO trava os outros.
                 terminou = true; clearTimeout(relogio);
-                var f = comandasSyncFilaLer();
-                if (f[chave] && f[chave].em === registro.em) { delete f[chave]; comandasSyncFilaGravar(f); }
+                if (comandasSync.enviando[chave] === registro.em) delete comandasSync.enviando[chave];
+                comandasSyncRegistrarFalha(chave, errSync);
+                comandasSyncAvisarPendente();
+                return;
+            }
+            Promise.resolve(promessa).then(function() {
+                clearTimeout(relogio);
+                if (comandasSync.enviando[chave] === registro.em) delete comandasSync.enviando[chave];
+                comandasSync.ultimoOkEm = Date.now();
+                comandasSyncLimparPendente(chave, registro.em);
                 comandasSyncEsconderAviso();
             }).catch(function(err) {
-                terminou = true; clearTimeout(relogio);
-                console.warn('[comandasSync] Falha ao sincronizar:', err);
+                clearTimeout(relogio);
+                if (comandasSync.enviando[chave] === registro.em) delete comandasSync.enviando[chave];
+                if (terminou) return; // já contou como falha no timeout
+                terminou = true;
+                comandasSyncRegistrarFalha(chave, err);
                 comandasSyncAvisarPendente();
             });
         }
-        function comandasSyncDescarregarFila() {
+        function comandasSyncDescarregarFila(forcar) {
             var fila = comandasSyncFilaLer();
-            Object.keys(fila).forEach(function(chave) { comandasSyncEnviar(chave, fila[chave]); });
+            Object.keys(fila).forEach(function(chave) {
+                try { comandasSyncEnviar(chave, fila[chave], forcar); }
+                catch (e) { console.warn('[comandasSync] Item da fila isolado:', chave, e); }
+            });
+            comandasSyncAtualizarBanner();
         }
         // Vigia as comandas locais (qualquer caminho de salvamento:
         // criar, editar, imprimir, status do motoboy, finalizar,
@@ -9980,6 +10151,7 @@
         }
         function comandasSyncProcessarRemoto(nuvem, primeira) {
             nuvem = nuvem || {};
+            try { comandasSyncLimparPendentesNaNuvem(nuvem); } catch (e) {}
             var mudou = false;
             comandasSync.aplicando = true;
             try {
@@ -10088,7 +10260,7 @@
                 comandasSync.pronto = true;
                 comandasSync.erro = false;
                 comandasSync.ultimoOkEm = Date.now();
-                comandasSyncDescarregarFila();
+                comandasSyncDescarregarFila(true);
                 comandasSyncVigiar();
                 comandasSyncAtualizarBanner();
                 if (!comandasSync.ouvindo) iniciarComandasSync();
@@ -10146,7 +10318,7 @@
                         comandasSync.pronto = true;
                         comandasSync.erro = false;
                         comandasSync.ultimoOkEm = Date.now();
-                        comandasSyncDescarregarFila();
+                        comandasSyncDescarregarFila(true);
                         comandasSyncVigiar();
                         comandasSyncAtualizarBanner();
                     }, function(err) {
@@ -10163,11 +10335,11 @@
             if (comandasSync.iniciou) { comandasSyncAtualizarBanner(); return; }
             comandasSync.iniciou = true;
             setInterval(comandasSyncVigiar, 1500);
-            setInterval(comandasSyncDescarregarFila, 30000);
+            setInterval(function() { comandasSyncDescarregarFila(false); }, 5000);
             setInterval(comandasSyncReconciliar, 30000);
             setInterval(comandasSyncVerificarVersao, 15 * 60 * 1000);
             setTimeout(comandasSyncVerificarVersao, 90000);
-            try { window.addEventListener('online', function() { comandasSyncDescarregarFila(); comandasSyncReconciliar(); }); } catch (e) {}
+            try { window.addEventListener('online', function() { comandasSyncDescarregarFila(true); comandasSyncReconciliar(); }); } catch (e) {}
             try { document.addEventListener('visibilitychange', function() {
                 if (!document.hidden) { comandasSyncReconciliar(); comandasSyncVerificarVersao(); }
             }); } catch (e) {}
