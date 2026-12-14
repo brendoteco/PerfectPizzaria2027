@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-13d-fila-comandas -->
+<!-- PDV-VERSAO: 2026-12-13e-chave-curta -->
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -9855,7 +9855,7 @@
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-13d-fila-comandas';
+        var PDV_VERSAO_ATUAL = '2026-12-13e-chave-curta';
         var motoboyPresencaAtual = null;
         var motoboyPresencasMapa = {};
         var motoboyPresencaPrimeira = true;
@@ -9864,13 +9864,33 @@
         function motoboyPresencaNo() { return pdvSyncEh2027() ? 'perfectpizzaria2027/motoboyPresenca' : 'motoboyPresenca'; }
         function comandasSyncFilaChave() { return pdvSyncPrefixo() + 'comandas_sync_fila_v1'; }
         function comandasSyncSanitizar(s) { return String(s || '').replace(/[.#$\[\]\/]/g, '_'); }
+        // Chave CURTA e determinística: pedido Selo10 grande tem
+        // pedidoSelo10Id = código PDV1 inteiro (centenas de
+        // caracteres); usar isso como chave estoura o limite de
+        // chave do Firebase (768 bytes) e a escrita é recusada
+        // para sempre — comanda nunca sobe e o banner nunca some
+        // (caso real 13/12 22:35: 13 locais, 11 na nuvem).
+        function comandasSyncHashTexto(t) {
+            t = String(t || '');
+            var h1 = 0x811c9dc5, h2 = 0x01000193;
+            for (var i = 0; i < t.length; i++) {
+                h1 = Math.imul(h1 ^ t.charCodeAt(i), 0x01000193) >>> 0;
+                h2 = Math.imul(h2 ^ (t.charCodeAt(i) + i), 0x85ebca6b) >>> 0;
+            }
+            return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8) + '_' + t.length;
+        }
+        function comandasSyncChaveCurta(prefixo, idBruto) {
+            var limpo = comandasSyncSanitizar(idBruto);
+            return limpo.length <= 120 ? prefixo + limpo : prefixo + 'h' + comandasSyncHashTexto(idBruto);
+        }
         function comandasSyncChave(c) {
             if (!c) return '';
-            if (c.syncChave) return c.syncChave;
+            if (c.syncChave && String(c.syncChave).length <= 200) return c.syncChave;
             var chave;
-            if (c.pedidoSelo10Id) chave = 'selo_' + comandasSyncSanitizar(c.pedidoSelo10Id);
-            else if (c.agendamentoCod) chave = 'agd_' + comandasSyncSanitizar(c.agendamentoCod);
-            else chave = 'c_' + comandasSyncSanitizar(c.id) + '_' + comandasSyncSanitizar(pdvSyncAparelho()).slice(-6);
+            if (c.pedidoSelo10Id) chave = comandasSyncChaveCurta('selo_', c.pedidoSelo10Id);
+            else if (c.agendamentoCod) chave = comandasSyncChaveCurta('agd_', c.agendamentoCod);
+            else if (c.syncChave) chave = 'c_h' + comandasSyncHashTexto(c.syncChave);
+            else chave = comandasSyncChaveCurta('c_', c.id) + '_' + comandasSyncSanitizar(pdvSyncAparelho()).slice(-6);
             c.syncChave = chave;
             return chave;
         }
@@ -9907,14 +9927,14 @@
             var meta = comandasSyncFilaMetaLer();
             var chaves = Object.keys(fila);
             var referencia = comandasSync.iniciouEm || 0;
-            var maisAntiga = 0, maxTentativas = 0;
+            var maisAntiga = 0, maxTentativas = 0, ultimoErro = '';
             chaves.forEach(function(chave) {
                 var m = meta[chave] || {};
                 var desde = Math.max(m.desde || (fila[chave] && fila[chave].em) || Date.now(), referencia);
                 if (!maisAntiga || desde < maisAntiga) maisAntiga = desde;
-                if ((m.tentativas || 0) > maxTentativas) maxTentativas = m.tentativas || 0;
+                if ((m.tentativas || 0) >= maxTentativas) { maxTentativas = m.tentativas || 0; if (m.ultimoErro) ultimoErro = m.ultimoErro; }
             });
-            return { total: chaves.length, idadeMs: maisAntiga ? (Date.now() - maisAntiga) : 0, maxTentativas: maxTentativas };
+            return { total: chaves.length, idadeMs: maisAntiga ? (Date.now() - maisAntiga) : 0, maxTentativas: maxTentativas, ultimoErro: ultimoErro };
         }
         function comandasSyncLimparPendente(chave, em) {
             var fila = comandasSyncFilaLer();
@@ -9933,16 +9953,39 @@
         function comandasSyncLimparPendentesNaNuvem(nuvem) {
             if (!nuvem) return;
             var fila = comandasSyncFilaLer();
+            var meta = comandasSyncFilaMetaLer();
             Object.keys(fila).forEach(function(chave) {
-                var regNuvem = nuvem[chave];
                 var pendente = fila[chave];
-                if (!regNuvem || !pendente) return;
-                if ((regNuvem.em || 0) > (pendente.em || 0)) {
-                    comandasSyncLimparPendente(chave, pendente.em); // versão mais nova venceu
-                } else if ((regNuvem.em || 0) === (pendente.em || 0)) {
-                    var igual = (!!regNuvem.excluida === !!pendente.excluida) &&
-                        (pendente.excluida || comandasSyncHashComanda(regNuvem.comanda || {}) === comandasSyncHashComanda(pendente.comanda || {}));
-                    if (igual) comandasSyncLimparPendente(chave, pendente.em);
+                if (!pendente) return;
+                var regNuvem = nuvem[chave];
+                // Nuvem com versão igual ou mais nova nesta chave:
+                // resolvido, mesmo se algum campo volátil difere
+                // (hash diferente não pode prender a pendência).
+                if (regNuvem && (regNuvem.em || 0) >= (pendente.em || 0)) {
+                    comandasSyncLimparPendente(chave, pendente.em);
+                    return;
+                }
+                // Mesma comanda na nuvem sob outra chave (migração
+                // de chave longa para curta) com versão >=: resolvido.
+                var pc = pendente.comanda || {};
+                var achou = Object.keys(nuvem).some(function(k) {
+                    var r = nuvem[k];
+                    if (!r || r.excluida || !r.comanda || (r.em || 0) < (pendente.em || 0)) return false;
+                    if (pc.pedidoSelo10Id && r.comanda.pedidoSelo10Id === pc.pedidoSelo10Id) return true;
+                    return pc.id !== undefined && String(r.comanda.id) === String(pc.id);
+                });
+                if (achou) { comandasSyncLimparPendente(chave, pendente.em); return; }
+                // Comanda que não existe mais aqui nem na nuvem
+                // (finalizada/excluída e a escrita nunca confirmou):
+                // depois de tentativas reais, limpa — nada a subir
+                // e nenhum outro aparelho a tem para ressuscitar.
+                var existeLocal = (state.comandas || []).some(function(c) {
+                    if (comandasSyncChave(c) === chave) return true;
+                    if (pc.pedidoSelo10Id && c.pedidoSelo10Id === pc.pedidoSelo10Id) return true;
+                    return pc.id !== undefined && String(c.id) === String(pc.id);
+                });
+                if (!existeLocal && !regNuvem && ((meta[chave] || {}).tentativas || 0) >= 3) {
+                    comandasSyncLimparPendente(chave, pendente.em);
                 }
             });
         }
@@ -9957,12 +10000,17 @@
             var espera = m.tentativas >= 10 ? 5 * 60 * 1000
                 : Math.min(60000, 3000 * Math.pow(2, m.tentativas - 1));
             m.proxima = Date.now() + espera;
+            if (err) {
+                var motivo = String((err && (err.code || err.message)) || err);
+                motivo = motivo.replace(/\S{25,}/g, '…').slice(0, 90);
+                m.ultimoErro = motivo;
+            }
             meta[chave] = m;
             comandasSyncFilaMetaGravar(meta);
             if (err) console.warn('[comandasSync] Falha ao sincronizar (' + m.tentativas + 'ª tentativa):', err);
             // Falhou várias vezes: confere se já não está na nuvem
             // igual (confirmação perdida) para limpar a pendência.
-            if (m.tentativas === 5) { try { comandasSyncReconciliar(); } catch (e) {} }
+            if (m.tentativas % 5 === 0) { try { comandasSyncReconciliar(); } catch (e) {} }
             comandasSyncAtualizarBanner();
         }
         // Firebase recusa chave com . # $ [ ] / e valores undefined/
@@ -9999,7 +10047,7 @@
                 if (!comandasSyncOnline()) {
                     banner.textContent = '⚠️ Comanda ainda não sincronizou com os outros celulares — este aparelho está sem internet. Ela vai sozinha quando a internet voltar.';
                 } else if (info.maxTentativas >= 5) {
-                    banner.textContent = '⚠️ Comanda ainda não confirmou a sincronização com os outros celulares (internet presente). Tentando de novo sozinho — não apague a comanda.';
+                    banner.textContent = '⚠️ Comanda ainda não confirmou a sincronização com os outros celulares (internet presente). Tentando de novo sozinho — não apague a comanda.' + (info.ultimoErro ? ' Motivo: ' + info.ultimoErro : '');
                 } else {
                     banner.textContent = '🔄 Comanda sincronizando com os outros celulares… aguardando confirmação.';
                 }
@@ -10033,6 +10081,17 @@
         }
         function comandasSyncEsconderAviso() { comandasSyncAtualizarBanner(); }
         function comandasSyncEnviar(chave, registro, forcar) {
+            if (chave && String(chave).length > 200) {
+                // Pendência antiga com chave gigante (recusada pelo
+                // Firebase): migra para a chave curta e tenta nela.
+                var chaveNova = (registro && registro.comanda)
+                    ? comandasSyncChave(Object.assign({}, registro.comanda, { syncChave: '' }))
+                    : 'c_h' + comandasSyncHashTexto(chave);
+                var filaVelha = comandasSyncFilaLer(); delete filaVelha[chave]; comandasSyncFilaGravar(filaVelha);
+                var metaVelha = comandasSyncFilaMetaLer(); delete metaVelha[chave]; comandasSyncFilaMetaGravar(metaVelha);
+                if (registro && registro.comanda) registro.comanda.syncChave = chaveNova;
+                chave = chaveNova;
+            }
             try {
                 registro = comandasSyncSanitizarRegistro(pdvSyncClone(registro));
             } catch (eClone) {
@@ -10053,12 +10112,22 @@
             var mesmaVersao = fila[chave] && fila[chave].em === registro.em;
             fila[chave] = registro;
             comandasSyncFilaGravar(fila);
-            if (!mesmaVersao || !meta[chave]) {
+            if (!meta[chave]) {
                 meta[chave] = { desde: Date.now(), tentativas: 0, proxima: 0 };
+                comandasSyncFilaMetaGravar(meta);
+            } else if (!mesmaVersao) {
+                // Versão nova da mesma comanda NÃO zera tentativas/
+                // desde: falha persistente não pode se esconder atrás
+                // de cada edição/reconciliação.
+                meta[chave].proxima = 0;
                 comandasSyncFilaMetaGravar(meta);
             }
             if (comandasSync.enviando[chave] === registro.em) return; // já a caminho
             var m = meta[chave] || {};
+            if (m.tentativas > 0 && m.ultima && (Date.now() - m.ultima) < 2000) {
+                comandasSyncAtualizarBanner();
+                return; // snapshot em loop não infla tentativas
+            }
             if (!forcar && m.tentativas > 0 && m.proxima && Date.now() < m.proxima) {
                 comandasSyncAtualizarBanner();
                 return; // aguardando o backoff; a descarga periódica retoma
@@ -10167,6 +10236,12 @@
                         return;
                     }
                     var local = comandasSyncEncontrarLocal(chave, reg.comanda);
+                    if (reg.excluida && local) {
+                        var chaveLocalLapide = comandasSyncChave(local);
+                        // Lápide da chave antiga durante migração para
+                        // chave curta: a comanda vive na chave nova.
+                        if (chaveLocalLapide !== chave && nuvem[chaveLocalLapide] && !nuvem[chaveLocalLapide].excluida) return;
+                    }
                     if (reg.excluida) {
                         comandasSync.lapides[chave] = reg.em || 0;
                         if (local && (reg.em || 0) >= (local.atualizadoEm || 0)) {
@@ -10183,7 +10258,8 @@
                     if (!local) {
                         if (comandasSync.lapides[chave] && comandasSync.lapides[chave] >= (reg.em || 0)) return;
                         var nova = pdvSyncClone(reg.comanda);
-                        nova.syncChave = chave;
+                        nova.syncChave = String(chave).length <= 200 ? chave : '';
+                        if (!nova.syncChave) comandasSyncChave(nova);
                         nova.atualizadoEm = reg.em || nova.atualizadoEm || 0;
                         state.comandas.push(nova);
                         comandasSync.snapshot[chave] = { hash: comandasSyncHashComanda(nova), em: nova.atualizadoEm };
@@ -10197,9 +10273,10 @@
                         Object.keys(local).forEach(function(k) { if (!(k in remota)) delete local[k]; });
                         Object.assign(local, remota);
                         local.id = idLocal; local.numero = numeroLocal;
-                        local.syncChave = chave;
+                        local.syncChave = String(chave).length <= 200 ? chave : local.syncChave;
+                        comandasSyncChave(local);
                         local.atualizadoEm = reg.em || 0;
-                        comandasSync.snapshot[chave] = { hash: comandasSyncHashComanda(local), em: local.atualizadoEm };
+                        comandasSync.snapshot[comandasSyncChave(local)] = { hash: comandasSyncHashComanda(local), em: local.atualizadoEm };
                         mudou = true;
                         if (!primeira && reg.origem !== pdvSyncAparelho() && papelAtualPDV() === 'admin') {
                             var statusDepois = local.motoboyStatus || 'aguardando';
