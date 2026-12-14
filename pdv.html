@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-14e-voz-rl -->
+<!-- PDV-VERSAO: 2026-12-14f-motoboy-total -->
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -9914,6 +9914,7 @@
                 try { iniciarPdvSync(); } catch (e) {}
                 try { iniciarComandasSync(); } catch (e) {}
                 try { iniciarMotoboyPresenca(); } catch (e) {}
+                try { iniciarMotoboyEntregasDia(); } catch (e) {}
             } catch (e) {
                 console.warn('[Firebase] Falha ao ligar o ouvinte:', e);
                 atualizarBadgeFirebase('erro');
@@ -9952,13 +9953,16 @@
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-14e-voz-rl';
+        var PDV_VERSAO_ATUAL = '2026-12-14f-motoboy-total';
         var motoboyPresencaAtual = null;
+        var motoboyEntregasDiaMapa = {};
+        var motoboyEntregasDiaOuvindo = false;
         var motoboyPresencasMapa = {};
         var motoboyPresencaPrimeira = true;
 
         function comandasSyncNo() { return pdvSyncEh2027() ? 'perfectpizzaria2027/comandasAbertas' : 'comandasAbertas'; }
         function motoboyPresencaNo() { return pdvSyncEh2027() ? 'perfectpizzaria2027/motoboyPresenca' : 'motoboyPresenca'; }
+        function motoboyEntregasDiaNo() { return pdvSyncEh2027() ? 'perfectpizzaria2027/motoboyEntregasDia' : 'motoboyEntregasDia'; }
         function comandasSyncFilaChave() { return pdvSyncPrefixo() + 'comandas_sync_fila_v1'; }
         function comandasSyncSanitizar(s) { return String(s || '').replace(/[.#$\[\]\/]/g, '_'); }
         // Chave CURTA e determinística: pedido Selo10 grande tem
@@ -10667,17 +10671,94 @@
             }
             return true;
         }
-        function motoboyEntregasHoje(m) {
-            var hoje = new Date();
-            var mesmoDia = function(iso) {
-                if (!iso) return false;
-                var d = new Date(iso);
-                return d.getFullYear() === hoje.getFullYear() && d.getMonth() === hoje.getMonth() && d.getDate() === hoje.getDate();
-            };
-            return (state.comandas || []).concat(state.pedidos || []).filter(function(c) {
-                return c.motoboyStatus === 'entregue' && mesmoDia(c.motoboyEntregueEm) &&
-                    (c.motoboyId ? c.motoboyId === m.id : (c.motoboyNome || '') === m.nome);
-            }).length;
+        // ---------- Total das entregas do dia (motoboy e admin) ----------
+        // Pedido do Bruno (14/12/2026): o motoboy vê o TOTAL das
+        // entregas dele no dia. Cada entrega vira um registro mínimo
+        // na nuvem (só motoboy, taxa e hora — nunca itens/valor da
+        // pizza), então o total não some quando o admin finaliza a
+        // comanda em outro celular e bate igual na área do motoboy e
+        // no admin. Desfazer a entrega apaga o registro.
+        function motoboyDiaChave(d) {
+            d = d || new Date();
+            var p = function(n) { return String(n).padStart(2, '0'); };
+            return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+        }
+        function motoboyEntregasHojeLista(m) {
+            var hoje = motoboyDiaChave();
+            var porChave = {};
+            Object.keys(motoboyEntregasDiaMapa || {}).forEach(function(chave) {
+                var r = motoboyEntregasDiaMapa[chave];
+                if (!r || typeof r !== 'object') return;
+                if (r.dia && r.dia !== hoje) return;
+                var dele = r.motoboyId ? r.motoboyId === m.id : (r.motoboyNome || '') === m.nome;
+                if (dele) porChave[chave] = { taxa: Number(r.taxa) || 0, entregueEm: r.entregueEm || '', numero: r.numero || null };
+            });
+            (state.comandas || []).concat(state.pedidos || []).forEach(function(c) {
+                if (!c || c.motoboyStatus !== 'entregue' || !c.motoboyEntregueEm) return;
+                if (motoboyDiaChave(new Date(c.motoboyEntregueEm)) !== hoje) return;
+                var dele = c.motoboyId ? c.motoboyId === m.id : (c.motoboyNome || '') === m.nome;
+                if (!dele) return;
+                var chave = '';
+                try { chave = comandasSyncChave(c); } catch (e) { chave = 'id_' + c.id; }
+                if (!porChave[chave]) porChave[chave] = { taxa: Number(c.taxa) || 0, entregueEm: c.motoboyEntregueEm, numero: c.numero || null };
+            });
+            return Object.keys(porChave).map(function(k) { return porChave[k]; });
+        }
+        function motoboyResumoHoje(m) {
+            var lista = motoboyEntregasHojeLista(m);
+            var totalTaxas = lista.reduce(function(s, r) { return s + (Number(r.taxa) || 0); }, 0);
+            return { quantidade: lista.length, totalTaxas: totalTaxas };
+        }
+        function motoboyEntregasHoje(m) { return motoboyResumoHoje(m).quantidade; }
+        function motoboyRegistrarEntregaDia(c) {
+            if (!c) return;
+            var chave = '';
+            try { chave = comandasSyncChave(c); } catch (e) { chave = 'id_' + c.id; }
+            if (!chave) return;
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (c.motoboyStatus === 'entregue' && c.motoboyEntregueEm && (c.motoboyId || c.motoboyNome)) {
+                var registro = {
+                    dia: motoboyDiaChave(new Date(c.motoboyEntregueEm)),
+                    motoboyId: c.motoboyId || '', motoboyNome: c.motoboyNome || '',
+                    taxa: Number(c.taxa) || 0, entregueEm: c.motoboyEntregueEm,
+                    numero: c.numero || null
+                };
+                if (registro.dia === motoboyDiaChave()) motoboyEntregasDiaMapa[chave] = registro;
+                if (db) db.ref(motoboyEntregasDiaNo() + '/' + registro.dia + '/' + chave).set(registro)
+                    .catch(function(err) { console.warn('[motoboy] Falha ao registrar entrega do dia:', err); });
+            } else {
+                delete motoboyEntregasDiaMapa[chave];
+                if (db) db.ref(motoboyEntregasDiaNo() + '/' + motoboyDiaChave() + '/' + chave).remove()
+                    .catch(function(err) { console.warn('[motoboy] Falha ao apagar registro de entrega:', err); });
+            }
+        }
+        function iniciarMotoboyEntregasDia() {
+            if (motoboyEntregasDiaOuvindo === motoboyDiaChave()) return;
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (!db) return;
+            motoboyEntregasDiaOuvindo = motoboyDiaChave();
+            db.ref(motoboyEntregasDiaNo() + '/' + motoboyDiaChave()).on('value', function(snap) {
+                motoboyEntregasDiaMapa = snap.val() || {};
+                // Migração: entrega de hoje que só existe neste aparelho
+                // (de antes deste registro, ou finalizada aqui) sobe uma vez.
+                (state.comandas || []).concat(state.pedidos || []).forEach(function(c) {
+                    if (!c || c.motoboyStatus !== 'entregue' || !c.motoboyEntregueEm) return;
+                    if (motoboyDiaChave(new Date(c.motoboyEntregueEm)) !== motoboyDiaChave()) return;
+                    var chave = '';
+                    try { chave = comandasSyncChave(c); } catch (e) { chave = 'id_' + c.id; }
+                    if (chave && !motoboyEntregasDiaMapa[chave]) motoboyRegistrarEntregaDia(c);
+                });
+                renderMotoboy();
+                // Não apaga o que o admin está digitando no cadastro.
+                var foco = document.activeElement;
+                var digitando = foco && (foco.id || '').indexOf('motoboy') === 0 && foco.value;
+                if (!digitando) { try { renderMotoboysConfig(); } catch (e) {} }
+            }, function(err) {
+                motoboyEntregasDiaOuvindo = false;
+                console.warn('[motoboy] Ouvinte de entregas do dia cancelado:', err);
+            });
         }
         function motoboyComEntregaAgora(m) {
             return (state.comandas || []).filter(function(c) {
@@ -10705,7 +10786,7 @@
                     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
                     '<b style="font-size:16px;">🛵 ' + escapeHtml(m.nome) + '</b>' + status + '</div>' +
                     '<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">' + agora +
-                    ' • Entregas hoje: <b>' + motoboyEntregasHoje(m) + '</b></div>' +
+                    ' • Entregas hoje: <b>' + motoboyResumoHoje(m).quantidade + '</b> • Taxas hoje: <b>' + formatMoney(motoboyResumoHoje(m).totalTaxas) + '</b></div>' +
                     '<div class="input-group" style="margin-top:10px;"><label>Nome</label>' +
                     '<input type="text" class="input-field" id="motoboyNome' + sufixo + '-' + m.id + '" value="' + escapeHtml(m.nome) + '" autocomplete="off"></div>' +
                     '<div class="input-group"><label>Nova senha (deixe vazio para manter)</label>' +
@@ -10802,6 +10883,10 @@
         function renderMotoboy() {
             var lista = document.getElementById('motoboyLista');
             if (!lista) return;
+            if (motoboyEntregasDiaOuvindo && motoboyEntregasDiaOuvindo !== motoboyDiaChave()) {
+                motoboyEntregasDiaMapa = {};
+                try { iniciarMotoboyEntregasDia(); } catch (e) {}
+            }
             var entregas = entregasMotoboy();
             var btnCaminho = document.getElementById('motoboyBtnCaminho');
             if (btnCaminho) {
@@ -10813,11 +10898,24 @@
                     btnCaminho.style.background = '#FF6B35';
                 }
             }
+            var resumoHoje = motoboyResumoHoje(motoboyAtual());
+            var minhasAbertas = entregas.filter(function(c) {
+                var atual = motoboyAtual();
+                return (c.motoboyStatus || 'aguardando') === 'aceito' &&
+                    (c.motoboyId ? c.motoboyId === atual.id : (c.motoboyNome || '') === atual.nome);
+            });
+            var receberAbertas = minhasAbertas.reduce(function(soma, c) { return soma + (Number(c.total) || 0); }, 0);
+            var htmlResumo = '<div style="background:#1E8449;border-radius:14px;padding:16px;margin:0 0 14px;color:#fff;">' +
+                '<div style="font-size:15px;font-weight:700;">💰 Suas entregas hoje</div>' +
+                '<div style="font-size:26px;font-weight:800;margin-top:4px;">' + resumoHoje.quantidade +
+                    (resumoHoje.quantidade === 1 ? ' entrega' : ' entregas') + ' • Taxas: ' + formatMoney(resumoHoje.totalTaxas) + '</div>' +
+                (minhasAbertas.length ? '<div style="font-size:15px;margin-top:6px;">A receber dos clientes nas suas entregas em aberto: <b>' + formatMoney(receberAbertas) + '</b></div>' : '') +
+                '</div>';
             if (!entregas.length) {
-                lista.innerHTML = '<div style="text-align:center;color:#bbb;padding:40px 16px;font-size:18px;">🛵<br><br>Nenhuma entrega agora.<br>Quando entrar pedido de entrega, aparece aqui sozinho.</div>';
+                lista.innerHTML = htmlResumo + '<div style="text-align:center;color:#bbb;padding:40px 16px;font-size:18px;">🛵<br><br>Nenhuma entrega agora.<br>Quando entrar pedido de entrega, aparece aqui sozinho.</div>';
                 return;
             }
-            lista.innerHTML = entregas.map(function(c) {
+            lista.innerHTML = htmlResumo + entregas.map(function(c) {
                 var status = c.motoboyStatus || 'aguardando';
                 var end = enderecoComandaPDV(c);
                 var tel = String(c.telefone || '').replace(/\D/g, '');
@@ -10881,6 +10979,7 @@
             if (status === 'aguardando') { delete c.motoboyAceitoEm; delete c.motoboyEntregueEm; }
             c.atualizadoEm = Date.now();
             saveData();
+            try { motoboyRegistrarEntregaDia(c); } catch (e) {}
             comandasSyncVigiar();
             try { updateComandaList(); } catch (e) {}
             renderMotoboy();
