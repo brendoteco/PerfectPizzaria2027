@@ -22126,13 +22126,20 @@ function closeLastOrdersModal() {
     // Fonética simples pt-BR para tolerar erro de transcrição:
     // "presunbacon"~"presubacon", "calabreza"~"calabresa",
     // "xocolate"~"chocolate", sílaba comida, letra trocada.
+    // Troca r<->l é o erro mais comum do reconhecimento
+    // ("quatlo queijos", "flango cleam", "calablesa",
+    // "chocorate", "doce de reite"): r e l viram a mesma letra
+    // aqui. m/n também ("flambeco" = Fran/Bacon, "cleam" =
+    // cream). Só vale na comparação tolerante: nome que só
+    // difere por r/l ou m/n empata e a dúvida pergunta.
     function vozFon(s) {
         return vozNorm(s).replace(/\s+/g, '')
             .replace(/ph/g, 'f').replace(/ch/g, 'x').replace(/lh/g, 'li').replace(/nh/g, 'ni')
             .replace(/qu/g, 'k').replace(/c(?=[ei])/g, 's').replace(/c/g, 'k')
             .replace(/g(?=[ei])/g, 'j').replace(/ss/g, 's').replace(/rr/g, 'r')
             .replace(/z/g, 's').replace(/y/g, 'i').replace(/w/g, 'u').replace(/h/g, '')
-            .replace(/ou/g, 'o').replace(/ei/g, 'e').replace(/([a-z])\1+/g, '$1');
+            .replace(/ou/g, 'o').replace(/ei/g, 'e').replace(/([a-z])\1+/g, '$1')
+            .replace(/l/g, 'r').replace(/m/g, 'n');
     }
     function vozSimilaridade(a, b) {
         a = vozFon(a); b = vozFon(b);
@@ -22147,6 +22154,20 @@ function closeLastOrdersModal() {
         if (ea.length >= 3 && eb.length >= 3) {
             var simE = 1 - vozDistancia(ea, eb) / Math.max(ea.length, eb.length);
             sim = Math.max(sim, simE * 0.97);
+        }
+        // Sílaba comida: o falado é o nome com letras faltando, na
+        // ordem ("calabesa", "portugesa", "marguita", "choclate").
+        var menor = a.length <= b.length ? a : b;
+        var maior = a.length <= b.length ? b : a;
+        if (menor.length >= 5 && menor.charAt(0) === maior.charAt(0) &&
+            menor.length / maior.length >= 0.62) {
+            var p = 0;
+            for (var i = 0; i < maior.length && p < menor.length; i++) {
+                if (maior.charAt(i) === menor.charAt(p)) p++;
+            }
+            if (p === menor.length) {
+                sim = Math.max(sim, 0.8 + 0.15 * (menor.length / maior.length));
+            }
         }
         return sim;
     }
@@ -22205,9 +22226,22 @@ function closeLastOrdersModal() {
             for (var i = 0; i + n <= tokens.length; i++) {
                 var grupo = tokens.slice(i, i + n);
                 var inicio = grupo[0].inicio, fim = grupo[n - 1].fim;
-                if (escolhidos.some(function (e) { return inicio < e.fim && e.inicio < fim; })) continue;
+                // Frase maior tolerante pode conter apelido exato
+                // curto/genérico ("quatlo QUEIJOS", "flan BACON",
+                // "doce de reite"): não descarta aqui; na hora de
+                // aceitar, ela substitui o curto se casar bem.
+                if (escolhidos.some(function (e) {
+                    return inicio < e.fim && e.inicio < fim &&
+                        !(inicio <= e.inicio && e.fim <= fim && (fim - inicio) > (e.fim - e.inicio));
+                })) continue;
                 if (grupo.some(function (t) { return /^\d+$/.test(t.txt); })) continue;
                 if (VOZ_PALAVRAS_COMANDO[grupo[0].txt] || VOZ_PALAVRAS_COMANDO[grupo[n - 1].txt]) continue;
+                // Palavra estrutural no meio ("flambeco METADE
+                // calabresa") não é nome de sabor: não casa frase
+                // atravessando a metade/tamanho.
+                if (grupo.some(function (t) {
+                    return /^(metade|metades|grande|grandes|media|medias|pizza|pizzas|sabor|sabores|borda|bordas)$/.test(t.txt);
+                })) continue;
                 if (/^(de|da|do|com|e)$/.test(grupo[0].txt) || /^(de|da|do|com|e)$/.test(grupo[n - 1].txt)) continue;
                 var falado = grupo.map(function (t) { return t.txt; }).join(' ');
                 if (falado.replace(/\s+/g, '').length < 3) continue;
@@ -22243,8 +22277,20 @@ function closeLastOrdersModal() {
             return (b.confianca - a.confianca) || ((b.fim - b.inicio) - (a.fim - a.inicio)) || (a.inicio - b.inicio);
         });
         fuzzy.forEach(function (c) {
-            var sobrepoe = escolhidos.some(function (e) { return c.inicio < e.fim && e.inicio < c.fim; });
-            if (!sobrepoe) escolhidos.push(c);
+            var sobrepoe = escolhidos.filter(function (e) { return c.inicio < e.fim && e.inicio < c.fim; });
+            if (!sobrepoe.length) { escolhidos.push(c); return; }
+            // Substitui apelido exato curto contido na frase maior
+            // só com casamento forte e sem ambiguidade nova: se o
+            // tolerante também estiver em dúvida, mantém o exato
+            // (que já pergunta quando é genérico).
+            var contidos = sobrepoe.length === 1 && sobrepoe.every(function (e) {
+                return c.inicio <= e.inicio && e.fim <= c.fim &&
+                    (c.fim - c.inicio) > (e.fim - e.inicio);
+            });
+            if (contidos && !c.ambiguo && c.confianca >= 0.85) {
+                escolhidos = escolhidos.filter(function (e) { return sobrepoe.indexOf(e) < 0; });
+                escolhidos.push(c);
+            }
         });
         escolhidos.sort(function (a, b) { return a.inicio - b.inicio; });
         // Mesmo item repetido colado ("calabresa calabresa") conta uma vez.
