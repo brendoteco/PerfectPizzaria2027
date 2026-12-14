@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-14b-simulador-cupom -->
+<!-- PDV-VERSAO: 2026-12-14c-custo-pizza-nova -->
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -6127,11 +6127,11 @@
                 </div>
                 <div class="input-group">
                     <label>Preço Média (R$)</label>
-                    <input type="number" class="input-field" id="pizzaEditPreco" step="0.01" placeholder="0.00">
+                    <input type="number" class="input-field" id="pizzaEditPreco" step="0.01" placeholder="0.00" oninput="renderPizzaEditFichaResumo()">
                 </div>
                 <div class="input-group">
                     <label>Preço Grande (R$)</label>
-                    <input type="number" class="input-field" id="pizzaEditPrecoGrande" step="0.01" placeholder="0.00">
+                    <input type="number" class="input-field" id="pizzaEditPrecoGrande" step="0.01" placeholder="0.00" oninput="renderPizzaEditFichaResumo()">
                 </div>
                 <div class="input-group">
                     <label>Descrição</label>
@@ -6146,6 +6146,15 @@
                         <button type="button" class="btn-secondary" onclick="enviarFotoPizzaSelo10()">Enviar foto</button>
                     </div>
                     <div id="pizzaEditImagemStatus" style="font-size:11px;color:var(--text-muted);margin-top:4px;"></div>
+                </div>
+                <div class="input-group" style="border:1px solid var(--border,#444);border-radius:10px;padding:10px;">
+                    <label>💰 Custo desta pizza (ficha técnica)</label>
+                    <p style="color:var(--text-muted);font-size:11px;margin:4px 0 8px;">Quanto você gasta para fazer esta pizza: escolha os ingredientes e as quantidades, igual às outras pizzas em Custos &gt; Fichas. Entra no painel Custo &amp; Lucro e no simulador do cupom. Se deixar vazio, ela fica marcada como <b>sem custo cadastrado</b>.</p>
+                    <div id="pizzaEditFichaItens"></div>
+                    <button type="button" class="ficha-add-ing" onclick="pizzaEditFichaAdicionar()">
+                        <i class="fas fa-plus"></i> Adicionar Ingrediente
+                    </button>
+                    <div id="pizzaEditFichaResumo" style="margin-top:8px;"></div>
                 </div>
                 <button class="btn-primary" onclick="savePizzaEdit()">
                     <i class="fas fa-save"></i> Salvar Pizza
@@ -9943,7 +9952,7 @@
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-14b-simulador-cupom';
+        var PDV_VERSAO_ATUAL = '2026-12-14c-custo-pizza-nova';
         var motoboyPresencaAtual = null;
         var motoboyPresencasMapa = {};
         var motoboyPresencaPrimeira = true;
@@ -17575,6 +17584,7 @@
             carregarImagensParaEdicao(document.getElementById('pizzaEditImagem'), '', document.getElementById('pizzaEditImagemPreview'));
             document.getElementById('pizzaEditImagemUpload').value = '';
             document.getElementById('pizzaEditImagemStatus').textContent = '';
+            pizzaEditFichaAbrir(null);
             document.getElementById('modalPizzaEdit').classList.add('active');
         }
 
@@ -17592,6 +17602,7 @@
             carregarImagensParaEdicao(document.getElementById('pizzaEditImagem'), pizza.imagem || '', document.getElementById('pizzaEditImagemPreview'));
             document.getElementById('pizzaEditImagemUpload').value = '';
             document.getElementById('pizzaEditImagemStatus').textContent = '';
+            pizzaEditFichaAbrir(pizza);
             document.getElementById('modalPizzaEdit').classList.add('active');
         }
 
@@ -17622,6 +17633,7 @@
             }
 
             let fotoPizzaMudou = false;
+            let pizzaSalvaRef = null;
             if (state.editingPizza) {
                 const pizza = state.CARDAPIO.find(p => p.id === state.editingPizza);
                 if (pizza) {
@@ -17634,6 +17646,7 @@
                     pizza.descricao = descricao;
                     pizza.imagem = imagem;
                     fotoPizzaMudou = marcarFotoSalva(pizza, fotoAntesPizza, nomeAntesPizza);
+                    pizzaSalvaRef = pizza;
                 }
             } else {
                 // Id nunca reusado: excluir a maior e criar outra
@@ -17641,7 +17654,7 @@
                 // herda id - e com ele marcacao da promocao, foto
                 // ou id do site - da pizza anterior.
                 const newId = Math.max(Math.max(...state.CARDAPIO.map(p => p.id), 0) + 1, Date.now());
-                state.CARDAPIO.push({
+                const novaPizzaRef = {
                     id: newId,
                     nome,
                     categoria,
@@ -17650,20 +17663,24 @@
                     descricao,
                     imagem,
                     imagemAtualizadaEm: imagem ? Date.now() : undefined
-                });
+                };
+                state.CARDAPIO.push(novaPizzaRef);
+                pizzaSalvaRef = novaPizzaRef;
                 // Pizza nova entra em todos os lugares e na Grande
                 // 3 Sabores por padrao: sem marcacao fora-da-promocao.
                 promoTresForaRemoverPDV(newId, nome);
                 if (imagem) { fotoPizzaMudou = true; fotoRegistroGravar(nome, imagem, Date.now()); }
 
-                // Garante que a pizza nova entre automaticamente em Custos/CMV,
-                // criando uma Ficha Técnica correspondente (mesma estrutura das demais pizzas).
-                // Protegido em try/catch para nunca impedir o salvamento da pizza em si.
-                try {
-                    criarFichaTecnicaParaPizza(nome);
-                } catch (e) {
-                    console.error('Erro ao criar ficha técnica automática:', e);
-                }
+            }
+
+            // Custo/ficha preenchido no formulario entra em Custos,
+            // painel Custo & Lucro e simulador do cupom, vinculado
+            // a esta pizza. Vazio = sem custo cadastrado (avisado).
+            let pizzaTemCusto = false;
+            try {
+                pizzaTemCusto = salvarPizzaEditFicha(pizzaSalvaRef);
+            } catch (e) {
+                console.error('Erro ao salvar ficha de custo da pizza:', e);
             }
 
             desmarcarItemExcluido(nome);
@@ -17675,7 +17692,8 @@
             try { renderPromoTresForaConfigPDV(); } catch (e) {}
             try { balcaoRender(); } catch (e) {}
             closePizzaModal();
-            if (fotoPizzaMudou) avisarFotoSalva(imagem); else showToast('Pizza salva!');
+            if (!pizzaTemCusto) showToast('Pizza salva! ⚠️ Sem custo cadastrado — edite a pizza e preencha o custo para ver o lucro.', 'error');
+            else if (fotoPizzaMudou) avisarFotoSalva(imagem); else showToast('Pizza salva com custo!');
         }
 
         // Cria automaticamente uma Ficha Técnica vazia para uma pizza nova,
@@ -17695,6 +17713,142 @@
             // Atualiza a lista de fichas se a tela de custos já estiver com o conteúdo montado
             const fichasList = document.getElementById('fichasPizzaList');
             if (fichasList && fichasList.innerHTML) renderFichas();
+        }
+
+        // ==========================================
+        // CUSTO DA PIZZA NO CADASTRO (ficha técnica no formulário)
+        // Pizza nova já nasce com a parte de custo para preencher na
+        // hora, igual às outras; editar mostra a ficha atual.
+        // Sem quantidade preenchida = sem custo cadastrado (avisa,
+        // nunca inventa número).
+        // ==========================================
+        var pizzaEditFichaItens = [];
+
+        function pizzaEditFichaBase() {
+            // Linhas base que quase toda pizza tem, com quantidade
+            // EM BRANCO para o Bruno preencher quanto gasta.
+            var base = [
+                { ingId: 'massa', exemplo: 'ex: 1' },
+                { ingId: 'molho', exemplo: 'ex: 120' },
+                { ingId: 'mussarela', exemplo: 'ex: 200' },
+                { ingId: 'oregano', exemplo: 'ex: 2' },
+                { ingId: 'lenha', exemplo: 'ex: 3' },
+                { ingId: 'embalagem', exemplo: 'ex: 1' }
+            ];
+            var existentes = (typeof custosState !== 'undefined' && custosState.ingredientes) || [];
+            var linhas = base.filter(function(b) { return existentes.some(function(i) { return i.id === b.ingId; }); })
+                .map(function(b) { return { ingId: b.ingId, qtd: 0, exemplo: b.exemplo }; });
+            return linhas.length ? linhas : [{ ingId: '', qtd: 0 }];
+        }
+
+        function pizzaEditFichaAbrir(pizza) {
+            try {
+                if (pizza && typeof fichaDaPizza === 'function') {
+                    var ficha = fichaDaPizza(pizza);
+                    pizzaEditFichaItens = (ficha && ficha.itens && ficha.itens.length)
+                        ? ficha.itens.map(function(it) { return { ingId: it.ingId, qtd: it.qtd }; })
+                        : pizzaEditFichaBase();
+                } else {
+                    pizzaEditFichaItens = pizzaEditFichaBase();
+                }
+            } catch (e) { pizzaEditFichaItens = [{ ingId: '', qtd: 0 }]; }
+            renderPizzaEditFicha();
+        }
+
+        function pizzaEditFichaValidos() {
+            return (pizzaEditFichaItens || []).filter(function(it) { return it && it.ingId && Number(it.qtd) > 0; })
+                .map(function(it) { return { ingId: it.ingId, qtd: Number(it.qtd) }; });
+        }
+
+        function renderPizzaEditFicha() {
+            var box = document.getElementById('pizzaEditFichaItens');
+            if (!box) return;
+            var ings = (typeof custosState !== 'undefined' && custosState.ingredientes) || [];
+            var esc = function(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
+            box.innerHTML = pizzaEditFichaItens.map(function(item, ii) {
+                return '<div class="ficha-ing-row">'
+                    + '<div><label>Ingrediente</label><select class="input-field" onchange="pizzaEditFichaIng(' + ii + ', this.value)">'
+                    + '<option value="">— Selecione —</option>'
+                    + ings.map(function(ing) { return '<option value="' + esc(ing.id) + '"' + (item.ingId === ing.id ? ' selected' : '') + '>' + esc(ing.nome) + ' (' + esc(ing.unidade) + ')</option>'; }).join('')
+                    + '</select></div>'
+                    + '<div><label>Quantidade</label><input type="number" class="input-field" step="0.001" min="0" placeholder="' + esc(item.exemplo || '0') + '" value="' + (Number(item.qtd) > 0 ? item.qtd : '') + '" oninput="pizzaEditFichaQtd(' + ii + ', this.value)"></div>'
+                    + '<div><label>Custo</label><input type="text" class="input-field" readonly id="pizzaEditFichaCusto-' + ii + '" value="' + (typeof calcItemCusto === 'function' ? calcItemCusto(item) : 'R$ 0,0000') + '"></div>'
+                    + '<button type="button" class="ficha-delete-btn" style="margin-top:16px;" onclick="pizzaEditFichaRemover(' + ii + ')"><i class="fas fa-trash"></i></button>'
+                    + '</div>';
+            }).join('');
+            renderPizzaEditFichaResumo();
+        }
+
+        function renderPizzaEditFichaResumo() {
+            var box = document.getElementById('pizzaEditFichaResumo');
+            if (!box) return;
+            var validos = pizzaEditFichaValidos();
+            var custo = validos.reduce(function(s, it) { return s + (typeof calcItemCustoNum === 'function' ? calcItemCustoNum(it) : 0); }, 0);
+            if (!validos.length || !(custo > 0)) {
+                box.innerHTML = '<div style="background:rgba(243,156,18,0.12);border-radius:8px;padding:8px;font-size:12px;color:var(--warning,#F39C12);">⚠️ <b>Sem custo cadastrado</b> — preencha as quantidades acima para esta pizza entrar no custo e no lucro igual às outras.</div>';
+                return;
+            }
+            var precoM = parseFloat((document.getElementById('pizzaEditPreco') || {}).value) || 0;
+            var precoG = parseFloat((document.getElementById('pizzaEditPrecoGrande') || {}).value) || precoM;
+            var linha = function(rotulo, preco) {
+                if (!(preco > 0)) return '';
+                var lucro = preco - custo;
+                var margem = lucro / preco * 100;
+                var cor = lucro >= 0 ? '#27AE60' : '#E74C3C';
+                return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;"><span>' + rotulo + ' ' + formatMoney(preco) + '</span><span>lucro <b style="color:' + cor + ';">' + formatMoney(lucro) + '</b> (' + margem.toFixed(1).replace('.', ',') + '%)</span></div>';
+            };
+            box.innerHTML = '<div style="background:var(--surface-light);border-radius:8px;padding:8px;">'
+                + '<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;"><span>Custo total da pizza</span><span style="color:var(--danger,#E74C3C);">' + formatMoney(custo) + '</span></div>'
+                + linha('Média', precoM) + linha('Grande', precoG) + '</div>';
+        }
+
+        function pizzaEditFichaIng(ii, val) {
+            if (!pizzaEditFichaItens[ii]) return;
+            pizzaEditFichaItens[ii].ingId = val;
+            renderPizzaEditFicha();
+        }
+
+        function pizzaEditFichaQtd(ii, val) {
+            if (!pizzaEditFichaItens[ii]) return;
+            pizzaEditFichaItens[ii].qtd = parseFloat(String(val).replace(',', '.')) || 0;
+            var el = document.getElementById('pizzaEditFichaCusto-' + ii);
+            if (el && typeof calcItemCusto === 'function') el.value = calcItemCusto(pizzaEditFichaItens[ii]);
+            renderPizzaEditFichaResumo();
+        }
+
+        function pizzaEditFichaAdicionar() {
+            pizzaEditFichaItens.push({ ingId: '', qtd: 0 });
+            renderPizzaEditFicha();
+        }
+
+        function pizzaEditFichaRemover(ii) {
+            pizzaEditFichaItens.splice(ii, 1);
+            if (!pizzaEditFichaItens.length) pizzaEditFichaItens = [{ ingId: '', qtd: 0 }];
+            renderPizzaEditFicha();
+        }
+
+        // Grava a ficha do formulário vinculada à pizza (pizzaId),
+        // sincroniza como o resto do financeiro e atualiza painel
+        // Custo & Lucro + simulador do cupom. Retorna true se tem custo.
+        function salvarPizzaEditFicha(pizza) {
+            if (!pizza || typeof custosState === 'undefined' || !Array.isArray(custosState.fichas)) return false;
+            var itens = pizzaEditFichaValidos();
+            var ficha = custosState.fichas.find(function(f) { return f.pizzaId === pizza.id; })
+                || (typeof fichaDaPizza === 'function' ? fichaDaPizza(pizza) : null)
+                || custosState.fichas.find(function(f) { return normalizarNome(f.nome) === normalizarNome(pizza.nome); });
+            if (!ficha) {
+                ficha = { id: 'ficha_' + Date.now(), nome: pizza.nome, itens: [], custoTotal: 0 };
+                custosState.fichas.push(ficha);
+            }
+            ficha.nome = pizza.nome;
+            ficha.pizzaId = pizza.id;
+            ficha.itens = itens;
+            ficha.custoTotal = itens.reduce(function(s, it) { return s + (typeof calcItemCustoNum === 'function' ? calcItemCustoNum(it) : 0); }, 0);
+            try { salvarCustosState(); } catch (e) {}
+            try { renderFichas(); } catch (e) {}
+            try { renderPainelCustoLucro(); } catch (e) {}
+            try { renderSimuladorCupomPDV(); } catch (e) {}
+            return itens.length > 0 && ficha.custoTotal > 0;
         }
 
         function deletePizza(id) {
