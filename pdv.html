@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-13f-codigo-curto -->
+<!-- PDV-VERSAO: 2026-12-14a-horario-agendado -->
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -5623,6 +5623,25 @@
                 </div>
 
                 <div class="settings-section">
+                    <div class="settings-title">📅 Agendamento e evento — horários marcados</div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Quando um cliente agenda, o próximo cliente vê o horário marcado no site (só o horário — nunca nome, telefone ou pedido de outro cliente). Agendamento normal pode entrar no mesmo horário mesmo assim. Evento é diferente: com o bloqueio ligado, outro cliente não consegue marcar evento no mesmo dia e horário. Cancelar ou excluir na Agenda libera o horário. Salve em <strong>Salvar Promoções</strong>: sincroniza com o outro celular e o site atualiza ao vivo em segundos.</p>
+                    <div class="input-group">
+                        <label>Mostrar horário já agendado no site</label>
+                        <select class="input-field" id="cfgMostrarHorarioAgendado">
+                            <option value="sim">Sim — mostra ⏰ já agendado</option>
+                            <option value="nao">Não — esconde a marca</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Bloquear evento em horário já marcado</label>
+                        <select class="input-field" id="cfgBloquearEventoHorario">
+                            <option value="sim">Sim — outro evento não entra no mesmo horário</option>
+                            <option value="nao">Não — deixa marcar evento no mesmo horário</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="settings-section">
                     <div class="settings-title">🎛️ Botões flutuantes do site</div>
                     <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Escolha de que lado fica cada bolinha flutuante do site do cliente e a ordem na coluna (a primeira da lista fica mais embaixo). O padrão da Perfect Pizzaria é <strong>todos à esquerda</strong>. Depois de salvar e publicar/salvar no site, quem já está com a página aberta recebe sozinho, sem recarregar e sem mexer no carrinho.</p>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
@@ -6372,6 +6391,8 @@
                     conviteAtivo: true,
                     convitePercentual: 0.30,
                     vozAtivo: true,
+                    mostrarHorarioAgendado: true,
+                    bloquearEventoHorario: true,
                     vozTexto: 'Peça falando! Toque no microfone e diga seu pedido',
                     linkSiteWhatsAtivo: true,
                     linkSiteWhatsTexto: '🍕 Peça pelo nosso cardápio digital:',
@@ -7653,7 +7674,7 @@
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -8428,6 +8449,57 @@
         var agendamentosPDVEscutando = false;
         var agendamentosPDVErro = '';
         var agendamentosCargaInicialFeita = false;
+        // Nó público mínimo de horários marcados (dia+hora+modo,
+        // SEM dado pessoal): o Selo10 mostra "já agendado" e
+        // bloqueia segundo EVENTO no mesmo dia+hora. Cancelar/
+        // excluir aqui libera a marca; a reconciliação abaixo
+        // preenche marcas de agendamentos antigos e limpa órfãs.
+        var NO_HORARIOS_AGENDA_PDV = 'perfectpizzaria2027/agendamentosHorarios';
+        var marcadoresHorariosReconciliadosPDV = false;
+        function caminhoMarcadorHorarioPDV(chave, ag) {
+            if (!chave || !ag || !ag.dia || !ag.hora) return '';
+            return NO_HORARIOS_AGENDA_PDV + '/' + ag.dia + '/' + String(ag.hora).replace(':', '') + '/' + chave;
+        }
+        function sincronizarMarcadorHorarioPDV(chave, ag, remover) {
+            var db = firebaseAppPDV();
+            var caminho = caminhoMarcadorHorarioPDV(chave, ag);
+            if (!db || !caminho) return Promise.resolve(false);
+            var p = remover ? db.ref(caminho).remove() : db.ref(caminho).set(ag.modo === 'evento' ? 'evento' : 'agenda');
+            return p.then(function() { return true; }).catch(function(err) {
+                console.warn('[Agenda] Falha ao atualizar a marca de horário:', err);
+                showToast('⚠️ Não consegui atualizar a marca de horário no site — confira a internet.', 'error');
+                return false;
+            });
+        }
+        function reconciliarMarcadoresHorariosPDV() {
+            if (marcadoresHorariosReconciliadosPDV) return;
+            var db = firebaseAppPDV();
+            if (!db) return;
+            marcadoresHorariosReconciliadosPDV = true;
+            db.ref(NO_HORARIOS_AGENDA_PDV).once('value').then(function(snap) {
+                var atual = (snap && snap.val()) || {};
+                var esperado = {};
+                Object.keys(agendamentosPDVAtual).forEach(function(chave) {
+                    var ag = agendamentosPDVAtual[chave] || {};
+                    if (ag.status === 'cancelado' || !ag.dia || !ag.hora) return;
+                    esperado[ag.dia + '/' + String(ag.hora).replace(':', '') + '/' + chave] = ag.modo === 'evento' ? 'evento' : 'agenda';
+                });
+                var updates = {};
+                Object.keys(esperado).forEach(function(c) { updates[c] = esperado[c]; });
+                Object.keys(atual).forEach(function(dia) {
+                    Object.keys(atual[dia] || {}).forEach(function(hh) {
+                        Object.keys((atual[dia] || {})[hh] || {}).forEach(function(chave) {
+                            var c = dia + '/' + hh + '/' + chave;
+                            if (!(c in esperado)) updates[c] = null;
+                        });
+                    });
+                });
+                if (Object.keys(updates).length) return db.ref(NO_HORARIOS_AGENDA_PDV).update(updates);
+            }).catch(function(err) {
+                marcadoresHorariosReconciliadosPDV = false;
+                console.warn('[Agenda] Reconciliação das marcas de horário falhou (tenta ao reabrir):', err);
+            });
+        }
 
         function iniciarAgendaPDV() {
             if (agendamentosPDVEscutando) { renderAgendaPDV(); return; }
@@ -8464,11 +8536,12 @@
                 var ag = snap && snap.val();
                 if (!ag || typeof ag !== 'object') return;
                 agendamentosPDVAtual[snap.key] = ag;
+                sincronizarMarcadorHorarioPDV(snap.key, ag, ag.status === 'cancelado');
                 atualizarBadgeAgendaPDV();
                 renderAgendaPDV();
             });
             ref.on('child_removed', function(snap) {
-                if (snap && agendamentosPDVAtual[snap.key]) delete agendamentosPDVAtual[snap.key];
+                if (snap && agendamentosPDVAtual[snap.key]) { sincronizarMarcadorHorarioPDV(snap.key, agendamentosPDVAtual[snap.key], true); delete agendamentosPDVAtual[snap.key]; }
                 atualizarBadgeAgendaPDV();
                 renderAgendaPDV();
             });
@@ -8476,6 +8549,7 @@
             // child_added: a partir daí, child_added é agendamento novo.
             ref.once('value').then(function() {
                 agendamentosCargaInicialFeita = true;
+                reconciliarMarcadoresHorariosPDV();
                 atualizarBadgeAgendaPDV();
                 renderAgendaPDV();
             }).catch(function() { agendamentosCargaInicialFeita = true; });
@@ -8619,7 +8693,11 @@
             var db = firebaseAppPDV();
             if (!db || !chave) return Promise.resolve(false);
             return db.ref('perfectpizzaria2027/agendamentos/' + chave).update(dados)
-                .then(function() { return true; })
+                .then(function() {
+                    var ag = agendamentosPDVAtual[chave];
+                    if (ag && dados && dados.status) sincronizarMarcadorHorarioPDV(chave, ag, dados.status === 'cancelado');
+                    return true;
+                })
                 .catch(function(err) { console.warn('[Agenda] Falha ao atualizar:', err); return false; });
         }
 
@@ -8657,6 +8735,7 @@
                     var db = firebaseAppPDV();
                     if (!db) { showToast('Sem conexão com o Firebase agora.', 'error'); return; }
                     db.ref('perfectpizzaria2027/agendamentos/' + chave).remove().then(function() {
+                        sincronizarMarcadorHorarioPDV(chave, ag, true);
                         showToast('🗑️ ' + (ag.cod || 'Agendamento') + ' excluído.');
                     }).catch(function(err) {
                         console.warn('[Agenda] Falha ao excluir:', err);
@@ -9855,7 +9934,7 @@
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-13f-codigo-curto';
+        var PDV_VERSAO_ATUAL = '2026-12-14a-horario-agendado';
         var motoboyPresencaAtual = null;
         var motoboyPresencasMapa = {};
         var motoboyPresencaPrimeira = true;
@@ -15478,6 +15557,8 @@
                 conviteAtivo: true,
                 convitePercentual: 0.30,
                 vozAtivo: true,
+                mostrarHorarioAgendado: true,
+                bloquearEventoHorario: true,
                 vozTexto: 'Peça falando! Toque no microfone e diga seu pedido',
                 linkSiteWhatsAtivo: true,
                 linkSiteWhatsTexto: '🍕 Peça pelo nosso cardápio digital:',
@@ -15527,6 +15608,8 @@
             if (typeof dados.cupomDesconto === 'number' && !isNaN(dados.cupomDesconto) && dados.cupomDesconto > 0 && dados.cupomDesconto < 1) c.cupomDesconto = dados.cupomDesconto;
             if (typeof dados.conviteAtivo === 'boolean') c.conviteAtivo = dados.conviteAtivo;
             if (typeof dados.vozAtivo === 'boolean') c.vozAtivo = dados.vozAtivo;
+            if (typeof dados.mostrarHorarioAgendado === 'boolean') c.mostrarHorarioAgendado = dados.mostrarHorarioAgendado;
+            if (typeof dados.bloquearEventoHorario === 'boolean') c.bloquearEventoHorario = dados.bloquearEventoHorario;
             if (typeof dados.vozTexto === 'string' && dados.vozTexto.trim()) c.vozTexto = dados.vozTexto.trim().slice(0, 120);
             if (dados.botoesFlutuantes && typeof dados.botoesFlutuantes === 'object') c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(dados.botoesFlutuantes);
             if (dados.promoTresSaboresFora !== undefined) c.promoTresSaboresFora = normalizarPromoTresForaPDV(dados.promoTresSaboresFora);
@@ -15561,6 +15644,8 @@
             set('cfgSelo10CupomDesconto', String(Math.round(c.cupomDesconto * 100)));
             set('cfgConviteAtivo', c.conviteAtivo === false ? 'nao' : 'sim');
             set('cfgVozAtivo', c.vozAtivo === false ? 'nao' : 'sim');
+            set('cfgMostrarHorarioAgendado', c.mostrarHorarioAgendado === false ? 'nao' : 'sim');
+            set('cfgBloquearEventoHorario', c.bloquearEventoHorario === false ? 'nao' : 'sim');
             set('cfgVozTexto', c.vozTexto || 'Peça falando! Toque no microfone e diga seu pedido');
             botoesFlutuantesRascunhoPDV = normalizarBotoesFlutuantesPDV(c.botoesFlutuantes);
             renderBotoesFlutuantesConfigPDV();
@@ -15644,6 +15729,8 @@
             if (isNaN(convPct) || convPct < 1 || convPct > 90) { showToast('Desconto do convite inválido — use de 1% a 90%', 'error'); return; }
             c.conviteAtivo = val('cfgConviteAtivo') === 'sim';
             c.vozAtivo = val('cfgVozAtivo') === 'sim';
+            c.mostrarHorarioAgendado = val('cfgMostrarHorarioAgendado') === 'sim';
+            c.bloquearEventoHorario = val('cfgBloquearEventoHorario') === 'sim';
             var vozTexto = val('cfgVozTexto').trim();
             if (vozTexto.length < 2 || vozTexto.length > 120) { showToast('Texto do botão de microfone inválido — use de 2 a 120 caracteres', 'error'); return; }
             c.vozTexto = vozTexto;
