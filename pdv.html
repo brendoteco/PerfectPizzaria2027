@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-13e-chave-curta -->
+<!-- PDV-VERSAO: 2026-12-13f-codigo-curto -->
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -5989,8 +5989,8 @@
             </div>
             <div class="modal-body">
                 <div class="input-group">
-                    <label>Cole aqui o código enviado pelo cliente no WhatsApp</label>
-                    <textarea class="input-field" id="importarPedidoCodigo" rows="5" placeholder="PDV1-..."></textarea>
+                    <label>Digite o código curto do pedido (ex.: #A3F9K2) ou cole a mensagem do WhatsApp</label>
+                    <textarea class="input-field" id="importarPedidoCodigo" rows="5" placeholder="#A3F9K2"></textarea>
                 </div>
                 <button class="btn-primary" onclick="confirmImportarPedido()">
                     <i class="fas fa-check"></i> Importar Pedido
@@ -9855,7 +9855,7 @@
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-13e-chave-curta';
+        var PDV_VERSAO_ATUAL = '2026-12-13f-codigo-curto';
         var motoboyPresencaAtual = null;
         var motoboyPresencasMapa = {};
         var motoboyPresencaPrimeira = true;
@@ -11868,8 +11868,82 @@
 
         function confirmImportarPedido() {
             const codigo = document.getElementById('importarPedidoCodigo').value;
-            const ok = importarPedidoPorCodigo(codigo);
-            if (ok) closeImportarPedidoModal();
+            const resultado = importarPedidoPorCodigo(codigo);
+            if (resultado && typeof resultado.then === 'function') {
+                resultado.then(function(ok) { if (ok) closeImportarPedidoModal(); });
+            } else if (resultado) {
+                closeImportarPedidoModal();
+            }
+        }
+
+        // Nó dos pedidos do site na nuvem (o 2027 usa o nó isolado dele).
+        var PEDIDOS_FIREBASE_NODE = 'perfectpizzaria2027/pedidos';
+
+        // Extrai o código curto (#A3F9K2) do que foi digitado/colado:
+        // aceita só o código (com ou sem #) ou a mensagem inteira do
+        // WhatsApp (procura "Código do pedido: #XXXXXX" nela).
+        function extrairCodigoCurtoPedido(texto) {
+            var bruto = String(texto || '').trim().toUpperCase();
+            var achado = bruto.match(/C[ÓO]DIGO DO PEDIDO[\s:*#]*([A-Z0-9]{6})\b/);
+            if (!achado) achado = bruto.match(/^#?\s*([A-Z0-9]{6})$/);
+            if (!achado) return '';
+            var codigo = achado[1];
+            // Alfabeto do código curto: sem I, L, O, 0, 1 (confundem).
+            if (!/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/.test(codigo)) return '';
+            return codigo;
+        }
+
+        // Importa pelo código curto: busca o pedido na nuvem (campo
+        // codigoCurto gravado junto do pedido) e cria a comanda sem
+        // duplicar. Sem orderByChild (exigiria índice nas regras do
+        // banco): lê os últimos pedidos e filtra aqui no aparelho.
+        async function importarPedidoPorCodigoCurto(codigoCurto) {
+            var db = firebaseAppPDV();
+            if (!db) {
+                showToast('Sem conexão com a nuvem agora — confira a internet e tente de novo.', 'error');
+                return false;
+            }
+            showToast('🔎 Buscando o pedido #' + codigoCurto + ' na nuvem…');
+            var snap;
+            try {
+                snap = await db.ref(PEDIDOS_FIREBASE_NODE).limitToLast(500).once('value');
+            } catch (e) {
+                console.warn('[Importar] Busca pelo código curto falhou:', e);
+                showToast('Não consegui buscar na nuvem agora — confira a internet e tente de novo.', 'error');
+                return false;
+            }
+            var todos = (snap && snap.val()) || {};
+            var achados = Object.keys(todos)
+                .map(function(pushId) { return { pushId: pushId, pedido: todos[pushId] }; })
+                .filter(function(x) {
+                    return x.pedido && typeof x.pedido === 'object'
+                        && String(x.pedido.codigoCurto || '').toUpperCase() === codigoCurto
+                        && (!x.pedido.origem || x.pedido.origem === 'selo10')
+                        && !x.pedido.teste;
+                })
+                .sort(function(a, b) {
+                    return String(b.pedido.data || '').localeCompare(String(a.pedido.data || ''));
+                });
+            if (!achados.length) {
+                showToast('Pedido #' + codigoCurto + ' não encontrado na nuvem. Se o cliente acabou de pedir, espere alguns segundos e tente de novo.', 'error');
+                return false;
+            }
+            var escolhido = achados[0];
+            if (escolhido.pedido.id && pedidoSelo10JaExiste(escolhido.pedido.id)) {
+                showToast('Este pedido já foi importado — a comanda já existe.', 'error');
+                return false;
+            }
+            var comanda = criarComandaPedidoFirebase(escolhido.pushId, escolhido.pedido);
+            if (!comanda) {
+                showToast('Pedido #' + codigoCurto + ' encontrado, mas não consegui montar a comanda.', 'error');
+                return false;
+            }
+            showToast('✅ Pedido #' + codigoCurto + ' importado — comanda #' + String(comanda.numero).padStart(3, '0') + ' criada!');
+            // Imprime se a MPT-II estiver conectada (com reivindicação,
+            // para não imprimir duas vezes em dois celulares); senão
+            // fica aguardando impressora, igual ao pedido automático.
+            try { await tentarImprimirPedidoFirebase(escolhido.pushId, escolhido.pedido, comanda); } catch (e) {}
+            return true;
         }
 
         function importarPedidoPorCodigo(codigoBruto) {
@@ -11886,7 +11960,10 @@
             }
 
             if (!codigo.startsWith('PDV1-')) {
-                showToast('Código inválido. Verifique se copiou tudo.', 'error');
+                // Código curto da mensagem nova (#A3F9K2): busca na nuvem.
+                var codigoCurto = extrairCodigoCurtoPedido(brutoImportar);
+                if (codigoCurto) return importarPedidoPorCodigoCurto(codigoCurto);
+                showToast('Código inválido. Digite o código curto do pedido (ex.: #A3F9K2).', 'error');
                 return false;
             }
 

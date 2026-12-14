@@ -13712,10 +13712,36 @@
         "storageBucket": "pizza-perfect-de5ba.firebasestorage.app"
 };
 
-    // Último código PDV1- gerado para a mensagem do WhatsApp. É o id
-    // do pedido no Firebase e no link ?pedido=: o PDV usa esse id
-    // para não criar a mesma comanda duas vezes.
+    // Último código PDV1- gerado para o pedido. Ele NÃO vai mais na
+    // mensagem do WhatsApp (ficava gigante): continua existindo por
+    // dentro como id do pedido no Firebase, e o PDV usa esse id para
+    // não criar a mesma comanda duas vezes. Na mensagem vai só o
+    // código curto abaixo.
     var ultimoCodigoPedidoPDV = '';
+
+    // Código curto do pedido (ex.: #A3F9K2): é o que o cliente vê na
+    // mensagem do WhatsApp, no lugar do código PDV1- gigante e do
+    // link ABRIR NO PDV gigante. Derivado do id interno do pedido:
+    // mesmo pedido = mesmo código curto (reenviar não muda), pedido
+    // novo = código novo. Alfabeto sem letras/números que confundem
+    // (sem I, L, O, 0, 1). O código vai gravado junto do pedido na
+    // nuvem (campo codigoCurto) e o PDV importa o pedido por ele.
+    var ALFABETO_CODIGO_CURTO_PEDIDO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    function codigoCurtoDoPedido(idPedido) {
+        var s = String(idPedido || '');
+        if (!s) return '';
+        var h = 2166136261;
+        for (var i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        var codigo = '';
+        for (var j = 0; j < 6; j++) {
+            h ^= h << 13; h ^= h >>> 17; h ^= h << 5;
+            codigo += ALFABETO_CODIGO_CURTO_PEDIDO[Math.abs(h) % ALFABETO_CODIGO_CURTO_PEDIDO.length];
+        }
+        return codigo;
+    }
 
     // ==========================================
     // CONTATOS DE CLIENTES (nuvem)
@@ -14239,8 +14265,10 @@
                 quadra: payload.quadra || '',
                 obs: payload.obs,
                 seloCliente: payload.seloCliente || '',
+                codigoCurto: codigoCurtoDoPedido(ultimoCodigoPedidoPDV),
                 convite: payload.convite || null,
-                descontoConvite: payload.descontoConvite || null
+                descontoConvite: payload.descontoConvite || null,
+                cupom: payload.cupom || null
             };
             gravarPedidoFirebaseComRetry(registro, 1, avisarPrimeiraTentativa)
                 .then(function() { console.log('[Firebase] Pedido gravado para impressão automática.'); })
@@ -14530,18 +14558,13 @@
             mensagem += `*Chave Pix:* ${CONFIG.chavePix} (${CONFIG.nomePix} - ${CONFIG.bancoPix})%0A`;
         }
 
-        // Código de importação para o PDV Pro
+        // Código curto do pedido (o PDV importa por ele se precisar;
+        // o código PDV1- gigante e o link ABRIR NO PDV saíram da
+        // mensagem a pedido do dono — o pedido cai no PDV pela nuvem).
         const codigoPedidoPDV = gerarCodigoPedidoPDV(endereco, stampCodes);
-        if (codigoPedidoPDV) {
-            mensagem += `%0A🔑 *CÓDIGO DO PEDIDO (mostre ao atendente):*%0A`;
-            mensagem += `${encodeURIComponent(codigoPedidoPDV)}%0A`;
-        }
-
-        // Link para abrir o pedido direto no PDV e imprimir a comanda
-        const linkPedidoPDV = gerarLinkPedidoPDV(endereco);
-        if (linkPedidoPDV) {
-            mensagem += `%0A🖨️ *ABRIR NO PDV (imprimir comanda):*%0A`;
-            mensagem += `${linkPedidoPDV}%0A`;
+        const codigoCurtoPedido = codigoCurtoDoPedido(codigoPedidoPDV);
+        if (codigoCurtoPedido) {
+            mensagem += `%0A🔑 *Código do pedido:* #${codigoCurtoPedido}%0A`;
         }
         
         mensagem += `%0A⏰ ${encodeURIComponent(CONFIG.horarioFuncionamento)}%0A`;
@@ -17113,18 +17136,13 @@ function closeLastOrdersModal() {
             mensagem += `*Chave Pix:* ${CONFIG.chavePix} (${CONFIG.nomePix} - ${CONFIG.bancoPix})%0A`;
         }
 
-        // Código de importação para o PDV Pro
+        // Código curto do pedido (o PDV importa por ele se precisar;
+        // o código PDV1- gigante e o link ABRIR NO PDV saíram da
+        // mensagem a pedido do dono — o pedido cai no PDV pela nuvem).
         const codigoPedidoPDV2 = gerarCodigoPedidoPDV(endereco, stampCodes);
-        if (codigoPedidoPDV2) {
-            mensagem += `%0A🔑 *CÓDIGO DO PEDIDO (mostre ao atendente):*%0A`;
-            mensagem += `${encodeURIComponent(codigoPedidoPDV2)}%0A`;
-        }
-
-        // Link para abrir o pedido direto no PDV e imprimir a comanda
-        const linkPedidoPDV2 = gerarLinkPedidoPDV(endereco);
-        if (linkPedidoPDV2) {
-            mensagem += `%0A🖨️ *ABRIR NO PDV (imprimir comanda):*%0A`;
-            mensagem += `${linkPedidoPDV2}%0A`;
+        const codigoCurtoPedido2 = codigoCurtoDoPedido(codigoPedidoPDV2);
+        if (codigoCurtoPedido2) {
+            mensagem += `%0A🔑 *Código do pedido:* #${codigoCurtoPedido2}%0A`;
         }
 
         mensagem += `%0A⏰ ${encodeURIComponent(CONFIG.horarioFuncionamento)}%0A`;
