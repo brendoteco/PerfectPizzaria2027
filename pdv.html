@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-15g-rota-atacadoes -->
+<!-- PDV-VERSAO: 2026-12-15h-compra-hoje -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -10041,7 +10041,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-15g-rota-atacadoes';
+        var PDV_VERSAO_ATUAL = '2026-12-15h-compra-hoje';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -12493,7 +12493,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // ROTA DE COMPRAS: paradas = mercados mais baratos do resumo do dia,
         // sem repetir loja, na ordem do trajeto Luziânia -> Recanto das Emas,
         // terminando na Perfect Pizzaria. Monta a partir do resumo lido do nó,
-        // então acompanha sozinha quando o resumo do dia muda.
+        // então acompanha sozinha quando o resumo do dia muda. Se Bruno marcou
+        // o que vai comprar hoje, a rota usa só as paradas dos itens marcados.
         function ordemTrajetoAtacPDV(rotulo) {
             var t = String(rotulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
             var ordem = [
@@ -12508,9 +12509,126 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             for (var i = 0; i < ordem.length; i++) if (ordem[i][0].test(t)) return ordem[i][1];
             return 35;
         }
-        function paradasRotaAtacadoesPDV(r) {
+        // LISTA DE COMPRAS DE HOJE: Bruno marca o que vai comprar (com
+        // quantidade opcional). Fica salva no aparelho e sincroniza entre os
+        // celulares pelo nó atacadoes/comprasHoje (último que salvou vence).
+        var ATAC_COMPRAS_LS = 'atacadoes_compras_hoje';
+        var ATAC_COMPRAS_URL = 'https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/atacadoes/comprasHoje.json';
+        var atacComprasHoje = null;      // { itens: { chave: { marcado, qtd } }, atualizadoEm }
+        var atacResumoAtual = null;      // último resumo renderizado
+        var atacComprasTimer = null;
+        function chaveCompraAtacPDV(ingrediente) {
+            return String(ingrediente || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+        }
+        function comprasHojeAtacPDV() {
+            if (atacComprasHoje) return atacComprasHoje;
+            atacComprasHoje = { itens: {}, atualizadoEm: 0 };
+            try {
+                var salvo = JSON.parse(localStorage.getItem(ATAC_COMPRAS_LS) || 'null');
+                if (salvo && salvo.itens) atacComprasHoje = salvo;
+            } catch (e) {}
+            return atacComprasHoje;
+        }
+        function itemCompraAtacPDV(ingrediente) {
+            return comprasHojeAtacPDV().itens[chaveCompraAtacPDV(ingrediente)] || null;
+        }
+        function salvarComprasHojeAtacPDV() {
+            var c = comprasHojeAtacPDV();
+            c.atualizadoEm = Date.now();
+            try { localStorage.setItem(ATAC_COMPRAS_LS, JSON.stringify(c)); } catch (e) {}
+            clearTimeout(atacComprasTimer);
+            atacComprasTimer = setTimeout(function () {
+                try {
+                    fetch(ATAC_COMPRAS_URL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(comprasHojeAtacPDV()) }).catch(function () {});
+                } catch (e) {}
+            }, 600);
+        }
+        function sincronizarComprasHojeAtacPDV() {
+            try {
+                fetch(ATAC_COMPRAS_URL + '?cb=' + Date.now())
+                    .then(function (resp) { return resp.ok ? resp.json() : null; })
+                    .then(function (remoto) {
+                        if (!remoto || !remoto.itens) return;
+                        var local = comprasHojeAtacPDV();
+                        if ((remoto.atualizadoEm || 0) > (local.atualizadoEm || 0)) {
+                            atacComprasHoje = remoto;
+                            try { localStorage.setItem(ATAC_COMPRAS_LS, JSON.stringify(remoto)); } catch (e) {}
+                            if (atacResumoAtual) renderResumoAtacadoesPDV(atacResumoAtual.r, atacResumoAtual.fonte);
+                        }
+                    }).catch(function () {});
+            } catch (e) {}
+        }
+        function alternarCompraAtacPDV(ingrediente, marcado) {
+            var c = comprasHojeAtacPDV(), chave = chaveCompraAtacPDV(ingrediente);
+            if (!c.itens[chave]) c.itens[chave] = { marcado: false, qtd: '' };
+            c.itens[chave].marcado = !!marcado;
+            salvarComprasHojeAtacPDV();
+            atualizarRotaECompraAtacPDV();
+        }
+        function qtdCompraAtacPDV(ingrediente, qtd) {
+            var c = comprasHojeAtacPDV(), chave = chaveCompraAtacPDV(ingrediente);
+            if (!c.itens[chave]) c.itens[chave] = { marcado: false, qtd: '' };
+            c.itens[chave].qtd = String(qtd || '').slice(0, 20);
+            salvarComprasHojeAtacPDV();
+            atualizarCompraHojeAtacPDV();
+        }
+        function marcarTudoCompraAtacPDV(marcar) {
+            if (!atacResumoAtual) return;
+            var c = comprasHojeAtacPDV();
+            (atacResumoAtual.r.maisBaratos || []).forEach(function (x) {
+                var chave = chaveCompraAtacPDV(x.ingrediente);
+                if (!c.itens[chave]) c.itens[chave] = { marcado: false, qtd: '' };
+                c.itens[chave].marcado = !!marcar;
+                if (!marcar) c.itens[chave].qtd = '';
+            });
+            salvarComprasHojeAtacPDV();
+            renderResumoAtacadoesPDV(atacResumoAtual.r, atacResumoAtual.fonte);
+        }
+        // Preço unitário do texto do resumo ("R$ 28,99/kg", "R$ 9,99"...).
+        function precoUnitarioAtacPDV(preco) {
+            var m = String(preco || '').match(/R\$\s*([\d.]+,\d{2}|\d+(?:[.,]\d+)?)/);
+            if (!m) return null;
+            var valor = parseFloat(m[1].replace(/\./g, '').replace(',', '.'));
+            if (!isFinite(valor)) return null;
+            return { valor: valor, porKg: /\/\s*kg/i.test(String(preco || '')) };
+        }
+        // Subtotal só quando dá para calcular sem inventar: preço por kg com
+        // quantidade em kg (ou só o número), ou preço da unidade com
+        // quantidade em unidades/pacotes/latas. "5 fardos" de lata, por
+        // exemplo, não entra no total (não sabemos quantas latas tem o fardo).
+        function subtotalCompraAtacPDV(x) {
+            var item = itemCompraAtacPDV(x.ingrediente);
+            var qtdTxt = item ? String(item.qtd || '').trim() : '';
+            if (!qtdTxt) return null;
+            var m = qtdTxt.match(/^(\d+(?:[.,]\d+)?)\s*([a-zA-ZÀ-ÿ]*)$/);
+            if (!m) return null;
+            var n = parseFloat(m[1].replace(',', '.'));
+            if (!isFinite(n) || n <= 0) return null;
+            var unidade = m[2].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            var preco = precoUnitarioAtacPDV(x.preco);
+            if (!preco) return null;
+            if (preco.porKg) {
+                if (unidade === '' || unidade === 'kg' || unidade === 'kgs' || unidade === 'quilo' || unidade === 'quilos') return n * preco.valor;
+                return null;
+            }
+            var unidadesOk = ['', 'un', 'und', 'unidade', 'unidades', 'pct', 'pacote', 'pacotes', 'saco', 'sacos', 'lata', 'latas', 'garrafa', 'garrafas', 'peca', 'pecas', 'bandeja', 'bandejas', 'bisnaga', 'bisnagas', 'pote', 'potes', 'cartela', 'cartelas'];
+            if (unidadesOk.indexOf(unidade) > -1) return n * preco.valor;
+            return null;
+        }
+        function fmtReaisAtacPDV(v) {
+            return 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+        function temMarcadoAtacPDV(r) {
+            return (r && r.maisBaratos || []).some(function (x) {
+                var item = itemCompraAtacPDV(x.ingrediente);
+                return !!(item && item.marcado);
+            });
+        }
+        function paradasRotaAtacadoesPDV(r, somenteMarcados) {
             var porLoja = {}, lista = [];
             (r && r.maisBaratos || []).forEach(function (x) {
+                var item = itemCompraAtacPDV(x.ingrediente);
+                if (somenteMarcados && !(item && item.marcado)) return;
                 var mapas = mapasAtacadoesPDV(x.loja);
                 // Mesmo preço no Costa Luziânia/Valparaíso: uma parada só, a de Valparaíso (no caminho).
                 var m = mapas.length > 1 ? mapas[mapas.length - 1] : mapas[0];
@@ -12518,10 +12636,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 if (!porLoja[m.rotulo]) {
                     var busca = m.rotulo;
                     try { busca = decodeURIComponent(String(m.url).split('query=')[1] || m.rotulo); } catch (e) {}
-                    porLoja[m.rotulo] = { rotulo: m.rotulo, url: m.url, busca: busca, ordem: ordemTrajetoAtacPDV(m.rotulo), itens: [] };
+                    porLoja[m.rotulo] = { rotulo: m.rotulo, url: m.url, busca: busca, ordem: ordemTrajetoAtacPDV(m.rotulo), itens: [], compras: [] };
                     lista.push(porLoja[m.rotulo]);
                 }
                 porLoja[m.rotulo].itens.push(x.ingrediente);
+                porLoja[m.rotulo].compras.push({ ingrediente: x.ingrediente, preco: x.preco, qtd: item ? String(item.qtd || '').trim() : '', subtotal: subtotalCompraAtacPDV(x) });
             });
             lista.sort(function (a, b) { return a.ordem - b.ordem; });
             return lista;
@@ -12533,7 +12652,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             return url;
         }
         function htmlRotaAtacadoesPDV(r) {
-            var paradas = paradasRotaAtacadoesPDV(r);
+            var somenteMarcados = temMarcadoAtacPDV(r);
+            var paradas = paradasRotaAtacadoesPDV(r, somenteMarcados);
             if (!paradas.length) return '';
             var lista = paradas.map(function (p, i) {
                 return '<a href="' + p.url + '" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;padding:10px;min-height:52px;border-bottom:1px solid var(--surface-light);color:var(--text);text-decoration:none;">' +
@@ -12542,19 +12662,96 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     '<span style="color:#38bdf8;font-weight:800;font-size:13px;white-space:nowrap;">🗺️ Mapa</span></a>';
             }).join('');
             return '<a href="' + urlRotaAtacadoesPDV(paradas) + '" target="_blank" rel="noopener" style="display:block;text-align:center;padding:16px;margin:12px 0 6px;border-radius:14px;background:#16a34a;color:#fff;font-size:19px;font-weight:800;text-decoration:none;">🧭 Planejar rota — ' + paradas.length + (paradas.length === 1 ? ' parada' : ' paradas') + ' até a pizzaria</a>' +
-                '<p style="color:var(--text-muted);font-size:13px;margin:4px 0 6px;">Abre o mapa já com todas as paradas marcadas, na ordem do caminho, saindo de onde você está e terminando na Perfect Pizzaria:</p>' + lista;
+                '<p style="color:var(--text-muted);font-size:13px;margin:4px 0 6px;">' + (somenteMarcados ? 'Rota só com as paradas do que você marcou para comprar hoje, ' : 'Abre o mapa já com todas as paradas marcadas, ') + 'na ordem do caminho, saindo de onde você está e terminando na Perfect Pizzaria:</p>' + lista;
+        }
+        // RESUMO DA COMPRA DE HOJE (só os marcados), por parada na ordem do trajeto.
+        function textoCompraHojeAtacPDV(r) {
+            var paradas = paradasRotaAtacadoesPDV(r, true);
+            if (!paradas.length) return '';
+            var linhas = ['🛒 *Compra de hoje — ' + (r.data || '') + '*'];
+            var totalGeral = 0, temTotal = false;
+            paradas.forEach(function (p, i) {
+                linhas.push('', '*' + (i + 1) + '. ' + p.rotulo + '*');
+                var totalParada = 0, temParada = false;
+                p.compras.forEach(function (c) {
+                    var linha = '• ' + c.ingrediente + (c.qtd ? ' — ' + c.qtd : '') + ' (' + c.preco + ')';
+                    if (c.subtotal != null) { linha += ' = ' + fmtReaisAtacPDV(c.subtotal); totalParada += c.subtotal; temParada = true; }
+                    linhas.push(linha);
+                });
+                if (temParada) { linhas.push('💰 Total estimado aqui: ' + fmtReaisAtacPDV(totalParada)); totalGeral += totalParada; temTotal = true; }
+            });
+            if (temTotal) linhas.push('', '💰 *Total estimado da compra: ' + fmtReaisAtacPDV(totalGeral) + '*');
+            return linhas.join('\n');
+        }
+        function htmlCompraHojeAtacPDV(r) {
+            var paradas = paradasRotaAtacadoesPDV(r, true);
+            var cabecalho = '<div style="font-size:16px;font-weight:800;margin:14px 0 4px;">🛒 Resumo da compra de hoje</div>';
+            if (!paradas.length) {
+                return cabecalho + '<p style="color:var(--text-muted);font-size:14px;margin:4px 0 8px;">Marque ☑️ nos ingredientes abaixo o que você vai comprar hoje (quantidade é opcional, ex.: 10 kg, 5 fardos) que o resumo aparece aqui, por parada, e a rota passa a usar só esses mercados. As marcações ficam salvas e aparecem nos seus outros celulares.</p>';
+            }
+            var totalGeral = 0, temTotal = false, semTotal = false;
+            var html = paradas.map(function (p, i) {
+                var totalParada = 0, temParada = false;
+                var itens = p.compras.map(function (c) {
+                    if (c.subtotal != null) { totalParada += c.subtotal; temParada = true; } else semTotal = true;
+                    return '<div style="display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--surface-light);font-size:15px;">' +
+                        '<span style="flex:1;">☑️ <strong>' + escAtacPDV(c.ingrediente) + '</strong>' + (c.qtd ? ' — ' + escAtacPDV(c.qtd) : '') + '<br><span style="color:var(--text-muted);font-size:13px;">' + escAtacPDV(c.preco) + '</span></span>' +
+                        (c.subtotal != null ? '<span style="font-weight:800;color:#22c55e;white-space:nowrap;">' + fmtReaisAtacPDV(c.subtotal) + '</span>' : '') + '</div>';
+                }).join('');
+                if (temParada) { totalGeral += totalParada; temTotal = true; }
+                return '<div style="margin:10px 0 4px;font-size:15px;"><a href="' + p.url + '" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none;"><strong>' + (i + 1) + '. 🏪 ' + escAtacPDV(p.rotulo) + '</strong> <span style="color:#38bdf8;font-weight:800;font-size:13px;">🗺️ Mapa</span></a></div>' + itens +
+                    (temParada ? '<div style="text-align:right;font-size:15px;font-weight:800;padding:6px 10px;">Total estimado aqui: <span style="color:#22c55e;">' + fmtReaisAtacPDV(totalParada) + '</span></div>' : '');
+            }).join('');
+            var texto = textoCompraHojeAtacPDV(r);
+            return cabecalho + html +
+                (temTotal ? '<div style="text-align:right;font-size:17px;font-weight:800;padding:8px 10px;">💰 Total estimado da compra: <span style="color:#22c55e;">' + fmtReaisAtacPDV(totalGeral) + '</span></div>' : '') +
+                (semTotal ? '<p style="color:var(--text-muted);font-size:13px;margin:4px 0;">Item sem quantidade (ou quantidade que não dá para multiplicar pelo preço, ex.: fardo) não entra no total estimado.</p>' : '') +
+                '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;">' +
+                '<a href="https://wa.me/?text=' + encodeURIComponent(texto) + '" target="_blank" rel="noopener" style="flex:1;min-width:150px;text-align:center;padding:14px;border-radius:12px;background:#16a34a;color:#fff;font-size:16px;font-weight:800;text-decoration:none;">📲 Enviar no WhatsApp</a>' +
+                '<button type="button" onclick="copiarCompraHojeAtacPDV(this)" style="flex:1;min-width:150px;padding:14px;border-radius:12px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);font-size:16px;font-weight:800;cursor:pointer;">📋 Copiar lista</button></div>';
+        }
+        function copiarCompraHojeAtacPDV(botao) {
+            if (!atacResumoAtual) return;
+            var texto = textoCompraHojeAtacPDV(atacResumoAtual.r);
+            function ok() { if (botao) { var antes = botao.textContent; botao.textContent = '✅ Copiado!'; setTimeout(function () { botao.textContent = antes; }, 2000); } }
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texto).then(ok).catch(function () {}); return; }
+            } catch (e) {}
+            try {
+                var ta = document.createElement('textarea');
+                ta.value = texto; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta); ta.select();
+                document.execCommand('copy'); document.body.removeChild(ta); ok();
+            } catch (e) {}
+        }
+        function atualizarCompraHojeAtacPDV() {
+            var box = document.getElementById('atacCompraHojePDV');
+            if (box && atacResumoAtual) box.innerHTML = htmlCompraHojeAtacPDV(atacResumoAtual.r);
+        }
+        function atualizarRotaECompraAtacPDV() {
+            var rota = document.getElementById('atacRotaPDV');
+            if (rota && atacResumoAtual) rota.innerHTML = htmlRotaAtacadoesPDV(atacResumoAtual.r);
+            atualizarCompraHojeAtacPDV();
         }
         function renderResumoAtacadoesPDV(r, fonte) {
             var box = document.getElementById('atacadoesResumoPDV'); if (!box || !r) return;
+            atacResumoAtual = { r: r, fonte: fonte };
             var mb = (r.maisBaratos || []).map(function (x) {
                 var mapas = mapasAtacadoesPDV(x.loja), m0 = mapas[0];
+                var item = itemCompraAtacPDV(x.ingrediente);
+                var marcado = !!(item && item.marcado);
+                var nomeJs = escAtacPDV(JSON.stringify(x.ingrediente));
                 var extra = mapas.slice(1).map(function (m) {
                     return '<a href="' + m.url + '" target="_blank" rel="noopener" style="display:flex;align-items:center;padding:12px 10px;color:#38bdf8;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap;">🗺️ ' + escAtacPDV(m.rotulo) + '</a>';
                 }).join('');
-                return '<div style="display:flex;align-items:stretch;border-bottom:1px solid var(--surface-light);">' +
-                    '<a href="' + m0.url + '" target="_blank" rel="noopener" style="flex:1;display:flex;gap:8px;align-items:center;padding:12px 10px;min-height:56px;color:var(--text);text-decoration:none;">' +
+                return '<div style="display:flex;align-items:stretch;border-bottom:1px solid var(--surface-light);' + (marcado ? 'background:rgba(34,197,94,0.10);' : '') + '">' +
+                    '<label style="display:flex;align-items:center;justify-content:center;padding:10px 6px 10px 10px;cursor:pointer;" title="Vou comprar hoje">' +
+                    '<input type="checkbox" ' + (marcado ? 'checked ' : '') + 'onchange="alternarCompraAtacPDV(' + nomeJs + ', this.checked); this.closest(\'div\').style.background = this.checked ? \'rgba(34,197,94,0.10)\' : \'\';" style="width:30px;height:30px;cursor:pointer;accent-color:#16a34a;"></label>' +
+                    '<a href="' + m0.url + '" target="_blank" rel="noopener" style="flex:1;display:flex;gap:8px;align-items:center;padding:12px 6px;min-height:56px;color:var(--text);text-decoration:none;">' +
                     '<span style="flex:1;font-size:15px;"><strong>' + escAtacPDV(x.ingrediente) + '</strong><br><span style="color:var(--text-muted);font-size:13px;">📍 ' + escAtacPDV(x.loja) + '</span><br><span style="color:#38bdf8;font-weight:800;font-size:13px;">🗺️ Ver no mapa' + (mapas.length > 1 ? ' — ' + escAtacPDV(m0.rotulo) : '') + '</span></span>' +
-                    '<span style="font-size:16px;font-weight:800;color:#22c55e;white-space:nowrap;">' + escAtacPDV(x.preco) + '</span></a>' + extra + '</div>';
+                    '<span style="font-size:16px;font-weight:800;color:#22c55e;white-space:nowrap;">' + escAtacPDV(x.preco) + '</span></a>' +
+                    '<span style="display:flex;align-items:center;padding:8px 8px 8px 0;">' +
+                    '<input type="text" inputmode="text" placeholder="qtd" value="' + escAtacPDV(item ? item.qtd || '' : '') + '" onchange="qtdCompraAtacPDV(' + nomeJs + ', this.value)" oninput="qtdCompraAtacPDV(' + nomeJs + ', this.value)" style="width:76px;padding:10px 8px;border-radius:10px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);font-size:15px;text-align:center;"></span>' + extra + '</div>';
             }).join('');
             var pm = (r.porMercado || []).map(function (x) {
                 var mapas = mapasAtacadoesPDV(x.loja), m0 = mapas[0];
@@ -12568,14 +12765,19 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
                 '<span style="flex:1;font-size:18px;font-weight:800;">🧀 Ingredientes — resumo do dia</span>' +
                 '<button type="button" class="btn-primary" style="width:auto;padding:10px 16px;font-size:15px;" onclick="carregarResumoAtacadoesPDV()">🔄 Atualizar</button></div>' +
-                '<p style="color:var(--text-muted);font-size:13px;margin:6px 0 10px;">Preços de <strong>' + escAtacPDV(r.data || '') + '</strong>' + (fonte ? ' (' + fonte + ')' : '') + '. Atualiza sozinho todo dia de manhã, lendo os encartes oficiais — toque num ingrediente para abrir o mapa do mercado mais barato.</p>' +
-                htmlRotaAtacadoesPDV(r) +
-                '<div style="font-size:16px;font-weight:800;margin:14px 0 4px;">🏆 Mais barato de cada ingrediente</div>' + mb +
+                '<p style="color:var(--text-muted);font-size:13px;margin:6px 0 10px;">Preços de <strong>' + escAtacPDV(r.data || '') + '</strong>' + (fonte ? ' (' + fonte + ')' : '') + '. Atualiza sozinho todo dia de manhã, lendo os encartes oficiais — marque ☑️ o que vai comprar hoje e toque num ingrediente para abrir o mapa do mercado mais barato.</p>' +
+                '<div id="atacRotaPDV">' + htmlRotaAtacadoesPDV(r) + '</div>' +
+                '<div id="atacCompraHojePDV">' + htmlCompraHojeAtacPDV(r) + '</div>' +
+                '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px;">' +
+                '<span style="flex:1;font-size:16px;font-weight:800;">🏆 Mais barato de cada ingrediente</span>' +
+                '<button type="button" onclick="marcarTudoCompraAtacPDV(true)" style="padding:10px 14px;border-radius:10px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);font-size:14px;font-weight:800;cursor:pointer;">☑️ Marcar tudo</button>' +
+                '<button type="button" onclick="marcarTudoCompraAtacPDV(false)" style="padding:10px 14px;border-radius:10px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);font-size:14px;font-weight:800;cursor:pointer;">🧹 Limpar marcações</button></div>' + mb +
                 (r.naoConsta ? '<p style="color:var(--text-muted);font-size:13px;margin:8px 0;">Não consta nos encartes de hoje: ' + escAtacPDV(r.naoConsta) + '.</p>' : '') +
                 '<div style="font-size:16px;font-weight:800;margin:14px 0 4px;">🏪 Por mercado — onde parar</div>' + pm;
         }
         function carregarResumoAtacadoesPDV() {
             renderResumoAtacadoesPDV(ATACADOES_RESUMO_EMBUTIDO, 'resumo guardado no PDV');
+            sincronizarComprasHojeAtacPDV();
             try {
                 fetch('https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/atacadoes/resumo.json?cb=' + Date.now())
                     .then(function (resp) { return resp.ok ? resp.json() : null; })
