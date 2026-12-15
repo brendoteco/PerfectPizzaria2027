@@ -3580,8 +3580,8 @@
         .cart-sidebar.active { right: 0; }
         
         .cart-header {
-            padding: 25px;
-            padding-top: calc(25px + var(--safe-top));
+            padding: 16px 20px;
+            padding-top: calc(16px + var(--safe-top));
             border-bottom: 1px solid var(--surface-light);
             display: flex;
             justify-content: space-between;
@@ -3621,15 +3621,30 @@
             transform: rotate(90deg);
         }
         
-        .cart-items {
-            flex: 1;
+        /* Area rolavel do carrinho: ocupa quase toda a tela.
+           Itens, selo, taxa e borda rolam juntos aqui dentro;
+           total e botoes ficam fixos no rodape, sem cobrir nada. */
+        .cart-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
             overflow-y: auto;
             -webkit-overflow-scrolling: touch;
-            padding: 20px;
+            overscroll-behavior: contain;
+            scroll-behavior: smooth;
         }
-        
-        .cart-items::-webkit-scrollbar { width: 6px; }
-        .cart-items::-webkit-scrollbar-thumb { background: var(--surface-light); border-radius: 3px; }
+
+        .cart-scroll::-webkit-scrollbar { width: 6px; }
+        .cart-scroll::-webkit-scrollbar-thumb { background: var(--surface-light); border-radius: 3px; }
+
+        .cart-items {
+            padding: 18px 20px 2px;
+        }
+
+        .cart-extras {
+            padding: 6px 20px 20px;
+        }
+
+        .cart-extras .delivery-fee-notice { margin-bottom: 12px; }
         
         .cart-empty {
             text-align: center;
@@ -3794,8 +3809,8 @@
         }
         
         .cart-footer {
-            padding: 25px;
-            padding-bottom: calc(25px + var(--safe-bottom));
+            padding: 14px 20px;
+            padding-bottom: calc(14px + var(--safe-bottom));
             border-top: 1px solid var(--surface-light);
             background: linear-gradient(135deg, var(--bg) 0%, var(--surface) 100%);
             flex-shrink: 0;
@@ -3805,9 +3820,9 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 20px;
+            margin-bottom: 12px;
             font-size: 20px;
-            padding: 15px;
+            padding: 10px 15px;
             background: var(--surface);
             border-radius: 12px;
         }
@@ -3838,7 +3853,7 @@
         
         .btn-checkout {
             width: 100%;
-            padding: 20px;
+            padding: 16px;
             background: var(--success);
             border: none;
             border-radius: 14px;
@@ -3881,7 +3896,7 @@
         /* Botão Adicionar Mais - NOVO */
         .btn-add-more {
             width: 100%;
-            padding: 18px;
+            padding: 14px;
             background: transparent;
             border: 2px solid var(--primary);
             border-radius: 14px;
@@ -6125,7 +6140,7 @@
         
         /* Smooth scroll for iOS */
         @supports (-webkit-touch-callout: none) {
-            .cart-items, .pedido-resumo, .flavors-grid, .multi-flavors-content, .modal-content, .confirmacao-box, .fidelity-modal-content, .promo-modal-content {
+            .cart-scroll, .cart-items, .pedido-resumo, .flavors-grid, .multi-flavors-content, .modal-content, .confirmacao-box, .fidelity-modal-content, .promo-modal-content {
                 -webkit-overflow-scrolling: touch;
             }
         }
@@ -8157,6 +8172,7 @@
                 <i class="fas fa-times"></i>
             </button>
         </div>
+        <div class="cart-scroll" id="cartScroll">
         <div class="cart-items" id="cartItems">
             <div class="cart-empty">
                 <i class="fas fa-shopping-basket"></i>
@@ -8164,7 +8180,8 @@
                 <small>Adicione itens do cardápio</small>
             </div>
         </div>
-        <div class="cart-footer" id="cartFooter" style="display: none;">
+        <!-- Selo, taxa e borda rolam junto com os itens -->
+        <div class="cart-extras" id="cartExtras" style="display: none;">
             <!-- Alerta de Fidelidade no Carrinho -->
             <div class="delivery-fee-notice" id="fidelityCartNotice" style="display: none; background: linear-gradient(135deg, rgba(241, 196, 15, 0.2) 0%, rgba(243, 156, 18, 0.1) 100%); border-color: var(--accent);">
                 <i class="fas fa-crown"></i>
@@ -8175,6 +8192,9 @@
             </div>
             <div id="upsellBordaInline"></div>
             <div class="cart-desconto-nota" id="cartDescontoNota"></div>
+        </div>
+        </div>
+        <div class="cart-footer" id="cartFooter" style="display: none;">
             <div class="cart-total">
                 <span>Total:</span>
                 <span id="cartTotal">R$ 0,00</span>
@@ -12691,12 +12711,16 @@
                 </div>
             `;
             cartFooter.style.display = 'none';
+            var cartExtrasVazio = document.getElementById('cartExtras');
+            if (cartExtrasVazio) cartExtrasVazio.style.display = 'none';
             var upsellBoxVazio = document.getElementById('upsellBordaInline');
             if (upsellBoxVazio) upsellBoxVazio.innerHTML = '';
             return;
         }
         
         cartFooter.style.display = 'block';
+        var cartExtras = document.getElementById('cartExtras');
+        if (cartExtras) cartExtras.style.display = 'block';
         cartItems.innerHTML = '';
         
         AppState.cart.forEach((item, index) => {
