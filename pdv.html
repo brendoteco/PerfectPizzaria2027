@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-15e-resumo-atacadoes -->
+<!-- PDV-VERSAO: 2026-12-15g-rota-atacadoes -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -10041,7 +10041,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-15e-resumo-atacadoes';
+        var PDV_VERSAO_ATUAL = '2026-12-15g-rota-atacadoes';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -12447,22 +12447,130 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // atualizado todo dia de manhã pela Muse lendo os encartes oficiais)
         var ATACADOES_RESUMO_EMBUTIDO = {"atualizadoEm": "2026-12-15T11:45:00-03:00", "data": "15/12/2026", "maisBaratos": [{"ingrediente": "Mussarela peça", "preco": "R$ 28,99/kg", "loja": "Costa Luziânia/Valparaíso"}, {"ingrediente": "Calabresa", "preco": "R$ 18,45/kg (pct 2kg)", "loja": "Assaí Valparaíso — Costa DF R$ 18,99/kg"}, {"ingrediente": "Presunto", "preco": "R$ 19,99/kg", "loja": "Costa"}, {"ingrediente": "Bacon", "preco": "R$ 21,90/kg", "loja": "Assaí Valparaíso"}, {"ingrediente": "Frango inteiro", "preco": "R$ 7,69/kg", "loja": "Assaí Valparaíso"}, {"ingrediente": "Filé de peito", "preco": "R$ 13,99/kg", "loja": "Costa DF"}, {"ingrediente": "Requeijão 1,4kg", "preco": "R$ 9,99", "loja": "Costa Luziânia/Valparaíso"}, {"ingrediente": "Farinha 5kg", "preco": "R$ 18,90", "loja": "Assaí Valparaíso"}, {"ingrediente": "Farinha 25kg", "preco": "R$ 85,89", "loja": "Costa DF"}, {"ingrediente": "Molho de tomate 1,7kg", "preco": "R$ 9,99", "loja": "Costa"}, {"ingrediente": "Azeitona 2kg", "preco": "R$ 29,99", "loja": "Costa DF"}, {"ingrediente": "Ovos c/30", "preco": "R$ 13,99 (até 16/12)", "loja": "Costa"}, {"ingrediente": "Chocolate cobertura 1kg", "preco": "R$ 23,99", "loja": "Costa"}, {"ingrediente": "Leite condensado 395g", "preco": "R$ 5,79", "loja": "Costa DF"}, {"ingrediente": "Banana", "preco": "R$ 2,89/kg (até 16/12)", "loja": "Costa"}, {"ingrediente": "Óleo 900ml", "preco": "R$ 6,79", "loja": "Assaí Valparaíso"}, {"ingrediente": "Coca lata 220ml", "preco": "R$ 2,59", "loja": "Costa DF"}, {"ingrediente": "Guaraná lata 269ml", "preco": "R$ 1,99", "loja": "Assaí Valparaíso"}, {"ingrediente": "Água sem gás 500ml", "preco": "R$ 1,29", "loja": "Costa DF"}], "porMercado": [{"loja": "Costa Luziânia/Valparaíso", "itens": "mussarela, requeijão, molho, ovos, banana"}, {"loja": "Costa DF", "itens": "calabresa, filé de peito, farinha 25kg, Coca, água, azeitona"}, {"loja": "Assaí Valparaíso", "itens": "óleo, frango, farinha 5kg, guaraná, bacon, calabresa"}, {"loja": "Dia a Dia", "itens": "nada de ingrediente no encarte de hoje"}], "naoConsta": "catupiry, cheddar, orégano, cebola, pimentão, tomate, fermento, água com gás"};
         function escAtacPDV(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+        // MAPA da loja: resolve pelo nome que vem no resumo (nó atacadoes/resumo
+        // continua igual). Loja nova sem cadastro gera busca pelo próprio nome.
+        function urlMapaAtacPDV(busca) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(busca); }
+        function mapasAtacadoesPDV(texto) {
+            var original = String(texto == null ? '' : texto).trim();
+            var t = original.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            var COSTA_LUZ = { rotulo: 'Costa Luziânia', url: urlMapaAtacPDV('Costa Atacadão Av. Alfredo Nasser Parque Estrela Dalva I Luziânia GO') };
+            var COSTA_VAL = { rotulo: 'Costa Valparaíso', url: urlMapaAtacPDV('Costa Atacadão BR-040 Km 02 Parque Rio Branco Valparaíso de Goiás GO') };
+            // Mesmo preço nas duas lojas do Costa: oferece o mapa das duas.
+            if (/costa/.test(t) && t.indexOf('luziania') > -1 && t.indexOf('valparaiso') > -1 && t.indexOf('/') > -1) return [COSTA_LUZ, COSTA_VAL];
+            var regras = [
+                [/assai/, { rotulo: 'Assaí Valparaíso', url: urlMapaAtacPDV('Assaí Atacadista Rodovia BR-040 Parque Rio Branco Valparaíso de Goiás GO') }],
+                [/costa.*santa maria|costa\s+df\b/, { rotulo: 'Costa Santa Maria — DF', url: urlMapaAtacPDV('Costa Atacadão Santa Maria DF') }],
+                [/costa.*luziania/, COSTA_LUZ],
+                [/costa.*valparaiso/, COSTA_VAL],
+                [/fort/, { rotulo: 'Fort Valparaíso', url: urlMapaAtacPDV('Fort Atacadista Rua I Jardim Oriente Valparaíso de Goiás GO') }],
+                [/super adega/, { rotulo: 'Super Adega Valparaíso', url: urlMapaAtacPDV('Super Adega Atacadista BR-040 Rua Três Valparaíso de Goiás GO') }],
+                [/dia a dia.*luziania/, { rotulo: 'Dia a Dia Luziânia', url: urlMapaAtacPDV('Atacadão Dia a Dia Parque Estrela Dalva II Luziânia GO') }],
+                [/dia a dia.*gama/, { rotulo: 'Dia a Dia Gama', url: urlMapaAtacPDV('Atacadão Dia a Dia Setor Leste Gama DF') }],
+                [/dia a dia.*riacho/, { rotulo: 'Dia a Dia Riacho Fundo I', url: urlMapaAtacPDV('Atacadão Dia a Dia Riacho Fundo I DF') }],
+                [/dia a dia.*recanto/, { rotulo: 'Dia a Dia Recanto das Emas', url: urlMapaAtacPDV('Atacadão Dia a Dia Quadra 206 Recanto das Emas DF') }],
+                [/dia a dia/, { rotulo: 'Dia a Dia Recanto das Emas', url: urlMapaAtacPDV('Atacadão Dia a Dia Quadra 206 Recanto das Emas DF') }],
+                [/atacadao\s+(de\s+)?valparaiso/, { rotulo: 'Atacadão Valparaíso', url: urlMapaAtacPDV('Atacadão Rodovia BR-040 Valparaíso de Goiás GO') }],
+                [/atacadao\s+(de\s+)?gama/, { rotulo: 'Atacadão Gama', url: urlMapaAtacPDV('Atacadão Gama DF') }],
+                [/atacadao\s+(de\s+)?recanto/, { rotulo: 'Atacadão Recanto das Emas', url: urlMapaAtacPDV('Atacadão Recanto das Emas DF') }],
+                [/costa/, COSTA_VAL],
+                [/atacadao(?!\s+dia)/, { rotulo: 'Atacadão Valparaíso', url: urlMapaAtacPDV('Atacadão Rodovia BR-040 Valparaíso de Goiás GO') }]
+            ];
+            // Vale a loja citada primeiro no texto (ex.: "Assaí Valparaíso — Costa DF R$...").
+            var melhor = null;
+            regras.forEach(function (r) {
+                var m = t.match(r[0]);
+                if (!m) return;
+                if (!melhor || m.index < melhor.idx || (m.index === melhor.idx && r[0].source.length > melhor.tam)) {
+                    melhor = { idx: m.index, tam: r[0].source.length, mapa: r[1] };
+                }
+            });
+            if (melhor) return [melhor.mapa];
+            var busca = original.split(/\s+[—–-]\s+|R\$/)[0].trim();
+            if (!busca) busca = 'atacadão Recanto das Emas DF';
+            return [{ rotulo: busca, url: urlMapaAtacPDV(busca) }];
+        }
+
+        // ROTA DE COMPRAS: paradas = mercados mais baratos do resumo do dia,
+        // sem repetir loja, na ordem do trajeto Luziânia -> Recanto das Emas,
+        // terminando na Perfect Pizzaria. Monta a partir do resumo lido do nó,
+        // então acompanha sozinha quando o resumo do dia muda.
+        function ordemTrajetoAtacPDV(rotulo) {
+            var t = String(rotulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            var ordem = [
+                [/costa luziania/, 10], [/dia a dia luziania/, 11],
+                [/costa valparaiso/, 20], [/assai/, 21], [/fort/, 22], [/super adega/, 23], [/atacadao valparaiso/, 24],
+                [/santa maria/, 30],
+                [/dia a dia gama/, 40], [/atacadao gama/, 41],
+                [/riacho/, 50],
+                [/dia a dia recanto/, 60], [/atacadao recanto/, 61],
+                [/luziania/, 12], [/valparaiso/, 25], [/gama/, 42], [/recanto/, 62]
+            ];
+            for (var i = 0; i < ordem.length; i++) if (ordem[i][0].test(t)) return ordem[i][1];
+            return 35;
+        }
+        function paradasRotaAtacadoesPDV(r) {
+            var porLoja = {}, lista = [];
+            (r && r.maisBaratos || []).forEach(function (x) {
+                var mapas = mapasAtacadoesPDV(x.loja);
+                // Mesmo preço no Costa Luziânia/Valparaíso: uma parada só, a de Valparaíso (no caminho).
+                var m = mapas.length > 1 ? mapas[mapas.length - 1] : mapas[0];
+                if (!m) return;
+                if (!porLoja[m.rotulo]) {
+                    var busca = m.rotulo;
+                    try { busca = decodeURIComponent(String(m.url).split('query=')[1] || m.rotulo); } catch (e) {}
+                    porLoja[m.rotulo] = { rotulo: m.rotulo, url: m.url, busca: busca, ordem: ordemTrajetoAtacPDV(m.rotulo), itens: [] };
+                    lista.push(porLoja[m.rotulo]);
+                }
+                porLoja[m.rotulo].itens.push(x.ingrediente);
+            });
+            lista.sort(function (a, b) { return a.ordem - b.ordem; });
+            return lista;
+        }
+        function urlRotaAtacadoesPDV(paradas) {
+            var destino = 'Perfect Pizzaria Av. Potiguar Q 205 Conj. 3 Lote 8 Recanto das Emas DF';
+            var url = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(destino);
+            if (paradas.length) url += '&waypoints=' + encodeURIComponent(paradas.map(function (p) { return p.busca; }).join('|'));
+            return url;
+        }
+        function htmlRotaAtacadoesPDV(r) {
+            var paradas = paradasRotaAtacadoesPDV(r);
+            if (!paradas.length) return '';
+            var lista = paradas.map(function (p, i) {
+                return '<a href="' + p.url + '" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:center;padding:10px;min-height:52px;border-bottom:1px solid var(--surface-light);color:var(--text);text-decoration:none;">' +
+                    '<span style="font-size:20px;font-weight:800;color:#22c55e;">' + (i + 1) + '.</span>' +
+                    '<span style="flex:1;font-size:15px;"><strong>' + escAtacPDV(p.rotulo) + '</strong><br><span style="color:var(--text-muted);font-size:13px;">🛒 ' + escAtacPDV(p.itens.join(', ')) + '</span></span>' +
+                    '<span style="color:#38bdf8;font-weight:800;font-size:13px;white-space:nowrap;">🗺️ Mapa</span></a>';
+            }).join('');
+            return '<a href="' + urlRotaAtacadoesPDV(paradas) + '" target="_blank" rel="noopener" style="display:block;text-align:center;padding:16px;margin:12px 0 6px;border-radius:14px;background:#16a34a;color:#fff;font-size:19px;font-weight:800;text-decoration:none;">🧭 Planejar rota — ' + paradas.length + (paradas.length === 1 ? ' parada' : ' paradas') + ' até a pizzaria</a>' +
+                '<p style="color:var(--text-muted);font-size:13px;margin:4px 0 6px;">Abre o mapa já com todas as paradas marcadas, na ordem do caminho, saindo de onde você está e terminando na Perfect Pizzaria:</p>' + lista;
+        }
         function renderResumoAtacadoesPDV(r, fonte) {
             var box = document.getElementById('atacadoesResumoPDV'); if (!box || !r) return;
             var mb = (r.maisBaratos || []).map(function (x) {
-                return '<div style="display:flex;gap:8px;align-items:baseline;padding:8px 10px;border-bottom:1px solid var(--surface-light);">' +
-                    '<span style="flex:1;font-size:15px;"><strong>' + escAtacPDV(x.ingrediente) + '</strong><br><span style="color:var(--text-muted);font-size:13px;">📍 ' + escAtacPDV(x.loja) + '</span></span>' +
-                    '<span style="font-size:16px;font-weight:800;color:#22c55e;white-space:nowrap;">' + escAtacPDV(x.preco) + '</span></div>';
+                var mapas = mapasAtacadoesPDV(x.loja), m0 = mapas[0];
+                var extra = mapas.slice(1).map(function (m) {
+                    return '<a href="' + m.url + '" target="_blank" rel="noopener" style="display:flex;align-items:center;padding:12px 10px;color:#38bdf8;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap;">🗺️ ' + escAtacPDV(m.rotulo) + '</a>';
+                }).join('');
+                return '<div style="display:flex;align-items:stretch;border-bottom:1px solid var(--surface-light);">' +
+                    '<a href="' + m0.url + '" target="_blank" rel="noopener" style="flex:1;display:flex;gap:8px;align-items:center;padding:12px 10px;min-height:56px;color:var(--text);text-decoration:none;">' +
+                    '<span style="flex:1;font-size:15px;"><strong>' + escAtacPDV(x.ingrediente) + '</strong><br><span style="color:var(--text-muted);font-size:13px;">📍 ' + escAtacPDV(x.loja) + '</span><br><span style="color:#38bdf8;font-weight:800;font-size:13px;">🗺️ Ver no mapa' + (mapas.length > 1 ? ' — ' + escAtacPDV(m0.rotulo) : '') + '</span></span>' +
+                    '<span style="font-size:16px;font-weight:800;color:#22c55e;white-space:nowrap;">' + escAtacPDV(x.preco) + '</span></a>' + extra + '</div>';
             }).join('');
             var pm = (r.porMercado || []).map(function (x) {
-                return '<div style="padding:8px 10px;border-bottom:1px solid var(--surface-light);font-size:15px;"><strong>🏪 ' + escAtacPDV(x.loja) + '</strong><br><span style="color:var(--text-muted);font-size:14px;">' + escAtacPDV(x.itens) + '</span></div>';
+                var mapas = mapasAtacadoesPDV(x.loja), m0 = mapas[0];
+                var extra = mapas.slice(1).map(function (m) {
+                    return '<a href="' + m.url + '" target="_blank" rel="noopener" style="display:flex;align-items:center;padding:12px 10px;color:#38bdf8;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap;">🗺️ ' + escAtacPDV(m.rotulo) + '</a>';
+                }).join('');
+                return '<div style="display:flex;align-items:stretch;border-bottom:1px solid var(--surface-light);">' +
+                    '<a href="' + m0.url + '" target="_blank" rel="noopener" style="flex:1;display:block;padding:12px 10px;min-height:56px;color:var(--text);text-decoration:none;font-size:15px;"><strong>🏪 ' + escAtacPDV(x.loja) + '</strong><br><span style="color:var(--text-muted);font-size:14px;">' + escAtacPDV(x.itens) + '</span><br><span style="color:#38bdf8;font-weight:800;font-size:13px;">🗺️ Ver no mapa' + (mapas.length > 1 ? ' — ' + escAtacPDV(m0.rotulo) : '') + '</span></a>' + extra + '</div>';
             }).join('');
             box.innerHTML =
                 '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
                 '<span style="flex:1;font-size:18px;font-weight:800;">🧀 Ingredientes — resumo do dia</span>' +
                 '<button type="button" class="btn-primary" style="width:auto;padding:10px 16px;font-size:15px;" onclick="carregarResumoAtacadoesPDV()">🔄 Atualizar</button></div>' +
-                '<p style="color:var(--text-muted);font-size:13px;margin:6px 0 10px;">Preços de <strong>' + escAtacPDV(r.data || '') + '</strong>' + (fonte ? ' (' + fonte + ')' : '') + '. Atualiza sozinho todo dia de manhã, lendo os encartes oficiais — é só entrar e olhar onde parar.</p>' +
-                '<div style="font-size:16px;font-weight:800;margin:10px 0 4px;">🏆 Mais barato de cada ingrediente</div>' + mb +
+                '<p style="color:var(--text-muted);font-size:13px;margin:6px 0 10px;">Preços de <strong>' + escAtacPDV(r.data || '') + '</strong>' + (fonte ? ' (' + fonte + ')' : '') + '. Atualiza sozinho todo dia de manhã, lendo os encartes oficiais — toque num ingrediente para abrir o mapa do mercado mais barato.</p>' +
+                htmlRotaAtacadoesPDV(r) +
+                '<div style="font-size:16px;font-weight:800;margin:14px 0 4px;">🏆 Mais barato de cada ingrediente</div>' + mb +
                 (r.naoConsta ? '<p style="color:var(--text-muted);font-size:13px;margin:8px 0;">Não consta nos encartes de hoje: ' + escAtacPDV(r.naoConsta) + '.</p>' : '') +
                 '<div style="font-size:16px;font-weight:800;margin:14px 0 4px;">🏪 Por mercado — onde parar</div>' + pm;
         }
@@ -12480,11 +12588,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var box = document.getElementById('atacadoesCardsPDV');
             if (!box) return;
             box.innerHTML = ATACADOES_PDV.map(function (loja, i) {
-                return '<button type="button" onclick="abrirPanfletoAtacadaoPDV(' + i + ')" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:18px 16px;margin:10px 0;border-radius:14px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);cursor:pointer;">' +
+                var mapa = mapasAtacadoesPDV(loja.nome + ' ' + loja.cidade)[0];
+                return '<div style="display:flex;gap:8px;align-items:stretch;margin:10px 0;">' +
+                    '<button type="button" onclick="abrirPanfletoAtacadaoPDV(' + i + ')" style="display:flex;align-items:center;gap:14px;flex:1;text-align:left;padding:18px 16px;border-radius:14px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);cursor:pointer;">' +
                     '<span style="font-size:30px;">🏪</span>' +
                     '<span style="flex:1;"><span style="display:block;font-size:18px;font-weight:800;">' + loja.nome + '</span>' +
                     '<span style="display:block;font-size:14px;color:var(--text-muted);margin-top:2px;">📍 ' + loja.cidade + '</span></span>' +
-                    '<span style="font-size:22px;">➡️</span></button>';
+                    '<span style="font-size:22px;">➡️</span></button>' +
+                    '<a href="' + mapa.url + '" target="_blank" rel="noopener" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 14px;border-radius:14px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);text-decoration:none;font-weight:800;">' +
+                    '<span style="font-size:24px;">🗺️</span><span style="font-size:13px;">Mapa</span></a></div>';
             }).join('');
         }
         function abrirPanfletoAtacadaoPDV(i) {
