@@ -1,13 +1,25 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<script>/*GUARDIAO-V1 sistema=perfectpizzaria2027*/
-(function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',FB='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'.json';
+<script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
+(function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
 function fila(){try{return JSON.parse(ls('fila')||'[]')}catch(e){return[]}}
-function enviarFila(){var f=fila();if(!f.length||!navigator.onLine)return;var item=f[0];
- fetch(FB,{method:'POST',body:JSON.stringify(item)}).then(function(r){if(r.ok){f.shift();ls('fila',JSON.stringify(f));enviarFila()}}).catch(function(){})}
-function registrar(msg){try{var f=fila();f.push({msg:String(msg||'erro').slice(0,180),sistema:SYS,versao:(document.documentElement.innerHTML.match(/(?:VERSAO|VERSÃO)[:= ]+([A-Za-z0-9._-]+)/)||[])[1]||'',hora:new Date().toISOString(),pagina:location.pathname});ls('fila',JSON.stringify(f.slice(-20)));enviarFila()}catch(e){}}
+function chave(msg,versao){var h=5381,s=msg+'|'+versao;for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))>>>0}return 'e'+h.toString(36)}
+var enviando=false;
+function enviarFila(){if(enviando||!navigator.onLine)return;var f=fila();if(!f.length)return;enviando=true;var item=f[0];
+ var url=BASE+item.chave+'.json';
+ fetch(url).then(function(r){return r.ok?r.json():null}).then(function(atual){
+  var reg={msg:item.msg,sistema:SYS,versao:item.versao,pagina:item.pagina,
+   vezes:((atual&&atual.vezes)||0)+1,
+   primeira:(atual&&atual.primeira)||item.hora,ultima:item.hora};
+  return fetch(url,{method:'PUT',body:JSON.stringify(reg)});
+ }).then(function(r){enviando=false;if(r&&r.ok){var f2=fila();f2.shift();ls('fila',JSON.stringify(f2));enviarFila()}})
+ .catch(function(){enviando=false})}
+function registrar(msg){try{var m=String(msg||'erro').slice(0,180);
+ var versao=(document.documentElement.innerHTML.match(/(?:VERSAO|VERSÃO)[:= ]+([A-Za-z0-9._-]+)/)||[])[1]||'';
+ var f=fila();f.push({chave:chave(m,versao),msg:m,versao:versao,hora:new Date().toISOString(),pagina:location.pathname});
+ ls('fila',JSON.stringify(f.slice(-30)));enviarFila()}catch(e){}}
 function guardar(){try{var campos=[];document.querySelectorAll('input,textarea,select').forEach(function(el,i){
  if(el.type==='password'||el.type==='file')return;campos.push({i:i,id:el.id||'',name:el.name||'',v:el.type==='checkbox'||el.type==='radio'?el.checked:el.value})});
  ls('estado',JSON.stringify({campos:campos,scroll:window.scrollY,quando:Date.now()}))}catch(e){}}
@@ -17,15 +29,6 @@ function restaurar(){try{var e=JSON.parse(ls('estado')||'null');if(!e||Date.now(
   if(typeof c.v==='boolean')el.checked=c.v;else if(el.value!==c.v){el.value=c.v;
    el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}});
  if(e.scroll)window.scrollTo(0,e.scroll)}catch(err){}}
-function aviso(texto,botoes){function show(){if(document.getElementById('guardiao-aviso'))return;
- var d=document.createElement('div');d.id='guardiao-aviso';
- d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;background:#14532d;color:#fff;padding:14px;border-radius:14px;font:600 16px system-ui;box-shadow:0 4px 24px rgba(0,0,0,.4)';
- d.innerHTML='<div>'+texto+'</div>';(botoes||[]).forEach(function(b){var btn=document.createElement('button');
-  btn.textContent=b[0];btn.style.cssText='margin:10px 8px 0 0;padding:12px 16px;border:0;border-radius:10px;font:700 15px system-ui;background:#fff;color:#14532d';
-  btn.onclick=function(){d.remove();b[1]()};d.appendChild(btn)});
- var x=document.createElement('button');x.textContent='✕';x.style.cssText='float:right;background:none;border:0;color:#fff;font-size:18px';
- x.onclick=function(){d.remove()};d.prepend(x);document.body.appendChild(d)}
- if(document.body)show();else document.addEventListener('DOMContentLoaded',show)}
 function recarregar(){guardar();ls('ultima',String(Date.now()));ls('restaurar','1');
  var u=new URL(location.href);u.searchParams.set('guardiao',Date.now());
  try{fetch(u.href,{cache:'no-store'}).catch(function(){}).finally(function(){location.replace(u.href)})}
@@ -35,10 +38,8 @@ function tratar(msg){if(tratando)return;var m=String(msg||'');
  if(/ResizeObserver|Script error\.?$|ResizeObserver loop/i.test(m))return;
  tratando=true;registrar(m);guardar();
  var ultima=parseInt(ls('ultima')||'0',10);
- if(Date.now()-ultima>600000){aviso('⚠️ Deu um erro aqui. Atualizando para corrigir — seu pedido continua guardado.');
-  setTimeout(recarregar,900)}
- else{aviso('⚠️ O erro voltou. Seu pedido continua guardado aqui nesta tela.',
-  [['Atualizar agora',recarregar],['Continuar mesmo assim',function(){tratando=false}]])}}
+ if(Date.now()-ultima>600000){setTimeout(recarregar,400)}
+ else{tratando=false}}
 window.guardiaoErroPedido=function(msg){tratar('envio: '+(msg||'falha ao enviar pedido'))};
 window.addEventListener('error',function(e){tratar(e.message||'erro')});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;
@@ -48,14 +49,13 @@ window.addEventListener('unhandledrejection',function(e){var r=e.reason;
 if(window.fetch){var of=window.fetch;window.fetch=function(input,opt){var p=of.apply(this,arguments);
  try{var url=typeof input==='string'?input:(input&&input.url)||'';
   var metodo=((opt&&opt.method)||(input&&input.method)||'GET').toUpperCase();
-  if(metodo!=='GET'&&/firebaseio\.com/.test(url)&&/(pedido|chamado|comanda|atendimento)/i.test(url)){
+  if(metodo!=='GET'&&/firebaseio\.com/.test(url)&&/(pedido|chamado|comanda|atendimento)/i.test(url)&&url.indexOf('/erros/')<0){
    p.then(function(r){if(!r.ok)window.guardiaoErroPedido('HTTP '+r.status)},
     function(err){window.guardiaoErroPedido(err&&err.message)})}}catch(e){}
  return p}}
 window.addEventListener('online',enviarFila);
 document.addEventListener('DOMContentLoaded',function(){enviarFila();
- if(ls('restaurar')==='1'){ls('restaurar','');setTimeout(function(){restaurar();
-  aviso('✅ Atualizei para corrigir um erro, seu pedido continua aqui.')},600)}});
+ if(ls('restaurar')==='1'){ls('restaurar','');setTimeout(restaurar,600)}});
 })();
 </script>
 
