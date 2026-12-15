@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-15c-guardiao-silencioso -->
+<!-- PDV-VERSAO: 2026-12-15d-atacadoes -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -5242,6 +5242,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 <button class="tab" onclick="showConfigTab('promocoes')">Promoções</button>
                 <button class="tab" onclick="showConfigTab('visitas')">📊 Visitas</button>
                 <button class="tab" onclick="showConfigTab('balcao')">🖼️ Balcão</button>
+                <button class="tab" onclick="showConfigTab('atacadoes')">🏪 Atacadões</button>
             </div>
             
             <!-- Tab Geral -->
@@ -5862,6 +5863,26 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <div id="balcaoCartazEscala" style="transform-origin:top left;"></div>
                     </div>
                     <p style="color: var(--text-muted); font-size: 12px; margin-top: 10px;">O QR code do cartaz leva o cliente direto para o site de pedidos. Para imprimir em folha A4, use Baixar PDF ou Imprimir e escolha papel A4, sem margens.</p>
+                </div>
+            </div>
+        <!-- Tab Atacadões (panfletos oficiais Luziânia até Recanto das Emas) -->
+            <div class="tab-content" id="tab-atacadoes">
+                <div class="settings-section">
+                    <div class="settings-title">🏪 Atacadões — panfletos de ofertas</div>
+                    <div id="atacadoesListaPDV">
+                        <p style="color: var(--text-muted); font-size: 13px; margin-top: -6px;">Toque num atacadão do caminho de Luziânia até o Recanto das Emas para ver o panfleto de ofertas atualizado, direto do site oficial da loja.</p>
+                        <div id="atacadoesCardsPDV"></div>
+                    </div>
+                    <div id="atacadoesViewerPDV" style="display:none;">
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+                            <button type="button" class="btn-primary" style="width:auto;padding:12px 18px;font-size:15px;" onclick="voltarAtacadoesPDV()">⬅️ Voltar para a lista</button>
+                            <a id="atacadoesAbrirSitePDV" href="#" target="_blank" rel="noopener" style="display:inline-block;padding:12px 18px;font-size:15px;border-radius:10px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);font-weight:700;text-decoration:none;">🌐 Abrir no site</a>
+                        </div>
+                        <div id="atacadoesViewerTituloPDV" style="font-size:17px;font-weight:800;margin:6px 0;"></div>
+                        <p id="atacadoesViewerDicaPDV" style="color: var(--text-muted); font-size: 13px; margin: 4px 0 10px;"></p>
+                        <iframe id="atacadoesFramePDV" title="Panfleto de ofertas" style="width:100%;height:75vh;border:1px solid var(--surface-light);border-radius:12px;background:#fff;" loading="lazy"></iframe>
+                        <p style="color: var(--text-muted); font-size: 13px; margin-top: 10px;">Se o panfleto não aparecer aqui dentro, toque em <strong>🌐 Abrir no site</strong> que ele abre direto na página oficial da loja, sempre atualizado.</p>
+                    </div>
                 </div>
             </div>
         </section>
@@ -10019,7 +10040,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-15c-guardiao-silencioso';
+        var PDV_VERSAO_ATUAL = '2026-12-15d-atacadoes';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -12396,7 +12417,55 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (tabName === 'promocoes') { preencherConfigSelo10(); try { renderSimuladorCupomPDV(true); } catch (e) {} try { carregarCreditosConvitePDV(false); } catch (e) {} }
             if (tabName === 'visitas') { try { carregarEstatisticasVisitasPDV(); } catch (e) {} }
             if (tabName === 'balcao') { try { balcaoRender(); } catch (e) {} }
+            if (tabName === 'atacadoes') { try { renderAtacadoesPDV(); } catch (e) {} }
             if (tabName === 'seguranca' || tabName === 'taxas') { try { renderMotoboysConfig(); } catch (e) {} }
+        }
+
+// ==========================================
+        // ATACADÕES (Config > 🏪 Atacadões)
+        // Panfletos oficiais do trajeto Luziânia até o Recanto
+        // das Emas, sempre direto do site de cada loja.
+        // ==========================================
+        var ATACADOES_PDV = [
+            { nome: 'Costa Atacadão', cidade: 'Luziânia — GO', url: 'https://costaatacadao.com.br/ofertas/', dica: 'No site do Costa, toque na aba Luziânia–GO para ver o panfleto dessa loja.' },
+            { nome: 'Atacadão Dia a Dia', cidade: 'Luziânia — Parque Estrela Dalva II', url: 'https://ofertas.diaadiaatacadista.com.br/ofertas/df/luziania', dica: '' },
+            { nome: 'Costa Atacadão', cidade: 'Valparaíso de Goiás — BR-040', url: 'https://costaatacadao.com.br/ofertas/', dica: 'No site do Costa, toque na aba Valparaíso–GO para ver o panfleto dessa loja.' },
+            { nome: 'Assaí Atacadista', cidade: 'Valparaíso de Goiás — BR-040, Parque Rio Branco', url: 'https://www.assai.com.br/ofertas/goias/assai-valparaiso', dica: '' },
+            { nome: 'Fort Atacadista', cidade: 'Valparaíso de Goiás — Jardim Oriente, BR-040', url: 'https://fortatacadista.com.br/encartes/go/valparaiso-de-goias/valparaiso-66', dica: '' },
+            { nome: 'Super Adega Atacadista', cidade: 'Valparaíso de Goiás — BR-040', url: 'https://www.atacadistasuperadega.com.br/', dica: 'As ofertas atuais aparecem logo na página inicial do site.' },
+            { nome: 'Atacadão', cidade: 'Valparaíso de Goiás — BR-040', url: 'https://www.atacadao.com.br/loja/val-paraiso', dica: 'Página oficial da loja Valparaíso no site do Atacadão.' },
+            { nome: 'Costa Atacadão', cidade: 'Santa Maria — DF', url: 'https://costaatacadao.com.br/ofertas/', dica: 'No site do Costa, toque na aba do Distrito Federal para ver o panfleto das lojas do DF.' },
+            { nome: 'Atacadão Dia a Dia', cidade: 'Gama — Setor Leste, perto do Bezerrão', url: 'https://ofertas.diaadiaatacadista.com.br/ofertas/df/gama', dica: '' },
+            { nome: 'Atacadão', cidade: 'Gama — DF', url: 'https://www.atacadao.com.br/loja/gama', dica: 'Página oficial da loja Gama no site do Atacadão.' },
+            { nome: 'Atacadão Dia a Dia', cidade: 'Riacho Fundo I — DF', url: 'https://ofertas.diaadiaatacadista.com.br/ofertas/df/riacho-fundo-i', dica: '' },
+            { nome: 'Atacadão Dia a Dia', cidade: 'Recanto das Emas — Quadra 206', url: 'https://ofertas.diaadiaatacadista.com.br/ofertas/df/recanto-das-emas', dica: '' },
+            { nome: 'Atacadão', cidade: 'Recanto das Emas — DF', url: 'https://www.atacadao.com.br/loja/recanto-das-emas', dica: 'Página oficial da loja Recanto das Emas no site do Atacadão.' }
+        ];
+        function renderAtacadoesPDV() {
+            var box = document.getElementById('atacadoesCardsPDV');
+            if (!box) return;
+            box.innerHTML = ATACADOES_PDV.map(function (loja, i) {
+                return '<button type="button" onclick="abrirPanfletoAtacadaoPDV(' + i + ')" style="display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:18px 16px;margin:10px 0;border-radius:14px;border:1px solid var(--surface-light);background:var(--surface-hover);color:var(--text);cursor:pointer;">' +
+                    '<span style="font-size:30px;">🏪</span>' +
+                    '<span style="flex:1;"><span style="display:block;font-size:18px;font-weight:800;">' + loja.nome + '</span>' +
+                    '<span style="display:block;font-size:14px;color:var(--text-muted);margin-top:2px;">📍 ' + loja.cidade + '</span></span>' +
+                    '<span style="font-size:22px;">➡️</span></button>';
+            }).join('');
+        }
+        function abrirPanfletoAtacadaoPDV(i) {
+            var loja = ATACADOES_PDV[i];
+            if (!loja) return;
+            document.getElementById('atacadoesListaPDV').style.display = 'none';
+            document.getElementById('atacadoesViewerPDV').style.display = 'block';
+            document.getElementById('atacadoesViewerTituloPDV').textContent = '🏪 ' + loja.nome + ' — ' + loja.cidade;
+            document.getElementById('atacadoesViewerDicaPDV').textContent = loja.dica || 'Panfleto atualizado direto do site oficial da loja.';
+            document.getElementById('atacadoesAbrirSitePDV').href = loja.url;
+            document.getElementById('atacadoesFramePDV').src = loja.url;
+        }
+        function voltarAtacadoesPDV() {
+            document.getElementById('atacadoesFramePDV').src = 'about:blank';
+            document.getElementById('atacadoesViewerPDV').style.display = 'none';
+            document.getElementById('atacadoesListaPDV').style.display = 'block';
         }
 
         // ==========================================
