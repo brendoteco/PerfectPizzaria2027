@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-atendimento-organizado -->
+<!-- PDV-VERSAO: 2026-12-16-cardapio-pizza-como-antes -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -979,21 +979,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         .atend-hub::-webkit-scrollbar{display:none}
         .atend-hub button{flex:0 0 auto;min-height:54px;padding:10px 16px;border:none;border-radius:14px;background:var(--surface-light);color:var(--text);font:800 15px Poppins,sans-serif;cursor:pointer}
         .atend-hub button:active{transform:scale(.98);background:var(--primary);color:#fff}
-        .search-box-input{padding:17px 52px 17px 46px!important;font-size:17px!important;border-radius:14px!important}
-        .search-box-icon{left:17px;font-size:18px}.search-box-clear{width:40px;height:40px;font-size:15px}
-        .category-tab{min-height:52px;padding:12px 20px;font-size:15px}
-        .modo-cardapio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}
-        .modo-cardapio button{min-height:56px;border:2px solid var(--surface-light);border-radius:14px;background:var(--surface-light);color:var(--text);font:800 15px Poppins,sans-serif;cursor:pointer;padding:8px 4px}
-        .modo-cardapio button.ativo{background:var(--primary);border-color:var(--primary);color:#fff}
-        .modo-cardapio-hint{font-size:13px;color:var(--text-muted);font-weight:700;margin:0 0 12px}
-        .pizza-grid{max-height:none!important;overflow:visible!important;gap:12px}
-        .pizza-card{padding:16px;cursor:default}.pizza-card h4{font-size:17px;line-height:1.25}.pizza-card p{font-size:12px}
-        .price-tag{font-size:14px;padding:8px 10px}.btn-pizza-action{min-height:52px;font-size:14px;border-radius:10px}
+        #bebidasGrid{max-height:none!important;overflow:visible!important;gap:12px}
+        #card-bebidas .pizza-card{padding:16px;cursor:default}#card-bebidas .pizza-card h4{font-size:17px;line-height:1.25}#card-bebidas .pizza-card p{font-size:12px}
+        #card-bebidas .price-tag{font-size:14px;padding:8px 10px}
         .qtd-row{display:grid;grid-template-columns:56px 1fr 56px;gap:8px;align-items:stretch;margin-top:10px}
         .qtd-btn{min-height:56px;border:none;border-radius:12px;font-size:26px;font-weight:900;cursor:pointer;background:var(--surface-hover);color:var(--text)}
         .qtd-btn.mais{background:#27AE60;color:#fff}.qtd-btn:disabled{opacity:.35}
         .qtd-num{display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;background:var(--surface-light);border-radius:12px}
-        .btn-montar{width:100%;min-height:58px;margin-top:10px;border:none;border-radius:12px;background:var(--warning);color:#fff;font:900 16px Poppins,sans-serif;cursor:pointer}
         .borda-chips{gap:8px}.borda-chip{min-height:52px;display:flex;align-items:center;gap:6px;padding:12px 16px!important;font-size:15px!important;font-weight:800;cursor:pointer}
         .pedido-borda-grid button,.pedido-taxa-grid button,.pedido-payment-btn{min-height:54px!important;font-size:15px!important}
         .btn-pedido-action{min-height:64px!important;font-size:13px!important;font-weight:800}
@@ -1013,8 +1005,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         #motoboyLista button{min-height:56px;font-size:15px;font-weight:800}
         #modalImportarPedido textarea{font-size:20px!important;text-align:center;font-weight:800;min-height:110px}
         #modalImportarPedido .btn-primary,#modalImportarPedido .btn-secondary{min-height:58px;font-size:16px;font-weight:800;width:100%}
-        .flavor-option{min-height:64px;padding:14px!important}.flavor-option h4{font-size:16px!important}
-        @media(max-width:520px){.pizza-grid{grid-template-columns:1fr!important}.modo-cardapio{grid-template-columns:repeat(2,1fr)}}
+        @media(max-width:520px){#bebidasGrid{grid-template-columns:1fr!important}}
 
         /* Multi-Sabores Modal */
         .modal-overlay {
@@ -4740,26 +4731,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         </div>
 
                         <div class="category-tabs" id="categoryTabs">
-                            <button class="category-tab" data-cat="mais" onclick="filterPizzas('mais')">⭐ Mais pedidas</button>
                             <button class="category-tab active" data-cat="todos" onclick="filterPizzas('todos')">Todos</button>
                             <button class="category-tab" data-cat="chef" onclick="filterPizzas('chef')">👨‍🍳 Chef</button>
                             <button class="category-tab" data-cat="pizzas" onclick="filterPizzas('pizzas')">🍕 Tradicionais</button>
                             <button class="category-tab" data-cat="doces" onclick="filterPizzas('doces')">🍫 Doces</button>
                         </div>
-                        
-                        <div class="modo-cardapio" aria-label="Como montar a pizza">
-                            <button type="button" class="ativo" data-modo-cardapio="grande" onclick="setModoCardapioPDV('grande')">🍕 Inteira Grande</button>
-                            <button type="button" data-modo-cardapio="media" onclick="setModoCardapioPDV('media')">🍕 Inteira Média</button>
-                            <button type="button" data-modo-cardapio="meioGrande" onclick="setModoCardapioPDV('meioGrande')">½ Grande</button>
-                            <button type="button" data-modo-cardapio="meioMedia" onclick="setModoCardapioPDV('meioMedia')">½ Média</button>
-                            <button type="button" data-modo-cardapio="terco" onclick="setModoCardapioPDV('terco')">⅓ Grande 3 sabores</button>
-                            <button type="button" data-modo-cardapio="todas" onclick="setModoCardapioPDV('todas')">Todas opções</button>
-                        </div>
-                        <p class="modo-cardapio-hint" id="modoCardapioHint">Toque + para adicionar Grande inteira. Preço já com a borda escolhida.</p>
                         <!-- Borda Selector no Cardápio -->
                         <div class="borda-selector">
                             <div class="borda-selector-title">
-                                <i class="fas fa-circle"></i> ⭕ Borda da próxima pizza (toque para escolher)
+                                <i class="fas fa-circle"></i> Borda Recheada (Opcional)
                             </div>
                             <div class="borda-chips" id="bordaChips"></div>
                         </div>
@@ -6201,7 +6181,6 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 </div>
 
                 <!-- Flavor Selection -->
-                <input type="search" id="flavorSearchPDV" placeholder="🔎 Buscar sabor..." autocomplete="off" oninput="renderFlavorList()" style="width:100%;padding:16px;font-size:17px;border-radius:12px;border:1px solid var(--surface-light);background:var(--surface-light);color:var(--text);margin-bottom:12px;">
                 <div class="flavor-list" id="flavorList"></div>
 
                 <!-- Bordas -->
@@ -10400,7 +10379,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-atendimento-organizado';
+        var PDV_VERSAO_ATUAL = '2026-12-16-cardapio-pizza-como-antes';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -17416,40 +17395,6 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
 
         // ===== ATENDIMENTO ORGANIZADO (cardapio e areas) =====
-        function modoCardapioPDV(){ return state.modoCardapioPDV || 'grande'; }
-        function setModoCardapioPDV(modo){
-            state.modoCardapioPDV = modo;
-            document.querySelectorAll('[data-modo-cardapio]').forEach(function(b){ b.classList.toggle('ativo', b.dataset.modoCardapio===modo); });
-            var dicas={grande:'Toque + para adicionar Grande inteira. Preço já com a borda escolhida.',media:'Toque + para adicionar Média inteira. Preço já com a borda escolhida.',meioGrande:'Toque numa pizza e escolha o 2º sabor da Grande meio a meio.',meioMedia:'Toque numa pizza e escolha o 2º sabor da Média meio a meio.',terco:'Grande 3 sabores: toque numa pizza e escolha os outros sabores.',todas:'Todas as opções em cada pizza.'};
-            var h=document.getElementById('modoCardapioHint'); if(h) h.textContent=dicas[modo]||'';
-            renderPizzas();
-        }
-        function qtdPizzaPedidoPDV(nome,tamanho){
-            var borda=(state.selectedBorda&&state.selectedBorda.nome)||'Sem Borda';
-            return ((state.pedidoEmAndamento&&state.pedidoEmAndamento.itens)||[]).filter(function(i){return i.tipo==='pizza'&&i.nome===nome&&i.tamanho===tamanho&&(i.borda||'Sem Borda')===borda&&(!i.sabores||i.sabores.length===1);}).length;
-        }
-        function removerPizzaCardapioPDV(id,tamanho){
-            var pizza=state.CARDAPIO.find(function(p){return p.id===id;}); if(!pizza) return;
-            var tam=tamanho==='media'?'Média':'Grande', borda=(state.selectedBorda&&state.selectedBorda.nome)||'Sem Borda';
-            var itens=state.pedidoEmAndamento.itens||[];
-            for(var i=itens.length-1;i>=0;i--){ var it=itens[i];
-                if(it.tipo==='pizza'&&it.nome===pizza.nome&&it.tamanho===tam&&(it.borda||'Sem Borda')===borda&&(!it.sabores||it.sabores.length===1)){
-                    itens.splice(i,1); if(!itens.length) state.pedidoEmAndamento.ativo=false;
-                    saveData(); updatePedidoEmAndamentoUI(); renderPizzas(); showToast(pizza.nome+' removida'); return;
-                }
-            }
-        }
-        function contagemMaisPedidasPDV(){
-            var conta={};
-            ((state.comandas||[]).concat(state.pedidos||[])).forEach(function(c){
-                (c.itens||[]).forEach(function(i){
-                    var nomes=(i.sabores&&i.sabores.length)?i.sabores:[i.nome];
-                    nomes.forEach(function(n){ if(n) conta[n]=(conta[n]||0)+1; });
-                });
-                if(!(c.itens||[]).length && c.conteudo){ (state.CARDAPIO||[]).forEach(function(p){ if(c.conteudo.indexOf(p.nome)>=0) conta[p.nome]=(conta[p.nome]||0)+1; }); }
-            });
-            return conta;
-        }
         function qtdBebidaPedidoPDV(nome){ return ((state.pedidoEmAndamento&&state.pedidoEmAndamento.itens)||[]).filter(function(i){return i.tipo==='bebida'&&i.nome===nome;}).length; }
         function removerBebidaCardapioPDV(nome){
             var itens=state.pedidoEmAndamento.itens||[];
@@ -17499,13 +17444,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
             let filtered = searching
                 ? state.CARDAPIO.filter(p => p.categoria !== 'bebidas' && itemAtivo(p))
-                : (state.currentCategory === 'todos' || state.currentCategory === 'mais'
+                : (state.currentCategory === 'todos'
                     ? state.CARDAPIO.filter(p => p.categoria !== 'bebidas' && itemAtivo(p))
                     : state.CARDAPIO.filter(p => p.categoria === state.currentCategory && itemAtivo(p)));
-            if (!searching && state.currentCategory === 'mais') {
-                var contaMais = contagemMaisPedidasPDV();
-                filtered = filtered.slice().sort(function(a,b){ return (contaMais[b.nome]||0)-(contaMais[a.nome]||0); }).slice(0,12);
-            }
 
             if (searching) {
                 filtered = filtered.filter(matchesSearch);
@@ -17541,32 +17482,30 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                             <span class="pizza-lucro-badge" style="color:${corG};">${sinal(lucroG)} G</span>
                         </div>`;
                 }
-                var bordaPrecoSel = (state.selectedBorda && state.selectedBorda.preco) || 0;
-                var modo = modoCardapioPDV();
-                var tamQtd = modo === 'media' ? 'media' : 'grande';
-                var qtd = qtdPizzaPedidoPDV(p.nome, tamQtd === 'media' ? 'Média' : 'Grande');
-                var acoes = '';
-                if (modo === 'grande' || modo === 'media') {
-                    acoes = '<div class="qtd-row"><button type="button" class="qtd-btn" '+(qtd?'':'disabled')+' onclick="removerPizzaCardapioPDV('+p.id+',\''+tamQtd+'\')" aria-label="Tirar uma">−</button><div class="qtd-num">'+qtd+' no pedido</div><button type="button" class="qtd-btn mais" onclick="addPizzaInteira('+p.id+',\''+tamQtd+'\')" aria-label="Adicionar uma">+</button></div>';
-                } else if (modo === 'meioGrande') {
-                    acoes = '<button type="button" class="btn-montar" onclick="openMultiSabores('+p.id+',\'grande\',2)">½ Escolher 2º sabor</button>';
-                } else if (modo === 'meioMedia') {
-                    acoes = '<button type="button" class="btn-montar" onclick="openMultiSabores('+p.id+',\'media\',2)">½ Escolher 2º sabor</button>';
-                } else if (modo === 'terco') {
-                    acoes = '<button type="button" class="btn-montar" onclick="openMultiSabores('+p.id+',\'grande\',3)">⅓ Escolher outros sabores</button>';
-                } else {
-                    acoes = '<div class="pizza-actions-3"><button class="btn-pizza-action btn-media" onclick="addPizzaInteira('+p.id+',\'media\')">Inteira M</button><button class="btn-pizza-action btn-grande" onclick="addPizzaInteira('+p.id+',\'grande\')">Inteira G</button><button class="btn-pizza-action btn-meio" onclick="openMultiSabores('+p.id+',\'media\',2)">½ M</button></div><div class="pizza-actions" style="margin-top:6px;"><button class="btn-pizza-action btn-meio" onclick="openMultiSabores('+p.id+',\'grande\',2)">½ G</button><button class="btn-pizza-action btn-terco" onclick="openMultiSabores('+p.id+',\'grande\',3)">⅓ G</button></div>';
-                }
                 return `
                     <div class="pizza-card">
                         <h4>${numPizza(p)}${p.nome}</h4>
                         <p>${p.descricao}</p>
                         <div class="pizza-prices">
-                            <span class="price-tag"><span>Média${bordaPrecoSel?' + borda':''}</span><span>${formatMoney(p.preco+bordaPrecoSel)}</span></span>
-                            <span class="price-tag grande"><span>Grande${bordaPrecoSel?' + borda':''}</span><span>${formatMoney(precoGrande+bordaPrecoSel)}</span></span>
+                            <span class="price-tag">
+                                <span>Média</span>
+                                <span>${formatMoney(p.preco)}</span>
+                            </span>
+                            <span class="price-tag grande">
+                                <span>Grande</span>
+                                <span>${formatMoney(precoGrande)}</span>
+                            </span>
                         </div>
                         ${custoBadge}
-                        ${acoes}
+                        <div class="pizza-actions-3">
+                            <button class="btn-pizza-action btn-media" onclick="addPizzaInteira(${p.id}, 'media')">Int M</button>
+                            <button class="btn-pizza-action btn-grande" onclick="addPizzaInteira(${p.id}, 'grande')">Int G</button>
+                            <button class="btn-pizza-action btn-meio" onclick="openMultiSabores(${p.id}, 'media', 2)">1/2 M</button>
+                        </div>
+                        <div class="pizza-actions" style="margin-top: 4px;">
+                            <button class="btn-pizza-action btn-meio" onclick="openMultiSabores(${p.id}, 'grande', 2)" style="background: var(--warning);">1/2 G</button>
+                            <button class="btn-pizza-action btn-terco" onclick="openMultiSabores(${p.id}, 'grande', 3)">1/3 G</button>
+                        </div>
                     </div>
                 `;
             }).join('');
