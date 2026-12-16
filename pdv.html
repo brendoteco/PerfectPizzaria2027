@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-codigos-sorte-comanda -->
+<!-- PDV-VERSAO: 2026-12-16-convite-primeira-pizza -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -5839,7 +5839,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <label>Desconto de quem convidou (%)</label>
                         <input type="text" class="input-field" id="cfgConvitePercentual" inputmode="decimal" placeholder="Ex: 30">
                     </div>
-                    <p style="color: var(--text-muted); font-size: 12px;">Vale de 1% a 90%, só nas pizzas. Mudar a porcentagem vale para créditos novos; quem já ganhou mantém a porcentagem dele. Depois de salvar, o site atualiza sozinho.</p>
+                    <p style="color: var(--text-muted); font-size: 12px;">Vale de 1% a 90%, só na primeira pizza avulsa (não vale em combo nem nas outras pizzas). Mudar a porcentagem vale para créditos novos; quem já ganhou mantém a porcentagem dele. Depois de salvar, o site atualiza sozinho.</p>
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;">
                         <strong style="font-size:14px;">Créditos de convite</strong>
                         <button type="button" class="btn-primary" style="width:auto;padding:8px 12px;" onclick="carregarCreditosConvitePDV(true)">Atualizar</button>
@@ -8499,12 +8499,16 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var percentual = Number(valor.percentual !== undefined ? valor.percentual : valor.p);
             var desconto = Number(valor.valor !== undefined ? valor.valor : valor.v);
             var creditoId = String(valor.creditoId || valor.id || '').trim().slice(0, 80);
+            var base = Number(valor.base !== undefined ? valor.base : (valor.b !== undefined ? valor.b : 0));
+            var itemNome = String(valor.itemNome || valor.item || valor.it || '').trim().slice(0, 80);
             if (!creditoId || !isFinite(percentual) || percentual <= 0 || percentual > 0.90 || !isFinite(desconto) || desconto <= 0) return null;
             return {
                 percentual: Math.round(percentual * 10000) / 10000,
                 valor: Math.round(desconto * 100) / 100,
                 creditoId: creditoId,
-                numero: normalizarNumeroContatoPDV(valor.numero || valor.n || '')
+                numero: normalizarNumeroContatoPDV(valor.numero || valor.n || ''),
+                base: (isFinite(base) && base > 0) ? Math.round(base * 100) / 100 : 0,
+                itemNome: itemNome
             };
         }
 
@@ -8517,7 +8521,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function linhaDescontoConvitePDV(desconto) {
             var d = sanitizarDescontoConvitePDV(desconto);
             if (!d) return '';
-            return '🎁 Desconto de convite (' + Math.round(d.percentual * 100) + '% nas pizzas): -' + formatMoney(d.valor);
+            return '🎁 Desconto de convite (' + Math.round(d.percentual * 100) + '% na primeira pizza' +
+                (d.itemNome ? ' — ' + d.itemNome : '') + '): -' + formatMoney(d.valor);
         }
 
         function sanitizarCupomPDV(valor) {
@@ -10493,7 +10498,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-codigos-sorte-comanda';
+        var PDV_VERSAO_ATUAL = '2026-12-16-convite-primeira-pizza';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -13566,7 +13571,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             });
             var convitePct = (typeof c.convitePercentual === 'number') ? Math.round(c.convitePercentual * 100) : 30;
             var beneficios = [];
-            if (c.conviteAtivo !== false) beneficios.push({ chave: 'benefConvite', texto: '🎁 Convide e Ganhe ' + convitePct + '% de desconto nas pizzas' });
+            if (c.conviteAtivo !== false) beneficios.push({ chave: 'benefConvite', texto: '🎁 Convide e Ganhe ' + convitePct + '% de desconto na primeira pizza' });
             beneficios.push({ chave: 'benefNovo', texto: '🆕 Cliente novo: Guaraná 1,5L por R$7 com pizza grande' });
             beneficios.push({ chave: 'benefAgenda', texto: '📅 Agendamento sex/sáb/dom e eventos a partir de 20 pizzas' });
             if (c.jogoGuaranaAtivo !== false || c.jogoPizzaAtivo !== false) beneficios.push({ chave: 'benefJogos', texto: '🎮 Jogos do cronômetro no site: pare no tempo e ganhe prêmio' });

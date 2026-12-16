@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-16-convite-preco-ao-vivo -->
+<!-- VERSAO: 2026-12-16-convite-primeira-pizza -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -8587,7 +8587,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <strong style="color:#1E8449;">🎁 Você tem desconto de convite!</strong>
                     <div id="creditoConviteTexto" style="font-size:13px;margin:5px 0 10px;"></div>
                     <button type="button" id="btnUsarCreditoConvite" onclick="alternarUsoCreditoConvite()" style="background:#27AE60;color:#fff;border:none;border-radius:9px;padding:11px 14px;font-weight:700;cursor:pointer;width:100%;">Usar neste pedido</button>
-                    <div style="font-size:11px;color:var(--text-muted);margin-top:7px;">Um crédito por pedido, só nas pizzas. Não acumula com cupom.</div>
+                    <div style="font-size:11px;color:var(--text-muted);margin-top:7px;">Um crédito por pedido, só na primeira pizza avulsa. Não vale em combo e não acumula com cupom.</div>
                 </div>
                 <div id="conviteCodigoBox">
                     <label for="codigoConviteCheckout" style="font-weight:700;display:block;margin-bottom:6px;">🎁 Código de convite (se alguém te convidou)</label>
@@ -12943,6 +12943,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (cartExtrasVazio) cartExtrasVazio.style.display = 'none';
             var upsellBoxVazio = document.getElementById('upsellBordaInline');
             if (upsellBoxVazio) upsellBoxVazio.innerHTML = '';
+            if (typeof atualizarPrecosDescontoCardapio === 'function') atualizarPrecosDescontoCardapio();
             return;
         }
         
@@ -12957,6 +12958,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         });
         
         atualizarTotalCarrinhoDesconto();
+        if (typeof atualizarPrecosDescontoCardapio === 'function') atualizarPrecosDescontoCardapio();
         
         // Atualizar notificação de fidelidade no carrinho
         updateFidelityCartNotice();
@@ -14381,7 +14383,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 percentual: convitePedidoAtual.desconto.percentual,
                 valor: convitePedidoAtual.desconto.valor,
                 creditoId: convitePedidoAtual.desconto.creditoId,
-                numero: convitePedidoAtual.desconto.numero
+                numero: convitePedidoAtual.desconto.numero,
+                base: convitePedidoAtual.desconto.base || 0,
+                itemNome: convitePedidoAtual.desconto.itemNome || ''
             } : null,
             cupom: cupomAplicadoValido() ? {
                 codigo: CONFIG.cupomCodigo,
@@ -14735,7 +14739,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 p: convitePedidoAtual.desconto.percentual,
                 v: convitePedidoAtual.desconto.valor,
                 id: convitePedidoAtual.desconto.creditoId,
-                n: convitePedidoAtual.desconto.numero
+                n: convitePedidoAtual.desconto.numero,
+                b: convitePedidoAtual.desconto.base || 0,
+                it: convitePedidoAtual.desconto.itemNome || ''
             } : null,
             sel: stampCodes || [],
             cs: (window._codigosSortePedidoAtual && Array.isArray(window._codigosSortePedidoAtual.itens)) ? window._codigosSortePedidoAtual.itens : [],
@@ -14866,7 +14872,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             mensagem += `*🎟️ Cupom ${CONFIG.cupomCodigo} (${percentualCupomTexto().replace('%', '%25')}):* -${Utils.formatCurrency(valorDescontoCupomAtual())}%0A`;
         }
         if (convitePedidoAtual && convitePedidoAtual.desconto) {
-            mensagem += `*🎁 Desconto de convite:* ${percentualConviteTexto(convitePedidoAtual.desconto.percentual).replace('%','%25')} nas pizzas (-${Utils.formatCurrency(convitePedidoAtual.desconto.valor)})%0A`;
+            mensagem += `*🎁 Desconto de convite:* ${percentualConviteTexto(convitePedidoAtual.desconto.percentual).replace('%','%25')} na primeira pizza (-${Utils.formatCurrency(convitePedidoAtual.desconto.valor)})%0A`;
         }
         if (convitePedidoAtual && convitePedidoAtual.resgate) {
             mensagem += `*🎁 Convite:* código ${convitePedidoAtual.resgate.codigo}${convitePedidoAtual.resgate.donoNome ? ' (indicado por ' + encodeURIComponent(convitePedidoAtual.resgate.donoNome) + ')' : ''}%0A`;
@@ -15082,7 +15088,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     // CONVIDE E GANHE
     // Cliente convida um amigo com o código dele; o amigo (cliente
     // novo) pede pizza com o código e quem convidou ganha um crédito
-    // de desconto nas pizzas. O amigo NÃO ganha desconto. Config no
+    // de desconto numa pizza. O amigo NÃO ganha desconto. Config no
     // PDV (Config > Promoções) -> config.json (conviteAtivo /
     // convitePercentual). Crédito já ganho continua usável mesmo se
     // o programa for desligado depois.
@@ -15121,19 +15127,31 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         return Math.round(p * 100) + '%';
     }
 
-    // Subtotal só das pizzas: combo pelo preço cheio do combo; pizza
-    // comum sem o preço da borda; bebida e borda avulsa fora. A taxa
-    // de entrega nunca entra (ela nem está no carrinho).
+    // Base do crédito: SOMENTE a primeira pizza avulsa colocada no
+    // carrinho, uma unidade, sem o preço da borda. As outras pizzas,
+    // combo (promoção já fechada), bebida, borda e taxa ficam fora.
+    // Se a primeira for removida, a próxima pizza avulsa vira a
+    // primeira. Quantidade maior que 1 na mesma linha não multiplica.
+    function primeiraPizzaConvite(itens) {
+        var lista = Array.isArray(itens) ? itens : [];
+        for (var i = 0; i < lista.length; i++) {
+            var item = lista[i];
+            if (!item || item.isPromo || item.promo || item.comboDetails || !itemEhPizzaContato(item)) continue;
+            var nome = (typeof textoSemAcentoContato === 'function')
+                ? textoSemAcentoContato(item.nome || '') : String(item.nome || '').toLowerCase();
+            if (nome.indexOf('combo') !== -1) continue;
+            var base = Math.max(0, (Number(item.preco) || 0) - (Number(item.bordaPreco) || 0));
+            base = Math.round(base * 100) / 100;
+            if (base > 0) return { item: item, base: base, indice: i };
+        }
+        return null;
+    }
+
+    // Nome mantido para os chamadores existentes: agora devolve só
+    // a base da primeira pizza avulsa, nunca a soma das pizzas.
     function subtotalPizzasConvite(itens) {
-        var total = 0;
-        (Array.isArray(itens) ? itens : []).forEach(function(item) {
-            if (!itemEhPizzaContato(item)) return;
-            var preco = Number(item.preco) || 0;
-            if (!item.isPromo && !item.promo) preco -= (Number(item.bordaPreco) || 0);
-            var qtd = parseInt(item.qty !== undefined ? item.qty : item.qtd, 10);
-            total += Math.max(0, preco) * ((isFinite(qtd) && qtd > 0) ? qtd : 1);
-        });
-        return Math.round(total * 100) / 100;
+        var primeira = primeiraPizzaConvite(itens);
+        return primeira ? primeira.base : 0;
     }
 
     function calcularDescontoConvite(itens, percentual) {
@@ -15319,8 +15337,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     // Elegibilidade espelha a base real de cada desconto:
     //  - cupom: subtotal de TODOS os itens (pizza, combo, bebida,
     //    borda e adicionais; taxa de entrega fora);
-    //  - convite: só pizzas e combo pelo preço cheio (borda e
-    //    bebida fora; adicionais dentro do preço da pizza entram).
+    //  - convite: só a primeira pizza avulsa (combo, borda e bebida
+    //    fora; adicionais dentro do preço dessa pizza entram). Antes
+    //    de ela entrar no carrinho, o cardápio mostra o preço que a
+    //    primeira pizza terá; depois disso, volta ao preço cheio.
     // ==========================================
     function beneficioPrecoCardapio() {
         try {
@@ -15336,10 +15356,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         return null;
     }
 
+    function beneficioConvitePrecoDisponivel(beneficio) {
+        if (!beneficio || beneficio.origem !== 'convite') return true;
+        try { return !primeiraPizzaConvite(AppState.cart); } catch (e) { return true; }
+    }
+
     function tipoElegivelDescontoPreco(tipo, beneficio) {
         if (!beneficio) return false;
         if (beneficio.origem === 'cupom') return true;
-        return tipo === 'pizza' || tipo === 'combo' || tipo === 'adicional';
+        return tipo === 'pizza' || tipo === 'adicional';
     }
 
     function valorComDescontoPreco(preco, percentual) {
@@ -15360,7 +15385,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     function conteudoPrecoDescontoHtml(preco, tipo, htmlOriginal) {
         var valor = Number(preco) || 0;
         var beneficio = beneficioPrecoCardapio();
-        if (!beneficio || !(valor > 0) || !tipoElegivelDescontoPreco(tipo, beneficio)) return htmlOriginal;
+        if (!beneficio || !(valor > 0) || !tipoElegivelDescontoPreco(tipo, beneficio) ||
+                !beneficioConvitePrecoDisponivel(beneficio)) return htmlOriginal;
         var novo = valorComDescontoPreco(valor, beneficio.percentual);
         if (!(novo < valor)) return htmlOriginal;
         return '<span class="preco-original-riscado">' + Utils.formatCurrency(valor) + '</span> ' +
@@ -15382,7 +15408,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     function textoPrecoOpcaoDesconto(preco, tipo) {
         var valor = Number(preco) || 0;
         var beneficio = beneficioPrecoCardapio();
-        if (!beneficio || !(valor > 0) || !tipoElegivelDescontoPreco(tipo, beneficio)) {
+        if (!beneficio || !(valor > 0) || !tipoElegivelDescontoPreco(tipo, beneficio) ||
+                !beneficioConvitePrecoDisponivel(beneficio)) {
             return Utils.formatCurrency(valor);
         }
         var novo = valorComDescontoPreco(valor, beneficio.percentual);
@@ -15401,8 +15428,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 (Number(partes.adicional) || 0) + (Number(partes.borda) || 0) +
                 (Number(partes.bebida) || 0);
         }
-        return (Number(partes.pizza) || 0) + (Number(partes.combo) || 0) +
-            (Number(partes.adicional) || 0);
+        if (!beneficioConvitePrecoDisponivel(beneficio)) return 0;
+        return (Number(partes.pizza) || 0) + (Number(partes.adicional) || 0);
     }
 
     // Total de configurador com desconto só na parte elegível
@@ -15433,8 +15460,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         return 'pizza';
     }
 
-    // Linha do carrinho: desconto só na parte elegível da linha
-    // (crédito: preço da pizza sem a borda, igual à base real).
+    // Linha do carrinho: cupom segue na linha inteira; crédito só
+    // numa unidade da primeira pizza avulsa, sem a borda.
     function htmlPrecoLinhaCarrinho(item) {
         var preco = Number(item && item.preco) || 0;
         var qty = parseInt(item && item.qty, 10);
@@ -15444,10 +15471,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         if (!beneficio || !(totalLinha > 0)) return Utils.formatCurrency(totalLinha);
         var tipo = tipoItemDescontoPreco(item);
         if (!tipoElegivelDescontoPreco(tipo, beneficio)) return Utils.formatCurrency(totalLinha);
-        var baseUnit = beneficio.origem === 'cupom'
-            ? preco
-            : Math.max(0, preco - ((item.isPromo || item.promo) ? 0 : (Number(item.bordaPreco) || 0)));
-        var desconto = Math.round(baseUnit * qty * beneficio.percentual * 100) / 100;
+        var primeira = beneficio.origem === 'convite' ? primeiraPizzaConvite(AppState.cart) : null;
+        if (beneficio.origem === 'convite' && (!primeira || primeira.item !== item)) {
+            return Utils.formatCurrency(totalLinha);
+        }
+        var baseUnit = beneficio.origem === 'cupom' ? preco : primeira.base;
+        var unidadesDesconto = beneficio.origem === 'cupom' ? qty : 1;
+        var desconto = Math.round(baseUnit * unidadesDesconto * beneficio.percentual * 100) / 100;
         var novo = Math.max(0, Math.round((totalLinha - desconto) * 100) / 100);
         if (!(desconto > 0) || !(novo < totalLinha)) return Utils.formatCurrency(totalLinha);
         return '<span class="preco-original-riscado">' + Utils.formatCurrency(totalLinha) + '</span> ' +
@@ -15493,7 +15523,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             nota.textContent = (r.beneficio.origem === 'cupom'
                 ? '🎟️ Cupom de ' + percentualDescontoPrecoTexto(r.beneficio.percentual) + ' aplicado'
                 : '🎁 Desconto de convite de ' + percentualDescontoPrecoTexto(r.beneficio.percentual) +
-                    ' nas pizzas — toque em "Usar neste pedido" ao finalizar') +
+                    ' na primeira pizza — toque em "Usar neste pedido" ao finalizar') +
                 ' (-' + Utils.formatCurrency(r.desconto) + ')';
             nota.style.display = 'block';
         }
@@ -15580,7 +15610,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         if (!creditosConviteCliente.length) { texto.textContent = ''; return; }
         var credito = creditoConviteSelecionado || creditosConviteCliente[0];
         var valor = calcularDescontoConvite(AppState.cart, credito.percentual);
-        texto.textContent = 'Desconto de ' + percentualConviteTexto(credito.percentual) + ' nas pizzas' +
+        texto.textContent = 'Desconto de ' + percentualConviteTexto(credito.percentual) + ' na primeira pizza avulsa' +
             (valor > 0 ? ' (-' + Utils.formatCurrency(valor) + ' neste pedido)' : '') +
             (creditosConviteCliente.length > 1 ? '. Você tem ' + creditosConviteCliente.length + ' créditos; usa um por pedido.' : '.');
         btn.textContent = usarCreditoConvite ? '✅ Desconto aplicado — tocar para tirar' : 'Usar neste pedido';
@@ -15599,7 +15629,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             AppState.totalPedido = Math.round((subtotal - desconto) * 100) / 100;
             if (desconto > 0) {
                 _descontoConviteHtml = '<div style="color: var(--success); font-size: 14px; margin-top: 10px;">🎁 Desconto de convite (' +
-                    percentualConviteTexto(creditoConviteSelecionado.percentual) + ' nas pizzas): -' + Utils.formatCurrency(desconto) + '</div>';
+                    percentualConviteTexto(creditoConviteSelecionado.percentual) + ' na primeira pizza): -' + Utils.formatCurrency(desconto) + '</div>';
             }
         } else if (cupomAplicadoValido()) {
             var descontoCupom = Math.round(subtotal * CONFIG.cupomDesconto * 100) / 100;
@@ -15616,7 +15646,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         if (!creditosConviteCliente.length) return;
         if (!usarCreditoConvite) {
             if (subtotalPizzasConvite(AppState.cart) <= 0) {
-                showToast('O desconto de convite vale só nas pizzas — adicione uma pizza para usar.', 'error');
+                showToast('O desconto de convite vale só na primeira pizza avulsa — adicione uma pizza fora de combo para usar.', 'error');
                 return;
             }
             creditoConviteSelecionado = creditosConviteCliente[0];
@@ -15737,7 +15767,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 return null;
             }
             if (numero && info.donoNumero === numero) {
-                if (status) { status.textContent = '⚠️ Esse código é seu: quem usa não ganha desconto agora. Mande para um amigo novo pedir pizza; depois do pedido dele, o desconto de ' + percentualConviteTexto(CONFIG.convitePercentual) + ' aparece para você nos preços das pizzas.'; status.style.color = 'var(--danger)'; }
+                if (status) { status.textContent = '⚠️ Esse código é seu: quem usa não ganha desconto agora. Mande para um amigo novo pedir pizza; depois do pedido dele, o desconto de ' + percentualConviteTexto(CONFIG.convitePercentual) + ' aparece para você no preço da primeira pizza.'; status.style.color = 'var(--danger)'; }
                 return info;
             }
             if (status) {
@@ -15856,7 +15886,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         var pizzas = contarPizzasItensContato(AppState.cart);
         var codigoDigitado = CONFIG.conviteAtivo ? codigoConviteRecebido() : '';
         var creditoId = (usarCreditoConvite && creditoConviteSelecionado) ? creditoConviteSelecionado.creditoId : '';
-        var assinatura = assinaturaContatoPedidoAtual(numero) + '::' + codigoDigitado + '::' + creditoId + '::' + subtotalPizzasConvite(AppState.cart);
+        var primeiraAssinatura = primeiraPizzaConvite(AppState.cart);
+        var assinatura = assinaturaContatoPedidoAtual(numero) + '::' + codigoDigitado + '::' + creditoId + '::' +
+            subtotalPizzasConvite(AppState.cart) + '::' +
+            (primeiraAssinatura ? String(primeiraAssinatura.item.nome || '') : '');
         if (convitePedidoAtual && convitePedidoAtual.assinatura === assinatura && convitePedidoAtual.codigoPedido) {
             codigoPedidoPreGeradoConvite = convitePedidoAtual.codigoPedido;
             ultimoCodigoPedidoPDV = convitePedidoAtual.codigoPedido;
@@ -15938,6 +15971,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (atual.resgate) atual.resgate.pedidoId = atual.codigoPedido;
         }
         if (usarCreditoConvite && creditoConviteSelecionado && numeroCreditosConvite === numero) {
+            var primeiraPizza = primeiraPizzaConvite(AppState.cart);
             var valorDesconto = calcularDescontoConvite(AppState.cart, creditoConviteSelecionado.percentual);
             if (valorDesconto > 0) {
                 var creditoIdConsumo = creditoConviteSelecionado.creditoId;
@@ -15951,7 +15985,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                             percentual: creditoConviteSelecionado.percentual,
                             valor: valorDesconto,
                             creditoId: creditoIdConsumo,
-                            numero: numero
+                            numero: numero,
+                            base: primeiraPizza ? primeiraPizza.base : 0,
+                            itemNome: primeiraPizza ? String(primeiraPizza.item.nome || '').slice(0, 80) : ''
                         };
                         atual.descontoFalhouRede = false;
                     } else if (resultado.motivo === 'ja-usado') {
@@ -17465,7 +17501,7 @@ function closeLastOrdersModal() {
             mensagem += `*🎟️ Cupom ${CONFIG.cupomCodigo} (${percentualCupomTexto().replace('%', '%25')}):* -${Utils.formatCurrency(valorDescontoCupomAtual())}%0A`;
         }
         if (convitePedidoAtual && convitePedidoAtual.desconto) {
-            mensagem += `*🎁 Desconto de convite:* ${percentualConviteTexto(convitePedidoAtual.desconto.percentual).replace('%','%25')} nas pizzas (-${Utils.formatCurrency(convitePedidoAtual.desconto.valor)})%0A`;
+            mensagem += `*🎁 Desconto de convite:* ${percentualConviteTexto(convitePedidoAtual.desconto.percentual).replace('%','%25')} na primeira pizza (-${Utils.formatCurrency(convitePedidoAtual.desconto.valor)})%0A`;
         }
         if (convitePedidoAtual && convitePedidoAtual.resgate) {
             mensagem += `*🎁 Convite:* código ${convitePedidoAtual.resgate.codigo}${convitePedidoAtual.resgate.donoNome ? ' (indicado por ' + encodeURIComponent(convitePedidoAtual.resgate.donoNome) + ')' : ''}%0A`;
@@ -26325,7 +26361,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-16-convite-preco-ao-vivo';
+ var SELO10_VERSAO_ATUAL='2026-12-16-convite-primeira-pizza';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
