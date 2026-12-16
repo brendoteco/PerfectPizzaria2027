@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-lucro-correto -->
+<!-- PDV-VERSAO: 2026-12-16-codigo-pedido-comanda -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -10451,7 +10451,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-lucro-correto';
+        var PDV_VERSAO_ATUAL = '2026-12-16-codigo-pedido-comanda';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -12534,6 +12534,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 descontoConvite: sanitizarDescontoConvitePDV(state.pedidoEmAndamento.descontoConvite),
                 cupom: sanitizarCupomPDV(state.pedidoEmAndamento.cupom),
                 pedidoSelo10Id: state.pedidoEmAndamento.pedidoSelo10Id || null,
+                codigoCurtoPedido: state.pedidoEmAndamento.codigoCurtoPedido || codigoCurtoPedidoPDV(state.pedidoEmAndamento) || null,
                 itens: JSON.parse(JSON.stringify(state.pedidoEmAndamento.itens)),
                 endereco: state.pedidoEmAndamento.endereco,
                 telefone: state.pedidoEmAndamento.telefone,
@@ -15527,7 +15528,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             list.innerHTML = listaC.map(c => `
                 <div class="comanda-item ${c.printed ? 'printed' : ''}" data-id="${c.id}">
                     <div class="comanda-header">
-                        <span class="comanda-number">#${String(c.numero).padStart(3, '0')}</span>${c.antesFechamento ? ' <span style="font-size:10px;background:#B9770E;color:#fff;border-radius:10px;padding:2px 8px;font-weight:700;">antes do fechamento</span>' : ''}${c.origem === 'selo10' ? ' <span style="font-size:10px;background:#25D366;color:#fff;border-radius:10px;padding:2px 8px;font-weight:700;">🌐 Site</span>' : ''}
+                        <span class="comanda-number">#${String(c.numero).padStart(3, '0')}</span>${c.antesFechamento ? ' <span style="font-size:10px;background:#B9770E;color:#fff;border-radius:10px;padding:2px 8px;font-weight:700;">antes do fechamento</span>' : ''}${c.origem === 'selo10' ? ' <span style="font-size:10px;background:#25D366;color:#fff;border-radius:10px;padding:2px 8px;font-weight:700;">🌐 Site</span>' : ''}${codigoCurtoPedidoPDV(c) ? ' <span style="font-size:11px;background:#7C3AED;color:#fff;border-radius:10px;padding:2px 8px;font-weight:800;">🔑 #' + codigoCurtoPedidoPDV(c) + '</span>' : ''}
                         <span><span class="comanda-time">${new Date(c.timestamp).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})}</span>${htmlCronometroComanda(c)}</span>
                     </div>
                     <div class="comanda-content">${escapeHtml(c.conteudo)}</div>
@@ -15546,6 +15547,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                             <button class="btn-action-sm btn-print" onclick="printComandaOptimizedById(${c.id})">
                                 <i class="fas fa-print"></i><span>Imprimir</span>
                             </button>
+                            ${codigoCurtoPedidoPDV(c) ? `<button class="btn-action-sm btn-whatsapp" onclick="enviarCodigoPedidoWhatsApp(${c.id})" title="Enviar código do pedido para o WhatsApp do cliente"><i class="fas fa-key"></i><span>Enviar código</span></button>` : ''}
                             <button class="btn-action-sm btn-whatsapp" onclick="sendComandaWhatsApp(${c.id})" title="Enviar pedido para o WhatsApp">
                                 <i class="fab fa-whatsapp"></i><span>WhatsApp</span>
                             </button>
@@ -15560,6 +15562,40 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 </div>
             `).join('');
         }
+
+
+        // Código curto do pedido Selo10 (mesma conta do site): derivado
+        // do id interno, então comanda antiga também mostra o código.
+        function codigoCurtoPedidoPDV(comanda) {
+            var salvo = String((comanda && comanda.codigoCurtoPedido) || '').trim().toUpperCase();
+            if (/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/.test(salvo)) return salvo;
+            var s = String((comanda && comanda.pedidoSelo10Id) || '');
+            if (!s) return '';
+            var ALF = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+            var h = 2166136261;
+            for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+            var codigo = '';
+            for (var j = 0; j < 6; j++) { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; codigo += ALF[Math.abs(h) % ALF.length]; }
+            return codigo;
+        }
+
+        // Envia o código curto do pedido para o WhatsApp do cliente.
+        function enviarCodigoPedidoWhatsApp(id) {
+            var comanda = state.comandas.find(function(c) { return c.id === id; });
+            if (!comanda) { showToast('Comanda não encontrada!', 'error'); return; }
+            var codigo = codigoCurtoPedidoPDV(comanda);
+            if (!codigo) { showToast('Esta comanda não tem código de pedido do site.', 'error'); return; }
+            var numero = normalizarNumeroContatoPDV(comanda.telefone || '');
+            if (!numero) { showToast('Comanda sem WhatsApp do cliente. Código: #' + codigo, 'error'); return; }
+            var nome = String(comanda.nome || '').trim();
+            var msg = '🍕 *Perfect Pizzaria*\n\n' + (nome ? 'Olá, ' + nome + '! ' : 'Olá! ') +
+                'Seu pedido foi recebido.\n🔑 *Código do pedido:* #' + codigo +
+                '\n🧾 Comanda #' + String(comanda.numero).padStart(3, '0') +
+                '\n💰 Total: ' + formatMoney(comanda.total || 0) +
+                '\n\nGuarde esse código. Obrigado pela preferência! 🙏';
+            window.open('https://wa.me/' + numero + '?text=' + encodeURIComponent(msg), '_blank');
+        }
+
 
         // Envia o pedido finalizado (comanda) para o WhatsApp configurado em Ajustes
         function sendComandaWhatsApp(id) {
