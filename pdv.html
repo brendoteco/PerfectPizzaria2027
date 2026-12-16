@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-bebida-custo-lucro -->
+<!-- PDV-VERSAO: 2026-12-16-bebida-grade-pizza -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -878,6 +878,41 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             gap: 10px;
             max-height: 500px;
             overflow-y: auto;
+        }
+
+        /* Bebidas: grade certinha igual ao cardapio de pizzas (2 colunas).
+           minmax(0,1fr) + min-width:0 impede o selo de custo/lucro
+           (principalmente o aviso "Sem custo") de alargar o quadrado. */
+        #bebidasGrid.pizza-grid,
+        #modalBebidasGrid.pizza-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        #bebidasGrid .pizza-card,
+        #modalBebidasGrid .cardapio-modal-item {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        #bebidasGrid .pizza-card h4,
+        #bebidasGrid .pizza-card p,
+        #modalBebidasGrid .cardapio-modal-item h4,
+        #modalBebidasGrid .cardapio-modal-item p {
+            overflow-wrap: anywhere;
+        }
+
+        #bebidasGrid .pizza-custo-row,
+        #modalBebidasGrid .pizza-custo-row {
+            max-width: 100%;
+        }
+
+        #bebidasGrid .pizza-custo-badge,
+        #bebidasGrid .pizza-lucro-badge,
+        #modalBebidasGrid .pizza-custo-badge,
+        #modalBebidasGrid .pizza-lucro-badge {
+            white-space: normal;
+            overflow-wrap: anywhere;
+            max-width: 100%;
         }
         
         .pizza-card {
@@ -10443,7 +10478,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-bebida-custo-lucro';
+        var PDV_VERSAO_ATUAL = '2026-12-16-bebida-grade-pizza';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
