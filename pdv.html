@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-bebida-custo-igual-pizza -->
+<!-- PDV-VERSAO: 2026-12-16-borda-volta-sem-borda -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -10464,7 +10464,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-bebida-custo-igual-pizza';
+        var PDV_VERSAO_ATUAL = '2026-12-16-borda-volta-sem-borda';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -12477,6 +12477,33 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             await printComandaOptimized(tempComanda);
         }
 
+        function bordaSemBordaPDV() {
+            return (state.bordas || []).find(function(b) {
+                return b && (b.id === 'sem' || b.nome === 'Sem Borda' || b.nome === 'Sem Borda Recheada');
+            }) || (state.bordas || [])[0] || { id: 'sem', nome: 'Sem Borda', preco: 0 };
+        }
+
+        function bordaSelecionadaValidaPDV(borda) {
+            if (!borda) return null;
+            return (state.bordas || []).find(function(b) {
+                return b && b.id === borda.id && itemAtivo(b);
+            }) || null;
+        }
+
+        // Depois que uma pizza entra na comanda, a próxima começa
+        // sempre em "Sem Borda": limpa a seleção do cardápio, a
+        // borda padrão do pedido em andamento e a do modal 2/3
+        // sabores, redesenhando os três lugares na hora.
+        function resetBordaAposAdicionarPizzaPDV() {
+            const semBorda = bordaSemBordaPDV();
+            state.selectedBorda = semBorda;
+            if (state.pedidoEmAndamento) state.pedidoEmAndamento.borda = semBorda;
+            if (state.multiFlavor) state.multiFlavor.borda = semBorda;
+            if (typeof renderBordaChips === 'function') renderBordaChips();
+            if (document.getElementById('pedidoBordaGrid') && typeof renderPedidoBordaGrid === 'function') renderPedidoBordaGrid();
+            if (document.getElementById('bordaGrid') && state.multiFlavor && typeof renderBordas === 'function') renderBordas();
+        }
+
         function addItemToPedidoEmAndamento(item) {
             if (!state.pedidoEmAndamento.ativo) {
                 state.pedidoEmAndamento.ativo = true;
@@ -12487,14 +12514,16 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             
             // Aplicar borda padrão do pedido se não tiver
-            if (item.tipo === 'pizza' && state.pedidoEmAndamento.borda && (!item.borda || item.borda === 'Sem Borda')) {
+            if (item.tipo === 'pizza' && !item.bordaDefinida && state.pedidoEmAndamento.borda && (!item.borda || item.borda === 'Sem Borda')) {
                 item.borda = state.pedidoEmAndamento.borda.nome;
                 if (state.pedidoEmAndamento.borda.preco > 0) {
                     item.preco += state.pedidoEmAndamento.borda.preco;
                 }
             }
             
+            delete item.bordaDefinida;
             state.pedidoEmAndamento.itens.push(item);
+            if (item.tipo === 'pizza') resetBordaAposAdicionarPizzaPDV();
             saveData();
             updatePedidoEmAndamentoUI();
             
@@ -15708,7 +15737,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 third: null,
                 tamanho: tamanho,
                 max: maxSabores,
-                borda: state.bordas[0]
+                borda: bordaSelecionadaValidaPDV(state.pedidoEmAndamento && state.pedidoEmAndamento.ativo ? state.pedidoEmAndamento.borda : state.selectedBorda) || bordaSemBordaPDV()
             };
             
             const tamanhoText = tamanho === 'media' ? 'Média' : 'Grande';
@@ -15796,6 +15825,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 sabores: sabores,   // Array de sabores preservado
                 tamanho: tamanhoText,
                 borda: borda?.nome || 'Sem Borda',
+                bordaDefinida: true,
                 max: max,
                 preco: total
             });
@@ -15836,6 +15866,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.getElementById('flavorList').innerHTML = '';
             document.getElementById('summaryBox').style.display = 'none';
             document.getElementById('btnConfirm').disabled = true;
+            renderBordas();
         }
 
         function renderFlavorList() {
