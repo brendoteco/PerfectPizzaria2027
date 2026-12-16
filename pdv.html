@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-pdv-melhorias -->
+<!-- PDV-VERSAO: 2026-12-16-lucro-correto -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -5013,6 +5013,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <span id="relCMV">R$ 0,00</span>
                     </div>
                     <div class="finance-summary-row" style="font-size:11px;color:var(--text-muted);">
+                        <span>&nbsp;&nbsp;Repasse ao motoboy (taxas):</span>
+                        <span id="relRepasse">R$ 0,00</span>
+                    </div>
+                    <div class="finance-summary-row" style="font-size:11px;color:var(--text-muted);">
                         <span>&nbsp;&nbsp;Despesas Extras (Financeiro):</span>
                         <span id="relExtras">R$ 0,00</span>
                     </div>
@@ -5094,6 +5098,23 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <div class="input-group">
                         <label>Dias trabalhados com loja aberta por mês</label>
                         <input type="number" class="input-field" id="cfDiasAbertos" placeholder="Ex: 20" min="1" max="31" value="20" onchange="salvarCustosFixos()">
+                    </div>
+                    <div class="input-group">
+                        <label>Dias da semana que a loja abre (custo fixo só cobra nesses dias)</label>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                            <label style="display:flex;gap:4px;align-items:center;"><input type="checkbox" class="cf-dia-semana" value="1" onchange="salvarCustosFixos()"> Seg</label>
+                            <label style="display:flex;gap:4px;align-items:center;"><input type="checkbox" class="cf-dia-semana" value="2" onchange="salvarCustosFixos()"> Ter</label>
+                            <label style="display:flex;gap:4px;align-items:center;"><input type="checkbox" class="cf-dia-semana" value="3" onchange="salvarCustosFixos()"> Qua</label>
+                            <label style="display:flex;gap:4px;align-items:center;"><input type="checkbox" class="cf-dia-semana" value="4" onchange="salvarCustosFixos()"> Qui</label>
+                            <label style="display:flex;gap:4px;align-items:center;"><input type="checkbox" class="cf-dia-semana" value="5" onchange="salvarCustosFixos()"> Sex</label>
+                            <label style="display:flex;gap:4px;align-items:center;"><input type="checkbox" class="cf-dia-semana" value="6" onchange="salvarCustosFixos()"> Sáb</label>
+                            <label style="display:flex;gap:4px;align-items:center;"><input type="checkbox" class="cf-dia-semana" value="0" onchange="salvarCustosFixos()"> Dom</label>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>% da taxa de entrega repassada ao motoboy</label>
+                        <input type="number" class="input-field" id="cfRepasseMotoboy" placeholder="100" min="0" max="100" step="1" value="100" onchange="salvarCustosFixos()">
+                        <p style="color:var(--text-muted);font-size:11px;margin-top:4px;">100 = a taxa inteira vai para o motoboy e não conta como lucro da loja.</p>
                     </div>
 
                     <div id="cfLista">
@@ -6380,6 +6401,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <label>Preço (R$)</label>
                     <input type="number" class="input-field" id="bordaEditPreco" step="0.01" placeholder="0.00">
                 </div>
+                <div class="input-group">
+                    <label>Custo da borda (R$) — entra no lucro/CMV</label>
+                    <input type="number" class="input-field" id="bordaEditCusto" step="0.01" min="0" placeholder="Ex: 3,50">
+                </div>
                 <button class="btn-primary" onclick="saveBordaEdit()">
                     <i class="fas fa-save"></i> Salvar Borda
                 </button>
@@ -6472,6 +6497,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 <div class="input-group">
                     <label>Preço (R$)</label>
                     <input type="number" class="input-field" id="bebidaEditPreco" step="0.01" placeholder="0.00">
+                </div>
+                <div class="input-group">
+                    <label>Custo de compra (R$) — entra no lucro/CMV</label>
+                    <input type="number" class="input-field" id="bebidaEditCusto" step="0.01" min="0" placeholder="Ex: 2,99">
                 </div>
                 <div class="input-group">
                     <label>Descrição</label>
@@ -6755,6 +6784,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 gasolina: 0,
                 outros: 0
             },
+            despesasExtrasEm: null, // quando Mercado/Gasolina/Outros foram lancados
+            despesasExtrasHistorico: [], // lancamentos de periodos ja fechados (com data)
             _financeUnificado: false,
             editingItemIndex: null // NOVO: Para edição de itens do pedido
         };
@@ -6964,6 +6995,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     if (data.despesasExtras) {
                         state.despesasExtras = { ...state.despesasExtras, ...data.despesasExtras };
                     }
+                    if (data.despesasExtrasEm) state.despesasExtrasEm = data.despesasExtrasEm;
+                    if (Array.isArray(data.despesasExtrasHistorico)) state.despesasExtrasHistorico = data.despesasExtrasHistorico;
                     if (data._financeUnificado) state._financeUnificado = true;
                 }
             } catch (e) {
@@ -6985,6 +7018,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     pedidoEmAndamento: state.pedidoEmAndamento,
                     finance: state.finance,
                     despesasExtras: state.despesasExtras,
+                    despesasExtrasEm: state.despesasExtrasEm,
+                    despesasExtrasHistorico: state.despesasExtrasHistorico,
                     _financeUnificado: state._financeUnificado
                 }));
                 showAutosave();
@@ -9998,13 +10033,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var config = pdvSyncClone(state.config || {});
             delete config.senha; // senha nunca sai do aparelho
             var custos = {};
-            try { custos = { fixos: custosState.fixos, diasAbertos: custosState.diasAbertos, ingredientes: custosState.ingredientes, fichas: custosState.fichas }; } catch (e) {}
+            try { custos = { fixos: custosState.fixos, diasAbertos: custosState.diasAbertos, diasSemanaAbertos: custosState.diasSemanaAbertos, repasseMotoboyPct: custosState.repasseMotoboyPct, ingredientes: custosState.ingredientes, fichas: custosState.fichas }; } catch (e) {}
             return {
                 geral: config,
                 cardapio: pdvSyncClone(state.CARDAPIO || []),
                 bordas: pdvSyncClone(state.bordas || []),
                 taxas: { linhas: pdvSyncClone(taxasEntregaPDV || []), distanciaMaximaKm: distanciaMaximaKmPDV, pendentes: !!taxasEntregaAlteracoesPendentes },
-                financeiro: { finance: pdvSyncClone(state.finance || {}), despesasExtras: pdvSyncClone(state.despesasExtras || {}) },
+                financeiro: { finance: pdvSyncClone(state.finance || {}), despesasExtras: pdvSyncClone(state.despesasExtras || {}), despesasExtrasEm: state.despesasExtrasEm || null, despesasExtrasHistorico: pdvSyncClone(state.despesasExtrasHistorico || []) },
                 custos: pdvSyncClone(custos),
                 precosCustom: (typeof lerPrecosCustom === 'function') ? lerPrecosCustom() : {},
                 metaLucro: (typeof metaLucroLer === 'function') ? metaLucroLer() : {},
@@ -10088,10 +10123,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 } else if (area === 'financeiro') {
                     if (dados.finance) state.finance = Object.assign({}, state.finance, pdvSyncClone(dados.finance));
                     if (dados.despesasExtras) state.despesasExtras = Object.assign({}, state.despesasExtras, pdvSyncClone(dados.despesasExtras));
+                    if (dados.despesasExtrasEm) state.despesasExtrasEm = dados.despesasExtrasEm;
+                    if (Array.isArray(dados.despesasExtrasHistorico)) { var _histIds = {}; (state.despesasExtrasHistorico || []).forEach(function(h){ _histIds[h.id || h.data] = true; }); dados.despesasExtrasHistorico.forEach(function(h){ if (h && !_histIds[h.id || h.data]) state.despesasExtrasHistorico.push(pdvSyncClone(h)); }); }
                     try { loadFinanceData(); } catch (e) {}
                 } else if (area === 'custos') {
                     if (dados.fixos) custosState.fixos = pdvSyncClone(dados.fixos);
                     if (dados.diasAbertos) custosState.diasAbertos = dados.diasAbertos;
+                    if (Array.isArray(dados.diasSemanaAbertos) && dados.diasSemanaAbertos.length) custosState.diasSemanaAbertos = dados.diasSemanaAbertos;
+                    if (typeof dados.repasseMotoboyPct === 'number') custosState.repasseMotoboyPct = dados.repasseMotoboyPct;
                     if (dados.ingredientes) custosState.ingredientes = pdvSyncClone(dados.ingredientes);
                     if (dados.fichas) custosState.fichas = pdvSyncClone(dados.fichas);
                     try { salvarCustosState(); } catch (e) {}
@@ -10412,7 +10451,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-pdv-melhorias';
+        var PDV_VERSAO_ATUAL = '2026-12-16-lucro-correto';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -18471,7 +18510,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             let diasRelatorio = Math.max(1, Math.ceil((endTime - startTime) / (1000 * 60 * 60 * 24)));
             if (state.reportPeriod === 'day') diasRelatorio = 1;
             updateFinanceiroRelatorio(allPedidos, diasRelatorio,
-                { semCustoFixo: state.reportPeriod === 'day' && !!ultimoFechamentoHojePDV() });
+                { semCustoFixo: state.reportPeriod === 'day' && !!ultimoFechamentoHojePDV(), inicio: startTime, fim: endTime });
             try { atualizarAvisoFechamentoCaixaPDV(); } catch (e) {}
             renderSavedReports();
         }
@@ -18538,6 +18577,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (elCF) elCF.textContent = formatMoney(r.custoFixoPeriodo);
             if (elCMV) elCMV.textContent = formatMoney(r.cmvPeriodo);
             if (elExtras) elExtras.textContent = formatMoney(r.despesasExtrasTotal);
+            const elRepasse = document.getElementById('relRepasse');
+            if (elRepasse) elRepasse.textContent = formatMoney(r.repasseMotoboy || 0);
         }
 
         async function printReportOnly(foto) {
@@ -18595,13 +18636,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (state.reportPeriod === 'day' || foto) diasPeriodoImpressao = 1;
             const resUnif = calcularLucroPeriodo(allPedidos, diasPeriodoImpressao, foto ? {
                 semCustoFixo: !!foto.semCustoFixo,
-                despesasExtrasTotal: foto.despesasExtrasTotal
-            } : { semCustoFixo: state.reportPeriod === 'day' && !!ultimoFechamentoHojePDV() });
+                despesasExtrasTotal: foto.despesasExtrasTotal,
+                inicio: start, fim: end
+            } : { semCustoFixo: state.reportPeriod === 'day' && !!ultimoFechamentoHojePDV(), inicio: start, fim: end });
 
             r += 'FINANCEIRO:\n';
             r += `Faturamento: ${formatMoney(resUnif.receita)}\n`;
             r += `Custo Fixo: ${formatMoney(resUnif.custoFixoPeriodo)}\n`;
             r += `CMV: ${formatMoney(resUnif.cmvPeriodo)}\n`;
+            r += `Repasse Motoboy: ${formatMoney(resUnif.repasseMotoboy || 0)}\n`;
             r += `Despesas Extras: ${formatMoney(resUnif.despesasExtrasTotal)}\n`;
             r += `Gastos Totais: ${formatMoney(resUnif.custoTotal)}\n`;
             r += `Lucro: ${formatMoney(resUnif.lucro)}\n`;
@@ -18652,7 +18695,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             let diasPeriodo = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
             if (state.reportPeriod === 'day') diasPeriodo = 1;
             const resUnif = calcularLucroPeriodo(allPedidos, diasPeriodo,
-                { semCustoFixo: state.reportPeriod === 'day' && !!ultimoFechamentoHojePDV() });
+                { semCustoFixo: state.reportPeriod === 'day' && !!ultimoFechamentoHojePDV(), inicio: start, fim: end });
 
             const periodoLabel = start.toDateString() === end.toDateString()
                 ? start.toLocaleDateString('pt-BR')
@@ -18680,6 +18723,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             msg += `Faturamento: ${formatMoney(resUnif.receita)}\n`;
             msg += `Custo Fixo: ${formatMoney(resUnif.custoFixoPeriodo)}\n`;
             msg += `CMV (ingredientes): ${formatMoney(resUnif.cmvPeriodo)}\n`;
+            msg += `Repasse ao motoboy: ${formatMoney(resUnif.repasseMotoboy || 0)}\n`;
             msg += `Despesas Extras: ${formatMoney(resUnif.despesasExtrasTotal)}\n`;
             msg += `Gastos Totais: ${formatMoney(resUnif.custoTotal)}\n`;
             msg += `*Lucro: ${formatMoney(resUnif.lucro)}*\n\n`;
@@ -18850,7 +18894,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // nasce negativo). Despesas extras digitadas entram
             // neste fechamento e zeram para o período novo.
             const lucroUnificado = calcularLucroPeriodo(allPedidos, 1,
-                { semCustoFixo: !!fechamentoAnterior });
+                { semCustoFixo: !!fechamentoAnterior, inicio: inicio, fim: agora });
 
             const report = {
                 id: gerarIdRelatorioCaixaPDV(agora.getTime(), obterAparelhoIdPDV()),
@@ -18902,7 +18946,21 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 atualizarFinalizacaoVendasBalcao(mover, finalizadoEmCaixa);
             }
             state.comandas = ficar;
+            // Despesas do periodo fechado ficam no historico com
+            // data (nao somem nem vazam para o periodo novo).
+            const totalExtrasFechamento = Object.values(state.despesasExtras || {}).reduce((a, b) => a + (parseFloat(b) || 0), 0);
+            if (totalExtrasFechamento > 0) {
+                state.despesasExtrasHistorico = state.despesasExtrasHistorico || [];
+                state.despesasExtrasHistorico.push({
+                    id: 'desp-' + agora.getTime(),
+                    data: state.despesasExtrasEm || agora.toISOString(),
+                    fechadoEm: agora.toISOString(),
+                    valores: { ...state.despesasExtras },
+                    total: totalExtrasFechamento
+                });
+            }
             state.despesasExtras = { mercado: 0, gasolina: 0, outros: 0 };
+            state.despesasExtrasEm = null;
             saveData();
             updateComandaList();
 
@@ -19255,6 +19313,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.getElementById('bordaModalTitle').textContent = 'Nova Borda';
             document.getElementById('bordaEditNome').value = '';
             document.getElementById('bordaEditPreco').value = '';
+            document.getElementById('bordaEditCusto').value = '';
             document.getElementById('modalBordaEdit').classList.add('active');
         }
 
@@ -19266,12 +19325,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.getElementById('bordaModalTitle').textContent = 'Editar Borda';
             document.getElementById('bordaEditNome').value = borda.nome;
             document.getElementById('bordaEditPreco').value = borda.preco;
+            document.getElementById('bordaEditCusto').value = borda.custo || '';
             document.getElementById('modalBordaEdit').classList.add('active');
         }
 
         function toggleBordaAtiva(id) { const b = state.bordas.find(x => x.id === id); if (!b) return; b.ativo = !itemAtivo(b); if (!itemAtivo(b)) { const padrao = state.bordas[0]; if (state.selectedBorda && state.selectedBorda.id === id) state.selectedBorda = padrao; if (state.pedidoEmAndamento && state.pedidoEmAndamento.borda && state.pedidoEmAndamento.borda.id === id) state.pedidoEmAndamento.borda = padrao; if (state.multiFlavor && state.multiFlavor.borda && state.multiFlavor.borda.id === id) state.multiFlavor.borda = padrao; } saveData(); renderBordasConfig(); renderBordaChips(); renderPedidoBordaGrid(); renderBordas(); showToast(itemAtivo(b) ? 'Borda ativada! O site atualiza sozinho.' : 'Borda desativada! O site atualiza sozinho.'); } function saveBordaEdit() {
             const nome = document.getElementById('bordaEditNome').value.trim();
             const preco = parseFloat(document.getElementById('bordaEditPreco').value) || 0;
+            const custo = parseFloat(document.getElementById('bordaEditCusto').value) || 0;
 
             if (!nome) {
                 showToast('Digite um nome para a borda', 'error');
@@ -19283,10 +19344,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 if (borda) {
                     borda.nome = nome;
                     borda.preco = preco;
+                    borda.custo = custo;
                 }
             } else {
                 const newId = 'borda-' + Date.now();
-                state.bordas.push({ id: newId, nome, preco, ativo: true });
+                state.bordas.push({ id: newId, nome, preco, custo, ativo: true });
             }
 
             saveData();
@@ -19686,6 +19748,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.getElementById('bebidaModalTitle').textContent = 'Nova Bebida';
             document.getElementById('bebidaEditNome').value = '';
             document.getElementById('bebidaEditPreco').value = '';
+            document.getElementById('bebidaEditCusto').value = '';
             document.getElementById('bebidaEditDescricao').value = '';
             carregarImagensParaEdicao(document.getElementById('bebidaEditImagem'), '', document.getElementById('bebidaEditImagemPreview'));
             document.getElementById('bebidaEditImagemUpload').value = '';
@@ -19701,6 +19764,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.getElementById('bebidaModalTitle').textContent = 'Editar Bebida';
             document.getElementById('bebidaEditNome').value = bebida.nome;
             document.getElementById('bebidaEditPreco').value = bebida.preco;
+            document.getElementById('bebidaEditCusto').value = bebida.custo || '';
             document.getElementById('bebidaEditDescricao').value = bebida.descricao || '';
             carregarImagensParaEdicao(document.getElementById('bebidaEditImagem'), bebida.imagem || '', document.getElementById('bebidaEditImagemPreview'));
             document.getElementById('bebidaEditImagemUpload').value = '';
@@ -19713,6 +19777,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (selectFotoBebida && selectFotoBebida.dataset.fotoEnviando) { showToast('Espere a foto terminar de enviar para salvar.', 'error'); return; }
             const nome = document.getElementById('bebidaEditNome').value.trim();
             const preco = parseFloat(document.getElementById('bebidaEditPreco').value) || 0;
+            const custo = parseFloat(document.getElementById('bebidaEditCusto').value) || 0;
             const descricao = document.getElementById('bebidaEditDescricao').value.trim();
             const imagem = document.getElementById('bebidaEditImagem').value || '';
 
@@ -19729,6 +19794,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     const nomeAntesBebida = bebida.nome;
                     bebida.nome = nome;
                     bebida.preco = preco;
+                    bebida.custo = custo;
                     bebida.descricao = descricao;
                     bebida.imagem = imagem;
                     fotoBebidaMudou = marcarFotoSalva(bebida, fotoAntesBebida, nomeAntesBebida);
@@ -19741,6 +19807,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     nome,
                     categoria: 'bebidas',
                     preco,
+                    custo,
                     precoGrande: preco, ativo: true,
                     descricao,
                     imagem,
@@ -19810,6 +19877,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             setCustoFixoValor('aluguel', 'Aluguel', aluguel);
             setCustoFixoValor('luz', 'Luz / Energia', energia);
             setCustoFixoValor('agua', 'Água', agua);
+            const extrasAntes = state.despesasExtras || {};
+            if (extrasAntes.mercado !== mercado || extrasAntes.gasolina !== gasolina || extrasAntes.outros !== outros) {
+                state.despesasExtrasEm = new Date().toISOString();
+            }
             state.despesasExtras = { mercado, gasolina, outros };
 
             // Lucro do dia de hoje, com a mesma fórmula do banner/Dashboard de Custos
@@ -19823,7 +19894,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             });
 
             const r = calcularLucroPeriodo(pedidosHoje, 1,
-                { semCustoFixo: !!ultimoFechamentoHojePDV() });
+                { semCustoFixo: !!ultimoFechamentoHojePDV(), inicio: inicioHoje, fim: fimHoje });
 
             document.getElementById('totalGastos').textContent = formatMoney(r.custoTotal);
             document.getElementById('faturamentoAtual').textContent = formatMoney(r.receita);
@@ -20460,6 +20531,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 { id: 'marketing', nome: 'Marketing', valor: 0.00 }
             ],
             diasAbertos: 12,
+            diasSemanaAbertos: [5, 6, 0], // sex, sab, dom
+            repasseMotoboyPct: 100, // % da taxa de entrega que vai para o motoboy
             // ---- Catálogo de Ingredientes (insumos cadastrados) ----
             // unidade 'g'/'ml' usada para casar com as quantidades das fichas técnicas (ex: 120g de molho)
             ingredientes: [
@@ -20637,6 +20710,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     const saved = JSON.parse(raw);
                     if (saved.fixos && Array.isArray(saved.fixos)) custosState.fixos = saved.fixos;
                     if (saved.diasAbertos) custosState.diasAbertos = saved.diasAbertos;
+                    if (Array.isArray(saved.diasSemanaAbertos) && saved.diasSemanaAbertos.length) custosState.diasSemanaAbertos = saved.diasSemanaAbertos;
+                    if (typeof saved.repasseMotoboyPct === 'number') custosState.repasseMotoboyPct = saved.repasseMotoboyPct;
                     if (saved.ingredientes) custosState.ingredientes = saved.ingredientes;
                     if (saved.fichas) custosState.fichas = saved.fichas;
                     // Migração: Mineiro de Botas -> Morango com Doce de Leite
@@ -20658,6 +20733,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 localStorage.setItem('pp2027_custos_v1', JSON.stringify({
                     fixos: custosState.fixos,
                     diasAbertos: custosState.diasAbertos,
+                    diasSemanaAbertos: custosState.diasSemanaAbertos,
+                    repasseMotoboyPct: custosState.repasseMotoboyPct,
                     ingredientes: custosState.ingredientes,
                     fichas: custosState.fichas
                 }));
@@ -20692,26 +20769,89 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // pelo período desejado e o número de dias que esse período cobre
         // (usado para proratear os Custos Fixos mensais, do mesmo jeito que
         // o Dashboard de Custos sempre fez).
+        // Dias da semana em que a loja abre (padrao sex/sab/dom).
+        // Custo fixo so e cobrado nesses dias: uma semana inteira
+        // cobra 3 dias, nao 7. Dia fora da config COM venda conta
+        // tambem (abertura excepcional nao fica de graca).
+        function diasSemanaAbertosPDV() {
+            const d = custosState.diasSemanaAbertos;
+            if (!Array.isArray(d) || !d.length) return [5, 6, 0];
+            const limpos = d.map(Number).filter(function(x) { return x >= 0 && x <= 6; });
+            return limpos.length ? limpos : [5, 6, 0];
+        }
+        function contarDiasAbertosPeriodoPDV(inicio, fim, pedidos) {
+            const ini = inicio ? new Date(inicio) : null;
+            const f = fim ? new Date(fim) : null;
+            if (!ini || !f || isNaN(ini.getTime()) || isNaN(f.getTime()) || f < ini) return null;
+            const abertos = diasSemanaAbertosPDV();
+            const comVenda = {};
+            (pedidos || []).forEach(function(p) {
+                const t = new Date(p.timestamp);
+                if (!isNaN(t.getTime())) comVenda[t.getFullYear() + '-' + t.getMonth() + '-' + t.getDate()] = true;
+            });
+            let conta = 0;
+            const dia = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate());
+            const ultimo = new Date(f.getFullYear(), f.getMonth(), f.getDate());
+            for (let i = 0; i < 3660 && dia <= ultimo; i++) {
+                if (abertos.indexOf(dia.getDay()) >= 0 || comVenda[dia.getFullYear() + '-' + dia.getMonth() + '-' + dia.getDate()]) conta++;
+                dia.setDate(dia.getDate() + 1);
+            }
+            return conta;
+        }
+        // Despesas extras (Mercado/Gasolina/Outros) tem data: so
+        // entram no periodo em que foram lancadas. Lancamento de
+        // periodo ja fechado fica no historico com a data dele.
+        function despesasExtrasPeriodoPDV(inicio, fim) {
+            const ini = inicio ? new Date(inicio).getTime() : null;
+            const f = fim ? new Date(fim).getTime() : null;
+            const dentro = function(quando) {
+                if (ini === null || f === null || isNaN(ini) || isNaN(f)) return true;
+                if (!quando) return f >= Date.now() - 86400000; // legado sem data: so periodo atual
+                const t = new Date(quando).getTime();
+                return !isNaN(t) && t >= ini && t <= f;
+            };
+            let total = 0;
+            if (dentro(state.despesasExtrasEm)) {
+                total += Object.values(state.despesasExtras || {}).reduce((a, b) => a + (parseFloat(b) || 0), 0);
+            }
+            (state.despesasExtrasHistorico || []).forEach(function(h) {
+                if (h && dentro(h.data)) total += parseFloat(h.total) || 0;
+            });
+            return total;
+        }
+
         function calcularLucroPeriodo(pedidosPeriodo, diasPeriodo, opcoes) {
-            const receita = (pedidosPeriodo || []).reduce((s, p) => s + (p.total || 0), 0);
+            opcoes = opcoes || {};
+            const pedidos = pedidosPeriodo || [];
+            const receita = pedidos.reduce((s, p) => s + (p.total || 0), 0);
 
             const totalMensalFixos = custosState.fixos.reduce((s, cf) => s + (parseFloat(cf.valor) || 0), 0);
             const diasAbertos = custosState.diasAbertos || 20;
             const custoFixoDia = totalMensalFixos / (diasAbertos || 1);
-            const custoFixoPeriodo = (opcoes && opcoes.semCustoFixo) ? 0
-                : custoFixoDia * Math.max(1, diasPeriodo || 1);
+            // Com inicio/fim, cobra so os dias de abertura do
+            // periodo; sem eles, mantem o comportamento antigo.
+            let diasCustoFixo = contarDiasAbertosPeriodoPDV(opcoes.inicio, opcoes.fim, pedidos);
+            if (diasCustoFixo === null) diasCustoFixo = Math.max(1, diasPeriodo || 1);
+            const custoFixoPeriodo = opcoes.semCustoFixo ? 0 : custoFixoDia * diasCustoFixo;
 
-            const cmvPeriodo = calcCMVPeriodo(pedidosPeriodo || []);
+            const cmvPeriodo = calcCMVPeriodo(pedidos);
 
-            const despesasExtrasTotal = (opcoes && typeof opcoes.despesasExtrasTotal === 'number')
+            // Taxa de entrega nao e lucro da loja: a parte do
+            // motoboy (padrao 100%) sai do resultado.
+            const taxasEntrega = pedidos.reduce((s, p) => s + (parseFloat(p.taxa) || 0), 0);
+            const repassePct = (typeof custosState.repasseMotoboyPct === 'number')
+                ? Math.min(100, Math.max(0, custosState.repasseMotoboyPct)) : 100;
+            const repasseMotoboy = taxasEntrega * repassePct / 100;
+
+            const despesasExtrasTotal = (typeof opcoes.despesasExtrasTotal === 'number')
                 ? opcoes.despesasExtrasTotal
-                : Object.values(state.despesasExtras || {}).reduce((a, b) => a + (parseFloat(b) || 0), 0);
+                : despesasExtrasPeriodoPDV(opcoes.inicio, opcoes.fim);
 
-            const custoTotal = custoFixoPeriodo + cmvPeriodo + despesasExtrasTotal;
+            const custoTotal = custoFixoPeriodo + cmvPeriodo + repasseMotoboy + despesasExtrasTotal;
             const lucro = receita - custoTotal;
             const margemPct = receita > 0 ? (lucro / receita * 100) : 0;
 
-            return { receita, custoFixoPeriodo, cmvPeriodo, despesasExtrasTotal, custoTotal, lucro, margemPct };
+            return { receita, custoFixoPeriodo, custoFixoDia, diasCustoFixo, cmvPeriodo, taxasEntrega, repasseMotoboy, repassePct, despesasExtrasTotal, custoTotal, lucro, margemPct };
         }
 
         // Migração única: antes o Financeiro (Configurações > Financeiro) guardava
@@ -20730,6 +20870,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 gasolina: parseFloat(f.gasolina) || 0,
                 outros: parseFloat(f.outros) || 0
             };
+            if (!state.despesasExtrasEm) state.despesasExtrasEm = new Date().toISOString();
             state._financeUnificado = true;
             salvarCustosState();
             saveData();
@@ -20754,6 +20895,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function renderCustosFixos() {
             const el = document.getElementById('cfDiasAbertos');
             if (el) el.value = custosState.diasAbertos;
+            const diasSemana = (typeof diasSemanaAbertosPDV === 'function') ? diasSemanaAbertosPDV() : [5, 6, 0];
+            document.querySelectorAll('.cf-dia-semana').forEach(function(cb) { cb.checked = diasSemana.indexOf(parseInt(cb.value)) >= 0; });
+            const elRep = document.getElementById('cfRepasseMotoboy');
+            if (elRep) elRep.value = (typeof custosState.repasseMotoboyPct === 'number') ? custosState.repasseMotoboyPct : 100;
             const lista = document.getElementById('cfLista');
             if (!lista) return;
             lista.innerHTML = custosState.fixos.map((cf, i) => `
@@ -20819,6 +20964,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
         function salvarCustosFixos() {
             custosState.diasAbertos = parseInt(document.getElementById('cfDiasAbertos')?.value) || 20;
+            const marcados = Array.from(document.querySelectorAll('.cf-dia-semana:checked')).map(function(cb) { return parseInt(cb.value); });
+            if (marcados.length) custosState.diasSemanaAbertos = marcados;
+            const repEl = document.getElementById('cfRepasseMotoboy');
+            if (repEl) custosState.repasseMotoboyPct = Math.min(100, Math.max(0, parseFloat(repEl.value) || 0));
             salvarCustosState();
             atualizarDashCustos();
             showToast('Custos fixos salvos!', 'success');
@@ -22081,8 +22230,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (custosDashPeriodo === 'hoje') diasPeriodo = 1;
 
             const semCustoFixoDash = custosDashPeriodo === 'hoje' && !!ultimoFechamentoHojePDV();
-            const r = calcularLucroPeriodo(allPedidos, diasPeriodo, { semCustoFixo: semCustoFixoDash });
-            const { receita, custoFixoPeriodo: despesaFixa, cmvPeriodo, despesasExtrasTotal, lucro, margemPct } = r;
+            const r = calcularLucroPeriodo(allPedidos, diasPeriodo, { semCustoFixo: semCustoFixoDash, inicio: start, fim: end });
+            const { receita, custoFixoPeriodo: despesaFixa, cmvPeriodo, despesasExtrasTotal, repasseMotoboy, lucro, margemPct } = r;
             const labelDash = document.getElementById('custosDashPeriodoLabel');
             if (labelDash && custosDashPeriodo === 'hoje') {
                 labelDash.textContent = semCustoFixoDash ? 'Período novo (depois do fechamento)' : 'Hoje';
@@ -22105,11 +22254,12 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 const temFixos = custosState.fixos.length > 0 && !semCustoFixoDash;
                 const temCMV = cmvPeriodo > 0;
                 const temExtras = despesasExtrasTotal > 0;
+                const temRepasse = (repasseMotoboy || 0) > 0;
                 let det = '';
                 if (temFixos) {
                     det += '<div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;font-weight:600;">📌 Custos Fixos do período:</div>';
                     det += custosState.fixos.filter(cf => cf.valor > 0).map(cf => {
-                        const valPeriodo = ((parseFloat(cf.valor) || 0) / (dias || 1)) * diasPeriodo;
+                        const valPeriodo = ((parseFloat(cf.valor) || 0) / (dias || 1)) * (r.diasCustoFixo !== undefined ? r.diasCustoFixo : diasPeriodo);
                         return `<div class="custos-detalhe-row"><span>${cf.nome}</span><span class="val">${formatMoney(valPeriodo)}</span></div>`;
                     }).join('');
                     det += `<div class="custos-detalhe-row" style="font-weight:600;border-top:1px solid var(--surface-hover);margin-top:4px;padding-top:4px;"><span>Subtotal Fixos</span><span class="val">${formatMoney(despesaFixa)}</span></div>`;
@@ -22120,12 +22270,16 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 } else if (custosState.fichas.length === 0) {
                     det += `<div style="font-size:11px;color:var(--text-muted);margin-top:8px;">💡 Cadastre fichas técnicas para calcular o CMV automaticamente.</div>`;
                 }
+                if (temRepasse) {
+                    det += `<div style="font-size:11px;color:var(--text-muted);margin:10px 0 6px;font-weight:600;">🛵 Repasse ao motoboy (taxas de entrega):</div>`;
+                    det += `<div class="custos-detalhe-row"><span>Taxas repassadas</span><span class="val">${formatMoney(repasseMotoboy)}</span></div>`;
+                }
                 if (temExtras) {
                     det += `<div style="font-size:11px;color:var(--text-muted);margin:10px 0 6px;font-weight:600;">🧺 Despesas extras (Mercado/Gasolina/Outros):</div>`;
                     det += `<div class="custos-detalhe-row"><span>Lançadas na aba Financeiro</span><span class="val">${formatMoney(despesasExtrasTotal)}</span></div>`;
                 }
-                if (temFixos || temCMV || temExtras) {
-                    det += `<div class="custos-detalhe-row" style="border-top:2px solid var(--primary);margin-top:8px;padding-top:6px;font-weight:700;font-size:12px;"><span>TOTAL DESPESAS</span><span class="val">${formatMoney(despesaFixa + cmvPeriodo + despesasExtrasTotal)}</span></div>`;
+                if (temFixos || temCMV || temExtras || temRepasse) {
+                    det += `<div class="custos-detalhe-row" style="border-top:2px solid var(--primary);margin-top:8px;padding-top:6px;font-weight:700;font-size:12px;"><span>TOTAL DESPESAS</span><span class="val">${formatMoney(despesaFixa + cmvPeriodo + despesasExtrasTotal + (repasseMotoboy || 0))}</span></div>`;
                     det += `<div class="custos-detalhe-row" style="padding-top:4px;font-weight:700;font-size:12px;"><span>LUCRO REAL</span><span style="color:${lucro >= 0 ? 'var(--success)' : 'var(--danger)'};font-weight:700;">${(lucro >= 0 ? '+' : '')}${formatMoney(lucro)}</span></div>`;
                     det += `<div style="text-align:right;font-size:10px;color:var(--text-muted);margin-top:2px;">Margem líquida: ${margemPct.toFixed(1)}%</div>`;
                 }
@@ -22386,11 +22540,26 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
         // Calcula CMV correto de um pedido respeitando frações por pizza metade/metade.
         // Para pizza com N sabores, cada sabor contribui com 1/N do seu custo total.
+        // Custo cadastrado de bebida/borda (campo "custo" no
+        // cadastro). Sem custo cadastrado, entra 0 — nunca inventa.
+        function _custoCadastroPDV(lista, nome) {
+            if (!nome || !Array.isArray(lista)) return 0;
+            const alvo = normalizarNome(nome);
+            const item = lista.find(x => x && normalizarNome(x.nome) === alvo)
+                || lista.find(x => x && alvo && (alvo.includes(normalizarNome(x.nome)) || normalizarNome(x.nome).includes(alvo)));
+            return item ? (parseFloat(item.custo) || 0) : 0;
+        }
+        function _custoEmbalagemPDV() {
+            const ing = (custosState.ingredientes || []).find(i => i.id === 'embalagem' || normalizarNome(i.nome) === 'embalagem');
+            return ing ? (parseFloat(ing.custoPorUn) || 0) : 0;
+        }
+
         function _calcCMVPedido(p) {
             const grupos = _extrairGruposSaboresPedido(p);
             let total = 0;
             grupos.forEach(grupo => {
                 const fracao = grupo.length > 0 ? 1 / grupo.length : 1;
+                let temEmbalagem = false;
                 grupo.forEach(sabor => {
                     const ficha = (custosState.fichas || []).find(f =>
                         normalizarNome(f.nome) === normalizarNome(sabor) ||
@@ -22398,11 +22567,45 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         normalizarNome(f.nome).includes(normalizarNome(sabor))
                     );
                     if (ficha) {
+                        if ((ficha.itens || []).some(it => it.ingId === 'embalagem')) temEmbalagem = true;
                         const custoPizza = (ficha.itens || []).reduce((s, item) => s + calcItemCustoNum(item), 0);
                         total += custoPizza * fracao;
                     }
                 });
+                // Embalagem: se nenhuma ficha da pizza inclui, soma
+                // 1 embalagem por pizza (sem duplicar quem ja tem).
+                if (!temEmbalagem) total += _custoEmbalagemPDV();
             });
+            // Bebida e borda pelo custo cadastrado.
+            const bebidas = (state.CARDAPIO || []).filter(x => x.categoria === 'bebidas');
+            if (p.itens && Array.isArray(p.itens) && p.itens.length) {
+                p.itens.forEach(item => {
+                    const qtd = parseFloat(item.qtd || item.quantidade) || 1;
+                    if (item.tipo === 'bebida') {
+                        total += qtd * ((parseFloat(item.custo) || 0) || _custoCadastroPDV(bebidas, item.nome));
+                    }
+                    const nomeBorda = item.borda && typeof item.borda === 'object' ? item.borda.nome : item.borda;
+                    if (item.tipo === 'pizza' && nomeBorda && !/sem\s*borda/i.test(String(nomeBorda))) {
+                        total += qtd * ((item.borda && parseFloat(item.borda.custo)) || _custoCadastroPDV(state.bordas || [], nomeBorda));
+                    }
+                });
+            } else if (p.conteudo) {
+                // Pedido antigo sem itens: procura bebida/borda no texto.
+                const texto = normalizarNome(p.conteudo);
+                bebidas.forEach(b => {
+                    const custo = parseFloat(b.custo) || 0;
+                    if (!custo) return;
+                    const nome = normalizarNome(b.nome);
+                    let idx = 0, conta = 0;
+                    while (nome && (idx = texto.indexOf(nome, idx)) >= 0) { conta++; idx += nome.length; }
+                    total += conta * custo;
+                });
+                const mBorda = String(p.conteudo).match(/Borda:\s*([^\n]+)/gi) || [];
+                mBorda.forEach(linha => {
+                    const nome = linha.replace(/Borda:\s*/i, '').trim();
+                    if (nome && !/sem\s*borda/i.test(nome)) total += _custoCadastroPDV(state.bordas || [], nome);
+                });
+            }
             return total;
         }
 
@@ -22457,10 +22660,12 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (totalMensal <= 0 && !temFichas) return null;
 
             const dias = custosState.diasAbertos || 20;
-            const custoDia = totalMensal > 0 ? totalMensal / (dias || 1) : 0;
-
             const hoje = new Date();
             hoje.setHours(0, 0, 0, 0);
+            const pedidosBanner = [...(state.comandas || []), ...(state.pedidos || [])].filter(c => new Date(c.timestamp) >= hoje);
+            const diaAbertoHoje = diasSemanaAbertosPDV().indexOf(hoje.getDay()) >= 0 || pedidosBanner.length > 0;
+            const custoDia = (totalMensal > 0 && diaAbertoHoje) ? totalMensal / (dias || 1) : 0;
+
             // CORRIGIDO (30/08/2026): soma também pedidos já fechados hoje (state.pedidos),
             // pelo mesmo motivo do calcCMVHoje acima — evita subestimar a receita "de hoje"
             // se o caixa já foi fechado uma vez durante o dia.
@@ -22482,8 +22687,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // CMV já inclui o pedido em andamento (via calcCMVHoje)
             const cmvHoje = calcCMVHoje();
 
-            // Custo total do dia = fixo/dia + CMV acumulado hoje
-            const custoTotalDia = custoDia + cmvHoje;
+            // Repasse das taxas de hoje + despesas lancadas hoje
+            const fimHojeBanner = new Date(hoje); fimHojeBanner.setHours(23, 59, 59, 999);
+            const repasseHoje = pedidosBanner.reduce((s2, c) => s2 + (parseFloat(c.taxa) || 0), 0)
+                * ((typeof custosState.repasseMotoboyPct === 'number' ? Math.min(100, Math.max(0, custosState.repasseMotoboyPct)) : 100) / 100);
+            const despesasHoje = despesasExtrasPeriodoPDV(new Date(inicioPeriodoAtualPDV()), fimHojeBanner);
+            // Custo total do dia = fixo/dia + CMV + repasse + despesas
+            const custoTotalDia = custoDia + cmvHoje + repasseHoje + despesasHoje;
 
             // Se não há nenhum custo cadastrado, retorna null
             if (custoTotalDia <= 0 && receitaTotal <= 0) return null;
@@ -22492,7 +22702,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // Barra baseada no custo total; se custo = 0, mostra receita como 100%
             const pct = custoTotalDia > 0 ? Math.min(receitaTotal / custoTotalDia, 1) : 1;
 
-            return { custoDia, cmvHoje, custoTotalDia, receitaComandas, receitaAndamento, receitaTotal, restante, pct };
+            return { custoDia, cmvHoje, repasseHoje, despesasHoje, custoTotalDia, receitaComandas, receitaAndamento, receitaTotal, restante, pct };
         }
 
         // Reserva o espaço do banner fixo para ele não cobrir o conteúdo
@@ -22639,6 +22849,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     receitaTotal: dados.receitaTotal,
                     cmv: dados.cmvHoje,
                     custoFixoDia: dados.custoDia,
+                    repasseMotoboy: dados.repasseHoje || 0,
+                    despesasExtras: dados.despesasHoje || 0,
                     custoTotalDia: dados.custoTotalDia,
                     lucroReal: dados.receitaTotal - dados.custoTotalDia,
                     pedidosCount: (state.comandas || []).length + (state.pedidoEmAndamento.ativo ? 1 : 0)
@@ -22654,22 +22866,17 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 return d >= inicio && d <= fim;
             });
 
-            const receitaTotal = pedidosDia.reduce((s, p) => s + (p.total || 0), 0);
-            const cmv = pedidosDia.reduce((s, p) => s + _calcCMVPedido(p), 0);
-
-            const totalMensal = custosState.fixos.reduce((s, cf) => s + (parseFloat(cf.valor) || 0), 0);
-            const dias = custosState.diasAbertos || 20;
-            const custoFixoDia = totalMensal > 0 ? totalMensal / dias : 0;
-            const custoTotalDia = custoFixoDia + cmv;
-
+            const rDia = calcularLucroPeriodo(pedidosDia, 1, { inicio: inicio, fim: fim });
             return {
                 data: dataStr,
                 isHoje: false,
-                receitaTotal,
-                cmv,
-                custoFixoDia,
-                custoTotalDia,
-                lucroReal: receitaTotal - custoTotalDia,
+                receitaTotal: rDia.receita,
+                cmv: rDia.cmvPeriodo,
+                custoFixoDia: rDia.custoFixoPeriodo,
+                repasseMotoboy: rDia.repasseMotoboy,
+                despesasExtras: rDia.despesasExtrasTotal,
+                custoTotalDia: rDia.custoTotal,
+                lucroReal: rDia.lucro,
                 pedidosCount: pedidosDia.length
             };
         }
@@ -22708,6 +22915,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <div class="report-item">
                         <span class="label">🏠 Custo fixo do dia</span>
                         <span class="value">${formatMoney(dados.custoFixoDia)}</span>
+                    </div>
+                    <div class="report-item">
+                        <span class="label">🛵 Repasse ao motoboy</span>
+                        <span class="value">${formatMoney(dados.repasseMotoboy || 0)}</span>
+                    </div>
+                    <div class="report-item">
+                        <span class="label">🧺 Despesas extras</span>
+                        <span class="value">${formatMoney(dados.despesasExtras || 0)}</span>
                     </div>
                     <div class="report-item">
                         <span class="label">📉 Custo total do dia</span>
