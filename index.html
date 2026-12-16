@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-16-codigos-sorte-comanda -->
+<!-- VERSAO: 2026-12-16-convite-preco-ao-vivo -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -9815,7 +9815,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     banner.setAttribute('aria-label', b.nome+' '+comboFmtSite(b.preco));
                     var t=banner.querySelector('.combo-familia-banner-title'); if(t)t.textContent=b.nome;
                     var d=banner.querySelector('.combo-familia-banner-desc'); if(d)d.textContent=b.descricao||b.itens.join(' + ');
-                    var pr=banner.querySelector('.combo-familia-banner-price'); if(pr){pr.setAttribute('data-preco-valor',b.preco);pr.innerHTML='<small>R$</small><strong>'+Number(b.preco).toFixed(2).replace('.',',')+'</strong>';}
+                    var pr=banner.querySelector('.combo-familia-banner-price'); if(pr){var prHtml='<small>R$</small><strong>'+Number(b.preco).toFixed(2).replace('.',',')+'</strong>';pr.setAttribute('data-preco-cardapio','1');pr.setAttribute('data-preco-valor',b.preco);pr.setAttribute('data-preco-tipo','combo');pr.setAttribute('data-preco-original',encodeURIComponent(prHtml));pr.innerHTML=prHtml;}
                     var ec=banner.querySelector('.combo-familia-banner-economia');
                     if(ec){ if(b.precoAntigo>b.preco){ec.style.display='';ec.innerHTML='<span class="de">De '+comboFmtSite(b.precoAntigo)+'</span> <span class="economia-tag">Economia '+comboFmtSite(b.precoAntigo-b.preco)+'</span>';} else ec.style.display='none'; }
                 }
@@ -9829,11 +9829,12 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     + (x.foto ? '<img src="'+comboEscSite(x.foto)+'" alt="'+comboEscSite(x.nome)+'" style="width:100%;border-radius:12px;margin:8px 0;" onerror="this.style.display=\'none\'">' : '')
                     + '<ul class="promo-details">'+x.itens.map(function(it){return '<li><i class="fas fa-check-circle"></i> '+comboEscSite(it)+'</li>';}).join('')+'</ul>'
                     + '<div class="promo-price-section">'+(x.precoAntigo>x.preco?'<div class="promo-price-old">De '+comboFmtSite(x.precoAntigo)+'</div>':'')
-                    + '<div class="promo-price-current"><small>R$</small> '+Number(x.preco).toFixed(2).replace('.',',')+'</div>'
+                    + '<div class="promo-price-current" data-preco-cardapio="1" data-preco-valor="'+x.preco+'" data-preco-tipo="combo" data-preco-original="'+encodeURIComponent('<small>R$</small> '+Number(x.preco).toFixed(2).replace('.',','))+'"><small>R$</small> '+Number(x.preco).toFixed(2).replace('.',',')+'</div>'
                     + (x.precoAntigo>x.preco?'<div class="promo-savings"><i class="fas fa-tag"></i> ECONOMIA DE '+comboFmtSite(x.precoAntigo-x.preco)+'</div>':'')+'</div>'
                     + '<button class="promo-btn-add" onclick="startComboConfiguration(\''+x.id+'\')"><i class="fas fa-shopping-cart"></i> QUERO ESSE COMBO!</button></div>';
                 }).join('') : '<p style="text-align:center;padding:16px;">Nenhum combo disponível hoje.</p>';
             }
+            if (typeof atualizarPrecosDescontoCardapio === 'function') { try { atualizarPrecosDescontoCardapio(); } catch (e) {} }
             return ativos;
         }
         window._testeCombosSite = { normalizar: normalizarCombosSite, ativos: combosAtivosHojeSite, render: renderCombosSite };
@@ -15101,6 +15102,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     var sincronizandoConvitesFirebase = false;
     var timerBuscaCreditosConvite = null;
     var timerValidacaoCodigoConvite = null;
+    var refCreditosConviteAoVivo = null;
+    var numeroCreditosConviteAoVivo = '';
 
     function normalizarCodigoConvite(valor) {
         return String(valor || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
@@ -15631,10 +15634,47 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         renderResumoTotais();
     }
 
+    function aplicarCreditosConviteDados(dados, numero) {
+        var lista = Object.keys(dados || {}).map(function(id) {
+            var c = (dados || {})[id] || {};
+            return { creditoId: id, percentual: Number(c.percentual) || 0, status: c.status || '', criadoEm: c.criadoEm || '' };
+        }).filter(function(c) { return c.status === 'disponivel' && c.percentual > 0; });
+        lista.sort(function(a, b) { return String(a.criadoEm).localeCompare(String(b.criadoEm)); });
+        numeroCreditosConvite = numero;
+        creditosConviteCliente = lista;
+        if (creditoConviteSelecionado && !lista.some(function(c) { return c.creditoId === creditoConviteSelecionado.creditoId; })) {
+            creditoConviteSelecionado = null;
+            usarCreditoConvite = false;
+            recalcularTotalPedidoConvite();
+            renderResumoTotais();
+        }
+        atualizarConviteUI();
+        return lista;
+    }
+
+    function pararCreditosConviteAoVivo() {
+        if (refCreditosConviteAoVivo) { try { refCreditosConviteAoVivo.off('value'); } catch (e) {} }
+        refCreditosConviteAoVivo = null;
+        numeroCreditosConviteAoVivo = '';
+    }
+
+    function ouvirCreditosConviteAoVivo(db, numero, caminho) {
+        if (!db || !numero) return;
+        if (refCreditosConviteAoVivo && numeroCreditosConviteAoVivo === numero) return;
+        pararCreditosConviteAoVivo();
+        numeroCreditosConviteAoVivo = numero;
+        refCreditosConviteAoVivo = db.ref(caminho + numero);
+        refCreditosConviteAoVivo.on('value', function(snap) {
+            if (numeroCreditosConviteAoVivo !== numero) return;
+            aplicarCreditosConviteDados((snap && snap.val()) || {}, numero);
+        }, function() { /* leitura ao vivo falhou: busca pontual continua valendo */ });
+    }
+
     async function buscarCreditosConviteCliente(forcar, numeroOverride) {
         var numero = normalizarNumeroContato(numeroOverride || obterWhatsappClienteDigitos() ||
             (function() { try { return localStorage.getItem('pp2027_pizzaria_whatsapp_cliente') || ''; } catch (e) { return ''; } })());
         if (!numero) {
+            pararCreditosConviteAoVivo();
             creditosConviteCliente = [];
             numeroCreditosConvite = '';
             creditoConviteSelecionado = null;
@@ -15649,23 +15689,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         var db = firebaseDbSelo10();
         if (!db) return creditosConviteCliente;
         try {
+            ouvirCreditosConviteAoVivo(db, numero, 'perfectpizzaria2027/creditosConvite/');
             var snap = await promessaComTimeoutContato(db.ref('perfectpizzaria2027/creditosConvite/' + numero).once('value'), 2500);
-            var dados = (snap && snap.val()) || {};
-            var lista = Object.keys(dados).map(function(id) {
-                var c = dados[id] || {};
-                return { creditoId: id, percentual: Number(c.percentual) || 0, status: c.status || '', criadoEm: c.criadoEm || '' };
-            }).filter(function(c) { return c.status === 'disponivel' && c.percentual > 0; });
-            lista.sort(function(a, b) { return String(a.criadoEm).localeCompare(String(b.criadoEm)); });
-            numeroCreditosConvite = numero;
-            creditosConviteCliente = lista;
-            if (creditoConviteSelecionado && !lista.some(function(c) { return c.creditoId === creditoConviteSelecionado.creditoId; })) {
-                creditoConviteSelecionado = null;
-                usarCreditoConvite = false;
-                recalcularTotalPedidoConvite();
-                renderResumoTotais();
-            }
-            atualizarConviteUI();
-            return lista;
+            return aplicarCreditosConviteDados((snap && snap.val()) || {}, numero);
         } catch (e) {
             console.warn('[Convite] Não consegui buscar créditos (segue sem bloquear):', e);
             return creditosConviteCliente;
@@ -15711,7 +15737,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 return null;
             }
             if (numero && info.donoNumero === numero) {
-                if (status) { status.textContent = '⚠️ Esse código é seu — mande para um amigo usar.'; status.style.color = 'var(--danger)'; }
+                if (status) { status.textContent = '⚠️ Esse código é seu: quem usa não ganha desconto agora. Mande para um amigo novo pedir pizza; depois do pedido dele, o desconto de ' + percentualConviteTexto(CONFIG.convitePercentual) + ' aparece para você nos preços das pizzas.'; status.style.color = 'var(--danger)'; }
                 return info;
             }
             if (status) {
@@ -25849,7 +25875,7 @@ function closeLastOrdersModal() {
                     (idx === 0 ? '<span class="venda-mp-selo">⭐ Mais pedida</span>' : '') + '</div>' +
                     '<div class="venda-mp-corpo"><div class="venda-mp-nome">' + nome + '</div>' +
                     '<div class="venda-mp-preco">' + vendaPrecoHtml(p.precoGrande, 'pizza') +
-                    '<small>Grande • Média ' + vendaMoeda(p.preco) + '</small></div>' +
+                    '<small>Grande • Média ' + vendaPrecoHtml(p.preco, 'pizza') + '</small></div>' +
                     '<button type="button" class="venda-mp-btn venda-mp-btn-rapido" onclick="adicionarRapidoGrande(' + Number(p.id) +
                     ', this)" aria-label="Adicionar ' + nome + ' grande ao carrinho com um toque">⚡ Adicionar Grande</button>' +
                     '<button type="button" class="venda-mp-btn venda-mp-btn-montar" onclick="openModalWithSize(' + Number(p.id) +
@@ -26299,7 +26325,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-16-codigos-sorte-comanda';
+ var SELO10_VERSAO_ATUAL='2026-12-16-convite-preco-ao-vivo';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
