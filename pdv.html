@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-codigo-pedido-comanda -->
+<!-- PDV-VERSAO: 2026-12-16-bebidas-como-antes -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -979,13 +979,6 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         .atend-hub::-webkit-scrollbar{display:none}
         .atend-hub button{flex:0 0 auto;min-height:54px;padding:10px 16px;border:none;border-radius:14px;background:var(--surface-light);color:var(--text);font:800 15px Poppins,sans-serif;cursor:pointer}
         .atend-hub button:active{transform:scale(.98);background:var(--primary);color:#fff}
-        #bebidasGrid{max-height:none!important;overflow:visible!important;gap:12px}
-        #card-bebidas .pizza-card{padding:16px;cursor:default}#card-bebidas .pizza-card h4{font-size:17px;line-height:1.25}#card-bebidas .pizza-card p{font-size:12px}
-        #card-bebidas .price-tag{font-size:14px;padding:8px 10px}
-        .qtd-row{display:grid;grid-template-columns:56px 1fr 56px;gap:8px;align-items:stretch;margin-top:10px}
-        .qtd-btn{min-height:56px;border:none;border-radius:12px;font-size:26px;font-weight:900;cursor:pointer;background:var(--surface-hover);color:var(--text)}
-        .qtd-btn.mais{background:#27AE60;color:#fff}.qtd-btn:disabled{opacity:.35}
-        .qtd-num{display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;background:var(--surface-light);border-radius:12px}
         .borda-chips{gap:8px}.borda-chip{min-height:52px;display:flex;align-items:center;gap:6px;padding:12px 16px!important;font-size:15px!important;font-weight:800;cursor:pointer}
         .pedido-borda-grid button,.pedido-taxa-grid button,.pedido-payment-btn{min-height:54px!important;font-size:15px!important}
         .btn-pedido-action{min-height:64px!important;font-size:13px!important;font-weight:800}
@@ -1005,7 +998,6 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         #motoboyLista button{min-height:56px;font-size:15px;font-weight:800}
         #modalImportarPedido textarea{font-size:20px!important;text-align:center;font-weight:800;min-height:110px}
         #modalImportarPedido .btn-primary,#modalImportarPedido .btn-secondary{min-height:58px;font-size:16px;font-weight:800;width:100%}
-        @media(max-width:520px){#bebidasGrid{grid-template-columns:1fr!important}}
 
         /* Multi-Sabores Modal */
         .modal-overlay {
@@ -10451,7 +10443,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-codigo-pedido-comanda';
+        var PDV_VERSAO_ATUAL = '2026-12-16-bebidas-como-antes';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -17603,12 +17595,6 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
 
         // ===== ATENDIMENTO ORGANIZADO (cardapio e areas) =====
-        function qtdBebidaPedidoPDV(nome){ return ((state.pedidoEmAndamento&&state.pedidoEmAndamento.itens)||[]).filter(function(i){return i.tipo==='bebida'&&i.nome===nome;}).length; }
-        function removerBebidaCardapioPDV(nome){
-            var itens=state.pedidoEmAndamento.itens||[];
-            for(var i=itens.length-1;i>=0;i--){ if(itens[i].tipo==='bebida'&&itens[i].nome===nome){ itens.splice(i,1); if(!itens.length)state.pedidoEmAndamento.ativo=false; saveData(); updatePedidoEmAndamentoUI(); renderBebidas(); showToast(nome+' removida'); return; } }
-        }
-        function adicionarBebidaCardapioPDV(nome,preco){ addBebida(nome,preco); renderBebidas(); }
         function setFiltroComandaPDV(f){
             state.filtroComandaPDV=f;
             document.querySelectorAll('[data-filtro-comanda]').forEach(function(b){b.classList.toggle('ativo',b.dataset.filtroComanda===f);});
@@ -17807,14 +17793,17 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             
             grid.innerHTML = (mostrarGratis ? promoGuaranaCard('pizza-card') : '') + bebidas.map(b => {
-                var q = qtdBebidaPedidoPDV(b.nome);
                 var nomeJs = b.nome.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
                 return `
-                <div class="pizza-card">
+                <div class="pizza-card" onclick="addBebida('${escapeHtml(nomeJs)}', ${b.preco})">
                     <h4>${escapeHtml(b.nome)}</h4>
                     <p>${escapeHtml(b.descricao || '')}</p>
-                    <div class="pizza-prices"><span class="price-tag"><span>Valor</span><span>${formatMoney(b.preco)}</span></span></div>
-                    <div class="qtd-row"><button type="button" class="qtd-btn" ${q?'':'disabled'} onclick="removerBebidaCardapioPDV('${escapeHtml(nomeJs)}')">−</button><div class="qtd-num">${q} no pedido</div><button type="button" class="qtd-btn mais" onclick="adicionarBebidaCardapioPDV('${escapeHtml(nomeJs)}', ${b.preco})">+</button></div>
+                    <div class="pizza-prices">
+                        <span class="price-tag">
+                            <span>Valor</span>
+                            <span>${formatMoney(b.preco)}</span>
+                        </span>
+                    </div>
                 </div>`;
             }).join('');
         }
