@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-auditoria-pdv -->
+<!-- PDV-VERSAO: 2026-12-16-inicio-atendente -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -4382,6 +4382,30 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         <section class="section active" id="section-dashboard">
 
 
+
+            <!-- INÍCIO DO ATENDENTE: resumo do dia + ações grandes -->
+            <div id="inicioAtendentePDV">
+                <p class="ia-titulo">👋 Início do atendente</p>
+                <p class="ia-datahora" id="inicioDataHora">—</p>
+                <div class="ia-resumo">
+                    <div class="ia-caixa"><div class="ia-num" id="inicioHojeQtd">0</div><div class="ia-rot">Pedidos hoje</div></div>
+                    <div class="ia-caixa"><div class="ia-num" id="inicioHojeValor">R$ 0</div><div class="ia-rot">Vendido hoje</div></div>
+                    <div class="ia-caixa"><div class="ia-num" id="inicioAbertas">0</div><div class="ia-rot">Comandas abertas</div></div>
+                    <div class="ia-caixa"><div class="ia-num" id="inicioPendentes">0</div><div class="ia-rot">Falta imprimir</div></div>
+                </div>
+                <div class="ia-acoes">
+                    <button type="button" class="ia-btn ia-novo" onclick="inicioNovoPedidoPDV()">➕ Novo pedido<small>Abre o cardápio para montar</small></button>
+                    <button type="button" class="ia-btn ia-comandas" onclick="inicioVerComandasPDV()">🧾 Comandas<small id="inicioComandasSub">Ver as abertas</small></button>
+                    <button type="button" class="ia-btn ia-agenda" onclick="showSection('agenda')">📅 Agenda<small id="inicioAgendaSub">Agendamentos e eventos</small></button>
+                    <button type="button" class="ia-btn ia-motoboy" onclick="inicioVerMotoboyPDV()">🛵 Motoboy<small id="inicioMotoboySub">Entregas de agora</small></button>
+                    <button type="button" class="ia-btn ia-importar" onclick="openImportarPedidoModal()">📥 Importar pedido<small>Código do WhatsApp</small></button>
+                </div>
+                <div class="ia-busca">
+                    <input type="search" id="inicioBusca" placeholder="🔎 Buscar comanda: número, nome ou telefone" autocomplete="off" oninput="inicioBuscarPDV(this.value)">
+                    <button type="button" onclick="inicioBuscarPDV(document.getElementById('inicioBusca').value)">Buscar</button>
+                </div>
+                <div id="inicioBuscaResultados"></div>
+            </div>
             <button type="button" id="btnVozPDV" onclick="vozAbrir()">🎙️ Fazer pedido falando</button>
 
             <!-- Pedido em Andamento (ATUALIZADO COM BOTÕES DIRETOS) -->
@@ -8913,6 +8937,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var n = contarBadgeAgendaPDV();
             badge.textContent = n > 99 ? '99+' : String(n);
             badge.style.display = n > 0 ? 'flex' : 'none';
+            try { atualizarInicioAtendentePDV(); } catch (e) {}
         }
 
         // Próximos (hoje em diante) primeiro, por dia+hora; passados
@@ -10298,7 +10323,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-auditoria-pdv';
+        var PDV_VERSAO_ATUAL = '2026-12-16-inicio-atendente';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -11798,6 +11823,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
             // Atualizar custo fixo restante no cardápio em tempo real
             atualizarFixoBannerCardapio();
+            try { atualizarInicioAtendentePDV(); } catch (e) {}
 
             if (!state.pedidoEmAndamento.ativo || state.pedidoEmAndamento.itens.length === 0) {
                 container.style.display = 'none';
@@ -12621,6 +12647,100 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // ==========================================
         // NAVEGAÇÃO
         // ==========================================
+
+        // ===== INÍCIO DO ATENDENTE (topo do dashboard) =====
+        function inicioHojeListaPDV() {
+            var hoje = new Date(); hoje.setHours(0,0,0,0);
+            var vistos = {}, lista = [];
+            ((state.comandas || []).concat(state.pedidos || [])).forEach(function(p) {
+                if (!p || new Date(p.timestamp) < hoje) return;
+                var chave = String(p.id != null ? p.id : (p.numero + '|' + p.timestamp));
+                if (vistos[chave]) return; vistos[chave] = 1; lista.push(p);
+            });
+            return lista;
+        }
+        function atualizarInicioAtendentePDV() {
+            var painel = document.getElementById('inicioAtendentePDV');
+            if (!painel) return;
+            try {
+                var hoje = inicioHojeListaPDV();
+                var valor = hoje.reduce(function(s,p){ return s + (Number(p.total) || 0); }, 0);
+                var abertas = (state.comandas || []).length;
+                var pendentes = (state.comandas || []).filter(function(c){ return !c.printed; }).length;
+                var entregas = 0;
+                try { entregas = entregasMotoboy().length; } catch (e) {}
+                var agenda = 0;
+                try { agenda = contarBadgeAgendaPDV(); } catch (e) {}
+                var set = function(id, txt){ var el = document.getElementById(id); if (el) el.textContent = txt; };
+                set('inicioHojeQtd', String(hoje.length));
+                set('inicioHojeValor', formatMoney(valor));
+                set('inicioAbertas', String(abertas));
+                set('inicioPendentes', String(pendentes));
+                set('inicioComandasSub', abertas ? abertas + ' aberta(s) agora' : 'Nenhuma aberta');
+                set('inicioMotoboySub', entregas ? entregas + ' entrega(s) agora' : 'Nenhuma entrega agora');
+                set('inicioAgendaSub', agenda ? agenda + ' aguardando comprovante' : 'Agendamentos e eventos');
+                var agora = new Date();
+                set('inicioDataHora', agora.toLocaleDateString('pt-BR', {weekday:'long', day:'2-digit', month:'2-digit', year:'numeric'}) + ' · ' + agora.toLocaleTimeString('pt-BR'));
+            } catch (e) {}
+        }
+        function inicioIrParaCardPDV(idCard) {
+            showSection('dashboard');
+            var card = document.getElementById(idCard);
+            if (card) {
+                card.classList.add('expanded');
+                setTimeout(function(){ card.scrollIntoView({behavior:'smooth', block:'start'}); }, 60);
+            }
+        }
+        function inicioNovoPedidoPDV() {
+            if (state.pedidoEmAndamento && state.pedidoEmAndamento.ativo) {
+                showSection('dashboard');
+                var atual = document.getElementById('pedidoEmAndamento');
+                if (atual) setTimeout(function(){ atual.scrollIntoView({behavior:'smooth', block:'start'}); }, 60);
+                return;
+            }
+            inicioIrParaCardPDV('card-pizzas');
+        }
+        function inicioVerComandasPDV() { inicioIrParaCardPDV('card-comanda'); }
+        function inicioVerMotoboyPDV() {
+            inicioIrParaCardPDV('card-comanda');
+            var n = 0; try { n = entregasMotoboy().length; } catch (e) {}
+            try { showToast(n ? '🛵 ' + n + ' entrega(s) nas comandas abaixo' : '🛵 Nenhuma entrega agora'); } catch (e) {}
+        }
+        function inicioBuscarPDV(termo) {
+            var caixa = document.getElementById('inicioBuscaResultados');
+            if (!caixa) return;
+            var q = String(termo || '').trim().toLowerCase();
+            if (q.length < 2) { caixa.style.display = 'none'; caixa.innerHTML = ''; return; }
+            var digitos = q.replace(/\D/g, '');
+            var achados = ((state.comandas || []).concat(state.pedidos || [])).filter(function(p) {
+                if (!p) return false;
+                var texto = [p.numero, p.nome, p.cliente, p.telefone, p.conteudo].join(' ').toLowerCase();
+                if (texto.indexOf(q) >= 0) return true;
+                return digitos.length >= 3 && texto.replace(/\D/g, '').indexOf(digitos) >= 0;
+            }).slice(0, 8);
+            caixa.style.display = 'block';
+            if (!achados.length) { caixa.innerHTML = '<button type="button">Nenhuma comanda encontrada</button>'; return; }
+            caixa.innerHTML = achados.map(function(p) {
+                var aberta = (state.comandas || []).some(function(c){ return String(c.id) === String(p.id); });
+                var rotulo = '#' + String(p.numero || '').padStart(3, '0') + ' · ' + formatMoney(p.total || 0) + (aberta ? ' · aberta' : ' · histórico');
+                return '<button type="button" onclick="inicioAbrirBuscaPDV(\'' + String(p.id).replace(/'/g, '') + '\')">' + escapeHtml(rotulo) + '</button>';
+            }).join('');
+        }
+        function inicioAbrirBuscaPDV(id) {
+            var aberta = (state.comandas || []).some(function(c){ return String(c.id) === String(id); });
+            if (!aberta) { showSection('pedidos'); return; }
+            inicioVerComandasPDV();
+            setTimeout(function() {
+                var el = document.querySelector('.comanda-item[data-id="' + id + '"]');
+                if (el) {
+                    el.scrollIntoView({behavior:'smooth', block:'center'});
+                    el.style.outline = '3px solid #f5b041';
+                    setTimeout(function(){ el.style.outline = ''; }, 2500);
+                }
+            }, 350);
+        }
+        setInterval(function(){ try { atualizarInicioAtendentePDV(); } catch (e) {} }, 1000);
+
         function showSection(section) {
             document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -22644,6 +22764,32 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
        do site do cliente fica escondida e motoboy nunca vê o voz. */
     #vozBotaoFlutuante { display: none !important; }
     body.papel-motoboy #vozOverlay, body.papel-motoboy #btnVozPDV { display: none !important; }
+
+    /* INÍCIO DO ATENDENTE: resumo + ações grandes no topo do dashboard */
+    body.papel-motoboy #inicioAtendentePDV { display:none !important; }
+    #inicioAtendentePDV { background:var(--surface); border:1px solid var(--surface-light); border-radius:16px; padding:14px; margin:0 0 14px; }
+    #inicioAtendentePDV .ia-titulo { font-size:18px; font-weight:800; margin:0 0 4px; }
+    #inicioAtendentePDV .ia-sub { font-size:12px; color:var(--text-muted); margin:0 0 12px; }
+    #inicioAtendentePDV .ia-datahora { font-size:20px; font-weight:800; color:#f5b041; margin:2px 0 12px; line-height:1.25; }
+    #inicioAtendentePDV .ia-resumo { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
+    #inicioAtendentePDV .ia-caixa { background:var(--surface-light); border-radius:12px; padding:10px 6px; text-align:center; min-width:0; }
+    #inicioAtendentePDV .ia-num { font-size:20px; font-weight:800; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #inicioAtendentePDV .ia-rot { font-size:10px; color:var(--text-muted); font-weight:700; margin-top:3px; }
+    #inicioAtendentePDV .ia-acoes { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    #inicioAtendentePDV .ia-btn { border:none; border-radius:14px; padding:16px 10px; font-size:16px; font-weight:800; cursor:pointer; color:#fff; background:#444; min-height:64px; }
+    #inicioAtendentePDV .ia-btn small { display:block; font-size:11px; font-weight:600; opacity:.9; margin-top:3px; }
+    #inicioAtendentePDV .ia-btn:active { transform:scale(.99); }
+    #inicioAtendentePDV .ia-novo { grid-column:1/-1; background:#27AE60; font-size:19px; min-height:72px; }
+    #inicioAtendentePDV .ia-comandas { background:#2E5A88; }
+    #inicioAtendentePDV .ia-agenda { background:#7a4d00; }
+    #inicioAtendentePDV .ia-motoboy { background:#6C3483; }
+    #inicioAtendentePDV .ia-importar { background:#128C7E; }
+    #inicioAtendentePDV .ia-busca { display:flex; gap:8px; margin-top:12px; }
+    #inicioAtendentePDV .ia-busca input { flex:1; min-width:0; border-radius:12px; border:1px solid var(--surface-light); background:var(--surface-light); color:inherit; padding:14px; font-size:16px; }
+    #inicioAtendentePDV .ia-busca button { border:none; border-radius:12px; padding:0 16px; font-weight:800; cursor:pointer; background:var(--accent,#e67e22); color:#fff; }
+    #inicioBuscaResultados { margin-top:8px; display:none; }
+    #inicioBuscaResultados button { display:block; width:100%; text-align:left; border:none; border-radius:10px; padding:12px; margin-top:6px; background:var(--surface-light); color:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+    @media (max-width:420px){ #inicioAtendentePDV .ia-resumo{grid-template-columns:repeat(2,1fr);} #inicioAtendentePDV .ia-num{font-size:18px;} }
     #btnVozPDV { width: 100%; border: none; border-radius: 14px; padding: 18px 16px; margin: 0 0 14px;
         background: linear-gradient(135deg, #FF6B35, #E85A04); color: #fff; font-size: 20px; font-weight: 900;
         cursor: pointer; box-shadow: 0 8px 24px rgba(232,90,4,.45); touch-action: manipulation; }
