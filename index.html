@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<!-- VERSAO: 2026-12-15n-cronometros-config -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -72,15 +73,66 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 <meta name="theme-color" content="#FF6B35">
 <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Perfect%20Pizzaria%202027%22%2C%22short_name%22%3A%22Perfect%202027%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23FF6B35%22%2C%22theme_color%22%3A%22%23FF6B35%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fjpeg%3Bbase64%2C%2F9j%2F4AAQSkZJRgABAQAAAQABAAD%2F2wBDAAkGBwgHBgkIBwgKCgkLDRYPDQwMDRsUFRAWIB0iIiAdHx8kKDQsJCYxJx8fLT0tMTU3Ojo6Iys%2FRD84QzQ5Ojf%2F2wBDAQoKCg0MDRoPDxo3JR8lNzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzc3Nzf%2FwgARCADAAMADASIAAhEBAxEB%2F8QAGgAAAgMBAQAAAAAAAAAAAAAAAwQBAgUABv%2FEABgBAAMBAQAAAAAAAAAAAAAAAAECAwAE%2F9oADAMBAAIQAxAAAAHxcTVWno7Ce6%2BMEl%2BdFCaUypnnYGGGBy%2B2XTVq65cPhIUHoLtNWL1okdPYdExt3dbazRGp2IFbpUt0RiTonNFZ44VSDZH3cw8iRTWDlxBPCsicGFScR0Msvrvo3LClKmgZBS0vSLKMaOXgwq2LaEtZPFZwdlVktKpGFHKk5arql5AnnKScymVA17DuGMSLT7ddjBdUHBmQ%2FPrtee4prel8PqpZQDagvqdm7qyzNFJhFyVdTN6JA1M7RZcnol0sUTiXi3Gn1hHqaax872sud12jSyc8bZxdHRj0eebeQuu7lew8g3HXH18tiBwFqzQnpdLa9Nbn7ARWs76VBmSAQuJl7GyzsW0tCq5cbKxGugptxtku54erlOg0AzWMrouuYwLcD8y1kc3SU0MCYjjzw1yqkcXcySZbtZ%2FMH6VvKqbF852cyHgvIgWEqwW1sbYZc71HmNOVpTWlsxIWSoEvW5xXE55d5ig3YCuZ9bJA38YMNpRoCeDTDVyNbGKCfzyUTQYtWHQgStmnWprZgb%2BKbOc4Cg9B0MbMCFlTsK5RdoXbNUlpCklMWkK1JdGn8Z9Gm5gSoaB12MEVCSjnis0vUniVnA3U5HuuU%2BBUToOsR0OlOnmWJ7tn2sdhGgWsEHM4o3SO6SsTHbWmtw%2Fc8wjjgAA3VmrLWLVZJ6Y2iJ7Du6dodSnHX7IhTpgVY2lhYO2nOTwLylZOnonGOmuE0tVl%2F8QAKRAAAgIBAwMDBQEBAQAAAAAAAgMAAQQREhMQISIUIDAFIyQxM0EyQP%2FaAAgBAQABBQL31UqulVrKWyWpkutPZpNJp8dVFY7GTiQE5wGerdPUNuc7Z6t05wKceOcZjsXNJthDL%2BFKiaVUlEY42e3X2JYa59p0Ysgsql1NPfjo5Ix3j1rW5pPCahPGXXQL6LZ4vVtq6ljLr24yeSOdv6azXprDWYjjIBsy8UccUIt5uxXIqV%2B5UE9kcqhl1CqX1SonMyGjp1HtEYpOrJxrRP7%2FAEzGVzP%2BoN5MjFx7yDzMmmTHQTzeq0NA90qHEMqo0LWRy%2Btfj4uvUa6YDqq826SjBeCixcisY35YtBGUisfhF2QkBCns5WxJcgn%2Bqn9UH1xVcz8pvK3pXsfk8qdb66SisZitukljnVXV1AKxLI2Xjfq1lsPLXxt6K%2B3h%2FvqMrrVWd0q7nHUVjLOrxgq%2FQawa4K5OYXY1wx0tPmP1BG2f477mLfTL8FdbrQZsi1Buv08tbIQ9047N20DZ6i6hKYyEo10vIFouRcWXC1ZBloutsR5S5Xe%2FqN%2Fk9KgL3ytipyid2WKFcdbKyLG3kBxbyWsHhd5Z1RGRaKyCKiq9qGcyTRMbJLEdm7bdjdso60JHd2Z3yemMjWmL3wQYNkO2A8Cgv1KjAJtLbp3WorlCrRyKXYYu6FkCuU%2FY2r5heEWzwX%2FfJ7PR2dl1%2BRpEqtjG6AWOorNjL3hW5OKxRExFgZabmHwhb7ASyh2AmnW5XkimAzdTjYBDeG25kGGtl3T3dkd312vPr8mYCyJYJLVm6zM2iLMnjHnUmG0BZ6mil5IWI%2BnqNMDiP%2BwUwXMsDYbhu2Fy1%2FM%2FHQq3TCr793qUyfNUwb48RuT5k8pTSsWtqwFDSXp7dbmpTY3j3lKZcENwb601GI8F9E%2FcxIovxLuaQS2Dio5JuXqrHvJjk2o9LneaXADcTMU00DBy4xdrP%2FaqEMH9vvZiX0xGcTnK4mq7Yo1NJdTvVCNkT7StWAO%2FJyRAsagxwxsCgIzYYZOSkryTG1nkON0qBcKJXbG5bOV3Ub58b9YYfrpUsdLbkmxeK0VI%2BpFfITSTg4JbcnMVpYZrAX3ItJdQen8Mf2JbaWZAVdD00lVLuXNs7zU7rvKldb6ICrj225ntxn8dtVsubpvlnN03zdN0166zdNYlNsvIdR%2FBj5HHGq8Sv4NZrNZrEI1F799fClxpL7GRGY5rhV7xqLxzZNqMeNcbi%2BROS1VcuMyemA5eC%2BpeM2pWM25WC%2B56YAnJjLjclra%2F8NFYysh1T1DrlkRfH%2F%2FEACQRAAICAgICAgIDAAAAAAAAAAABAhESIQMQIDETQTJCIlFh%2F9oACAEDAQE%2FAe1ES8KHErtEV3jIwY010xxK6iJkVYsVou0frsX47HFe10xldIgqJRp2T5l9HzfVGWa0eiUN2h%2BHFH7FpHKstMXDxpHxwXpEajuKFsax2Xvp%2BuuKNIpEo72Yp6EvouNHyJLZFnNCnfSIxTZJ1pGGGxf6ySi1pnGq9slD%2BhcaWh%2FxOSWXUWcf5Dm29GUjBMfFJehccyPG17ZTLHJjEQLosys%2FY%2BmXSslPIWh9xkV1aLE%2FBvwUq6a6sVm%2Bn5ZGjRl4%2FwD%2FxAAjEQACAQQCAgMBAQAAAAAAAAAAAQIQERIhMUEgIgMTUUIy%2F9oACAECAQE%2FAauRkbNiZkKXjKVbFqMixSE6SfRYt4yRYREbsJUdMTEkhNPglqiY%2FwAo6Z4n2Nn2O%2FI3L%2BxrHcRTzRFaFo%2Fqk57NGxPdxqJF9HfqSTg7kZZI7OycrITyHJ6RtvSPbtDSb4G98l3yf7jZ8nx2jo7JHyq8RQSMY8imZFxtCY7CSIjH%2BUvTuvA9iFSS7QzZizddi0RXfg4ia8HYui3k1cx%2FD2PYx%2FS3h%2F%2FEADgQAAECBAIHBgQFBQEAAAAAAAEAAgMREiExURAgIjJBYXETMDNSgZEjQmJykqGisdEEQGPB4RT%2F2gAIAQEABj8C7qy3Hey3Heyv%2FZTa22ZwW3ELzkz%2BV8OCwczdWfLpZeI%2F3XiP91d8%2Bt18SBDPTZWxEMM5Pw91Nw2fMLjvaWCa4RX%2FAKR%2FK2j6dzsGSvKE%2FwDSVJw7ovcaYbcXLs4Qoh5Z9dSyu72XH3WH6lx91jqUPFTP2VTTUw4HuC55phN3nINaKWN3W5al9DXPBAdgnVxWw5Z8Uwh9VXJUNpBlO6m8WzBV9F9GbTi1BzLsdgdYMbiUIULw2Yc%2BepNVkhkMfMUDOpjsHL6oJTWcOPRGWDdkKWDBvFCFC8Jv5qlvqckWEgqTj0OSkcdBY%2Fcdjy5otOr%2FAJIw9m6kzhoMGJ4cT903%2BlFR4zKe2LuOCc6mqYkLyVIhQ2XnMLsXsdLiWnFUf0xJbm5NbBc2gHbM7zTn5nRL5mi3MaZfPD%2FbUa07uLuiLs9SWWljXt2m%2FNnq8VFYxt3%2FADZKaupg3UOK0SnipHFByIG7iOmmI%2FjENA6cdSepYE%2Biwkt78lvkuywUpEHKoKYPtJCkEjG4QoInzRvNbKo%2BqaEZuGDtDXcWGk9NMGHkyfqdbaQa65du3RYOHlUoW003spPaZ4YoONgL2N06K8Sa3NOuA2Wze6EUCZ5mS7SYnxkjPFT4IOxzCcGmbXItOIUWH5mftoknjIy%2FLUm80tmvhs9XXKpMMfc2yGO0PVOlHJZPdaEGyaGZSU6SHDFUqUWHfgcUKGgDzSxWJnzKlXPkq2Xyl%2ByM97LRORkd5uarZuvEwUzmZIjJQx9QUT7zprdYczJVNlIWk04Lw3HqFN9p3kE1rmMp6YIsbhkGrAVm8iFVDbU1ys0j0U2QzPPBCG97TbNeM0fch8QEZtQYIZlmq7c9ExNdm7OYTD9QUQfUVD%2B4KJ9x0BoWzuiwIQiFluAPFHtXv%2B0BGJHrkPdUshXPElTYA4eUG6JixJT8rf8Aab2UhMby8cuKaXhxJFwCjQ9o4GYuhSBEpxaSjEIoEt3NUOh%2BxKlSOUlQUZGZ0M%2B4KJ9xU085mehxb0Upg%2BYZo1F1WSZTb%2FabK5OKla%2FlCqaSeS%2BKOgBRaQKfKpyv7rZPup2Hqg6ttlvXCxnSmyxThV6q2Ghk%2BBmiczogxM2SPponmUaTfNTLiSnHyoBh68lWNbFYrtPlGmui3VZI0zKixMm6Xs4wzWOnHQR5XaXiU6hJF77Q24oRe1HZtFmhRIkwwTsqXiRWK%2F6sUGtuShENLgDcJ0KIA0ncki12I1WN4xDV6aQ47uDuiLclGP1DUImZFBrcSv8AzOqs2ds1N16RxXbdmGOq4cVDiRWONWRUQFgNptmmRIsMMOQyQax2zFvymi04tKbVKwlqBo4olu6LN6an%2BSEL82oj6r6sxiqIgBkd7iozqh2nAJl9mmag0y2rXTOdkXujBxnZs%2BCDJNMsCeCJdidWr54tm8m6oe3ghEhE9k%2Fhly7kAkyHcF8S0Nu9%2FCLz7Zaxa8VQnbwQINTHbrs%2B%2FwAmjedkgyHaE3AZ8%2B4oeKoRxau0hGuHnl173tIhoh%2Bb%2BFRDFMIYDPr3VUMy%2FwBq0oMTI7p%2FhbbZdzJjZralFf5Ru%2F8AVN56DLvZB02%2BV1wtuG6Gc2XHsvhRobuRNJXhuPS68N%2F4SvDf%2BErw3DrZfFjQ2%2BtRWwx0U%2FVYKkmTfK2w%2FsrEjorRX%2FiV4r%2FxK5J6nu%2F%2FxAAoEAEAAgEDAgUFAQEAAAAAAAABABEhMUFRYXEQgZGhsSDB0eHw8TD%2F2gAIAQEAAT8h%2BoPECJoL2itH88BqfnjaCdyPhXhZf%2BQPAJ7riHnDycmj1T7vnFMIeCRuvWwPT1MAwh4JD6%2Bbr2npyN%2BhBcnYtnnCXwA%2BsgS2tb8Hee5tkfzoaaA7Eu%2FG%2FAsYWOJll5Gz3IbTkH8EwvO3D4%2Bwng%2BJEG57%2BDlhff11r7eNzY1hxjsuNNb9weCUtPYZw%2BqNjnwqzKexO%2FZKT%2BCR6%2F8ADK%2Frx%2BwdZf0BD%2Fc9YPg6IFZlbg0mXD18XAVhm37prB7h%2Fay7nQGb6usgl%2F4hoVvC9BSbMMdommbeWC%2FtD1mHwh4948dA5hOrznu%2FtBly5gtvG2rDR8pXx0hHuew%2Fx9piLJvsawDo2z3951iPCfmVQrR7ftNCpqmgj5QLs3IVKlYT5dIUUKGpNMYy%2FWI2yd%2BTn6anFYef2xs3BlztCZcsoZcVO37fiYtV6ctwRhUrtF5%2FxZzkgwZnnHgfEMHM%2BacwuaS%2BDmWtm1iHP9tO48dtvaaZJ3nPidyZQcxLthZ1%2FXwPgeAjJwMsXTzQcGx6eBNU4Gnyh4OWPLzCulhK6e0rp7fuMNDeG5hJgO1Z1wz7zKgm%2B1TSXntCVINj1lJSxBAVChqRSdtTkgahZeqMqG7x8iQtl58CHKtAmnwutZl%2FcFosjg1s0iXyl55HD65uXlpd%2FU0hU2zufiCawWwKxFcpzw6RToutBLS11tGnsB6mmXjZeps%2BD9gYyQeHnd92%2Fg8SYTmiEK7r4Nu8T6RA7xsvlduO81W6a%2Feo92dAQUwVSChZAIOYwYbUWmW0XRTNYfbpMymr%2BNusBu8MtU8kChCbtfzKrAxG3EpmPnE75QQUcmpcTQj5A%2BgdOWqtegRI6pnRPxLXAcimTdxj1L9pokcsxeL%2B8LBWAK%2FWZFlSKq%2B1azc8dLW9c74mbrvX7l94BqLtuMH9yZRNSVZ%2BGG0RctR1E%2Fw8hbFY15lfJi4H5jUwmJvH0%2FuhJ1oJB1T5o7P83KlQMCOrkdCMw6%2FAOJeXa6JEwDceX8SpdpKv7oYrAqlR0jWqFMyujtKEg92F%2B0WeRpdHeYp6wju1Job5gDaaG0PKFrbs377MocVu2r5bzCCjgBiXlXUpaaaRbJYWeHf1ir%2BVc7E%2BaO1x80rL%2B78GBS3K7HMYNhqtfuAbX%2BWhau7YPb%2FIhLYVhG0Voqzax1iNjcUJNwrBLqOOiZazYG99BmOtalJ8zYQmgEz0mCqvxOymFeMlwFYrXb0VNX1aVK7ywAOLCRHS6ww7BhuEC7Jo%2B%2FyR2%2F6uOjg3KCaAfMHwBUtYLdvgNUbz8A0h3gfsUtW91yqAfRzWdY3DXfg%2BJ7EIvzl6xa4CcbERiBhA6GNnV10D%2BJhmphmdaazYCu2qFlxy5cQFmm78Qqj5ciWyfolPTNTp72E68jBn%2Byh14CZxYr%2Fdog6ZbmLQk5g4spevWKatMK%2FjFVybF5YvWASjpKnn7xDd6wpypk0Dcd%2B0pbuC29GUtzdMi8ay2mzvCrIXariGx3w7uItQjtvkDEVTUREu6ciXEVCGEoE7ptDwerO%2FSHY%2BE32%2B06wBaW7R5vnDHatKgdNHM2qIPJyhsO8ETC1s6QI6gVFpKYZMvcOzTwEHLVg5WsZPNsPJs%2Bk%2FgGkvPGCQDUBwwmLaicbAd%2FVFJKWbuhKcwQ0UviPs8Hz4%2FDwDdZ%2FyD0ANVcPzKkj1t7n91iWVUsYqjbMDWYeBomqsqvjl9IPDO6PAhC5qXsHyg9SavKYQuZWIBiE6DIkHsrCkFwEVvf2faJK7gF4u9YpHAql4zOmvliYqnISCRpZLYVyVLXmUlUVMuyLfsvkHz%2BgZq37HROJqkwcnKKAXHCVeEB8CDSXKtAXBGBKrKgQ4jhh%2B%2Fa54HVmCm8A0Gx9Rekxep1j6zAND%2BekGNPp1SUjaDCiV8VGqZqaH89JUN1tquXWP1sX09OpwynOu3XoG0Qlsb8bly5eDloJaImIuq36DdlD52K55Pgx%2BvJS0TUHCQ33%2BCmGaTguj2ZS6SvpqWukRsc627u03HluHdjMJWAwDoeD%2FAM%2Bqsl7EPOyPcR%2FnwNGZgBzX4M1IJaEn9cTMJOa%2FJntOPYE9eD4pKQeO%2Bsf%2BfvWKmhPzR1T80%2BYw%2FwCTP%2F%2FaAAwDAQACAAMAAAAQEX5bzkwoMFIy7TY%2F3OoxsyF0E%2FXOalxE4H4cmgqeObIktVCBSOaU6lvdSUJuV9PSZBEIF8saDFzfT%2BHt5IvwEdfPfRSu06JFMlbAw9o%2FnILFeb7E%2BjLkQjBBMsxvL6vVyME1Abb4lKq3pAnd%2F8QAIhEBAQEBAAMAAgEFAAAAAAAAAQARIRAxQVFh8CBxgZGh%2F9oACAEDAQE%2FEG2DfFhZZJO%2FEzJh3wgHgb5a%2BpjpGMPA48D6%2BBHhNMPbS77I03G9VRO9hhGNcl%2BFtchGH8YB%2Bftrc7sca4g5L%2FH24M9ZbQ6ksw2Pdo%2FpepMhMJbvv8rIOD%2Fe1exPGf8ALoHqXoZ727gMvT7GBnu119%2BoGzY18%2FnIFdsTX%2BoU56heDyHLMMIOkLRYh31TQyWXWWR6B9wRqQhPUkeFs5A4ZZNDFsHbudEj0N%2BRo3zXYe49L8CfyeOw10%2FnIc%2FOwzbVGRrCAEnpGYyew2HGAlzfF%2BrL%2BZNYyb5S2eG4ZF6SWsLxBB5Kf6BT1fvK%2FkZ%2BX6W74Zv%2FxAAiEQEBAQEBAAIBBQEBAAAAAAABABEhMRBBUWFxkaHwscH%2F2gAIAQIBAT8QLJciPZ14SwZj6Wfq3h34JumFn22PwMfUHIu3XH4dPhPHs%2FW4lthfu382hsak7koBrctfWSUGsfnJbE7eolsM4zu6WxpLU%2BDzkutlYGsI4zp%2FzbyLk2O5Bie2pvYjx%2B1sfH9wp92c%2BHnsRwz%2FANu5%2FMJiP6gHI%2Fezzg2TkFXDKzMUGRgfxA5wH%2B7NnTP4jXX%2B%2FaTW%2BDko8dT9TI7yAQ9xzGbI%2FMUCWDx5IdYDZtWZA8SyOSiO6xExmpr3T%2FsuvwzUnZ3GxelorhJOEMMJJf1Jb0%2BBAD2N%2FErJFjt01Zb8bunsDj7CXLCEfI9unWIj5AY3PqAfZJ%2BRdeoBw%2BCL%2F8QAJxABAAICAQMEAwEBAQEAAAAAAQARITFBUWFxEIGRobHR8MHx4SD%2F2gAIAQEAAT8QY%2Bl%2Bm47Xo0QUZjVK9lwW%2FGfogd%2Bc%2FRMV7KelI3iniP0jET1qMfQgX6eqP0B2%2FmILZ3f9E7QwqXQv34hz0Ad9EVWyWVEyG7GO%2ByYq42fycIht%2Fr9CPeHbt%2FgBLSY9SriUsqVCMfQekO2XwHquCDaHvY9uV9QE%2FrQZgisluEKlCIhRx2Uj2jqEdOfrGainznc%2F5i5e5bHqPJMWpm9Oj1MIYbJ2Lz0OTpF2obvm%2BU%2FCUuVthKhLSUm00eWH9Bd%2BcH3AeD%2Fy4Yvqv97Thw9v8kp5uwqDCpCSmFLE3bub7j4mWY4DT0OItdSg1K4kWMCoKiXCz26y4InZGIOr1fMGHpsoBV0E4Q1wuCDmhodHghQxsNDjIe58wYO6Ata9WNV9wRF9MBQDZluEN8LKiFYwbzKWCoFudHU%2BJXQo6%2FpLpWlinEIVmEhSTFDV9Gh%2Fx6MsRyk2PPSEKK5kj6EmW%2FYl2CJalnW%2B8PwPQI0hUwaAbSX%2FALbWFbpzXXARk8sShaunfGTrDS0%2B61lsdPhuT6Y94xYdCxjY%2BR7EvJ%2FQkd2fGXiAnVh5VYDbmnHXcBnRhvKf8OYJjB0pqzh%2FszQcfRDq7uPEdsmk4gqblcM%2FAO5%2BJSEug1xCCHPoQ23aJy8HZf1EdbfRIsvuHeWvJwdIfeU6Wx7Gnm0P1Ar9A9xTt7zKhGtx2OoPiUIPbAUb09JkxSujvF06xAng1WuVSdBzgqV%2FApUms6oWr6W%2FcZYfOjNUwZ30KGLiLXTj01%2BggqN599oOZtHJ7%2B4drOIi89Pcme4eYjnDmBGDyundvxj3lCLV8Zle1%2BTD0BQBa4I0K%2Bt3hVSEKcOe0fcTeYqoK9i%2BqXjM%2BlImu75X7lf%2B0JihOlD%2B4Fciy7wGWJwaY1h7Ma6yjhC7CB7zIVl1lfyi3CBOhGBi6E6T2Yq5NJww1bv%2BQPiZhqeuyH69ocsJKwDqbBn%2BKIyu0sPT3oXvDQVy5YPmNCmiVzhUy614O%2FIjIU3kgCBQQ5fslPglezbZTsWzjipi9smQHcSPo1ykVjiWJ%2BqdouCkaovONQfJg9OnXxL02bOgH2VHyEhnH8CJvCbN39D1JkgRV%2BKh8h9EIekqxTa%2FMFGIwHuj%2BxweJnUZa3fqU17ylmI49GVzz3vvHAxL749wfCwHY1KmKdvaVijCasduP%2FZfKzaq935f1LXlJnVMKt3yPhgSQ1RJrDI6Sqj0qY3vowAta3yo5CUqsA95p7YrE6nsgEnxPDWk4R4hRKcXcxHbZqfep9LM0c7ZD3agaYB2%2FcehMkDcsxPI4MrqnvojwNFm8Lgt2z3hVdNNI4NtL5JTewQrLjJsrPRGqogWB7iGvyjzysz5edwkaf5nFeG9%2Bal41ZcrvkBt2mEjzjCvNNeLvtMWXR8r6GsZggcvI9MY6%2BZVA6r99T%2BPeZ0UZsnyPMRNQFNqwKlxWQOArtLjiOF1Dt4%2BJoLPZYz4b4h2%2BQ8f7EsP9I1Lk0H6RneV%2B5%2FnoIIWVhLOo89XiP8AgabEaXWeb8%2BYuw%2FYU46a63GXGAL2SzHLWZWYDaKFtbODcHqbj46q3LpjYwrcHw43G6YgKDjyprmBjc7S8ePPzOehKh7qYe6ppBhrht2JqJ1AwZwmbURRIFya6UsAnfPSLpUBcDq0Uj%2BYxOO0pcNkPUtN1xXHWagjanfcJtYxeIePyO8p7Yv1mBcD7SxdJ%2Bku7j81%2FwBhNJA4Mcy8EEMD4AHpflb1tmIACrabZ24JjTOhXdA0XXMAB3%2FeJcwyzrbs6aj%2FADCABWLvFd52382ayb8NxDN0FVcqHFKGcwy3D%2Fgv%2FHmbyIwph5%2Fcq9c0gsBu2MWRQ18RI0YXYU8QKVAD0AC4OOcyqKw55UjOkkFHge0Qo7E6usYZXk1HntKTMcrHV%2F4eUfp%2FIlfbL4NwvoiH7yGIrZugdZ5wZrPaYecfDgt9pqjB2ycq66r2mQBTMiso0IVctAqcGaPxFM0NioXvu7x4WwiT3FmHDPAAgQtKIr3WIuCYYHcuJWFu1g3jy%2BpjAAoM7vm%2B0IRRQxjWmtwJiRDqVV7wMbQo6PtvHDEI3hetqz7S1D2HIdCVErYTf%2FqVmTYYrGMLGp5N4Cy6to%2B7cuZhuaW8x9J6KcN981CqyvZK%2BPxKNLU0x9xkACos3T8srks4KuS%2B7UANmbVPUP6%2BJrS444PKTN%2BxK3s%2BYCNlXrAH4oTanxeWDMrFY27VjmaAvniM5be%2BX5i2WBpLZGe%2B4Vy%2BEql92G6TBfCJsin201I8wcuKHX%2FwGKRbGoHHYWY%2FQH5mNQWG5RBiFPQbsls8gyrhfs6%2FHMQ0k2SwVm1rwUxiXgwmrJr9hZnqkDEABtEdJNlPJjXdMIbaOyx%2BNY3tl3cSsjWJh17yuISMMMdyfZZ0lwHZ6PROzCsOIW9%2BYlqWUg5uYEm%2FD%2FNzFc2g65XjP9vaNFSj3f3qfE5tpPnCN7ShOlKChLmDVnNSgzR9VhdXRjDMnuc9NRlzLexyefqA8NYb4t7gv2ZtEGBbfCw0QST4qdPuMHAVTmveo3E8EQMkNvJFrB1pI7H7hoeoz1r%2FAFQsNqAZwH23R%2FwtMNJHTYT537x9DxASuAufzj%2BpSJqh6GGnxFg2Mx8bmthSPmBYYnV0%2FwDeYIFytsYTrm0XLsZyxD5VUSoeVZx7yiXtV9mPsIu02dkVOcV0qNihbgfOYuVDuTtmCp0Xp7jG2HZU0uf%2BGO0YwmCVQLZ3La7JOUA1p33D8QACKgMZbuDp9NcMNR2HYAWvhOI9LlRmCAAYmSD6S5KE5H9B2hjnYQ6OwRYsIMuMuwAc9HSEAED%2BcA5ilnVRAbgOmGe55S5zCuCoSRpc7kRKplgHWq%2FMevRBP3oAdVfXoZcqBKgS1x7ZpXXgeYjVS%2FKd9RCnDFY4FlstLQZAPVFGFehEZ04d3%2F6rRATm3bfUX%2FCPqMqV6HpcghbPhAkYF22%2BT5l21Mij1HhMMdhR5jSV61C0WoS9pcRHg%2BhFJp3ePz%2BBiEMMoOycBFijEiSokZUPS5TM3IPu17QSme%2F0M9oNbDpH4GFdjAYL15r9EWrxEBXYQGBl1e3%2FAIH7iSjun%2F2n3lZR1SfY37y5cuPpXof%2FAIPSvS4t7i1v938ILQ3b98Pobv8Avilv9U%2FKBWioep6M1F9H%2F9k%3D%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fjpeg%22%2C%22purpose%22%3A%22any%22%7D%5D%7D">
 <!-- /ICONE-ATALHO -->
-    <meta name="description" content="A melhor pizzaria de Brasília! Massa artesanal, ingredientes selecionados e entrega rápida. Peça já pelo WhatsApp.">
-    <meta name="keywords" content="pizza, pizzaria, delivery, brasília, comida italiana">
+    <!-- SEO-GOOGLE 2026-12-15: aparecer na busca por pizza no Recanto das Emas -->
+    <meta name="description" content="Perfect Pizzaria — pizzaria delivery no Recanto das Emas, Brasília/DF. Peça pizza pelo cardápio digital: Pizza Grande 3 Sabores em promoção, delivery ou retirada. Av. Potiguar Q205 Conj. 3 Lote 8. WhatsApp (61) 99996-9637.">
+    <meta name="keywords" content="pizzaria, Perfect Pizzaria, Pizzaria Recanto das Emas, Pizzaria DF, Pizzaria Brasília, pizza delivery Recanto das Emas, pedir pizza Recanto das Emas, pizza perto de mim Recanto das Emas, pizzaria delivery Brasília DF, pizza grande promoção Recanto das Emas, cardápio pizza Recanto das Emas, pizza Riacho Fundo, pizza Samambaia, pizza grande 3 sabores">
     <meta name="author" content="Perfect Pizzaria">
-    
+    <meta name="robots" content="noindex, follow">
+    <meta name="geo.region" content="BR-DF">
+    <meta name="geo.placename" content="Recanto das Emas, Brasília">
+    <link rel="canonical" href="https://brendoteco.github.io/PerfectPizzaria2027/">
+    <link rel="alternate" hreflang="pt-BR" href="https://brendoteco.github.io/PerfectPizzaria2027/">
+    <link rel="alternate" hreflang="x-default" href="https://brendoteco.github.io/PerfectPizzaria2027/">
+
     <!-- Open Graph -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="Perfect Pizzaria - Cardápio Digital">
-    <meta property="og:description" content="A melhor pizza da cidade! Peça agora pelo nosso cardápio digital.">
+    <meta property="og:site_name" content="Perfect Pizzaria">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:url" content="https://brendoteco.github.io/PerfectPizzaria2027/">
+    <meta property="og:title" content="Perfect Pizzaria - Pizzaria Recanto das Emas | Pizza Delivery">
+    <meta property="og:description" content="Peça pelo cardápio digital: Pizza Grande 3 Sabores, delivery e retirada no Recanto das Emas. Av. Potiguar Q205 Conj. 3 Lote 8. WhatsApp (61) 99996-9637.">
     <meta property="og:image" content="https://brendoteco.github.io/PerfectPizzaria2027/imagens/foto-todas.jpg">
+    <meta property="og:image:alt" content="Pizzas da Perfect Pizzaria, no Recanto das Emas">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Perfect Pizzaria - Pizzaria Recanto das Emas | Pizza Delivery">
+    <meta name="twitter:description" content="Cardápio digital da Perfect Pizzaria: Grande 3 Sabores, delivery e retirada no Recanto das Emas. WhatsApp (61) 99996-9637.">
+    <meta name="twitter:image" content="https://brendoteco.github.io/PerfectPizzaria2027/imagens/foto-todas.jpg">
+    <meta name="twitter:image:alt" content="Pizzas da Perfect Pizzaria, no Recanto das Emas">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": ["Restaurant", "Pizzeria"],
+      "name": "Perfect Pizzaria",
+      "alternateName": ["Pizzaria Recanto das Emas", "Pizza Perfect"],
+      "keywords": "pizzaria, Perfect Pizzaria, Pizzaria Recanto das Emas, Pizzaria DF, Pizzaria Brasília, pizza delivery Recanto das Emas, pedir pizza Recanto das Emas, pizzaria delivery Brasília DF, pizza grande promoção Recanto das Emas, cardápio pizza Recanto das Emas, pizza Riacho Fundo, pizza Samambaia",
+      "url": "https://brendoteco.github.io/PerfectPizzaria2027/",
+      "image": "https://brendoteco.github.io/PerfectPizzaria2027/imagens/foto-todas.jpg",
+      "logo": "https://brendoteco.github.io/PerfectPizzaria2027/imagens/foto-todas.jpg",
+      "description": "Perfect Pizzaria: pizzaria delivery no Recanto das Emas, Brasília/DF. Cardápio digital para pedir pizza com entrega ou retirada, incluindo a Pizza Grande 3 Sabores em promoção.",
+      "telephone": "+55-61-99996-9637",
+      "servesCuisine": ["Pizza"],
+      "priceRange": "$$",
+      "currenciesAccepted": "BRL",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Avenida Potiguar, Quadra 205, Conjunto 3, Lote 8",
+        "addressLocality": "Recanto das Emas",
+        "addressRegion": "DF",
+        "addressCountry": "BR"
+      },
+      "areaServed": [
+        { "@type": "Place", "name": "Recanto das Emas, Brasília, DF" },
+        { "@type": "Place", "name": "Riacho Fundo, Brasília, DF" },
+        { "@type": "Place", "name": "Samambaia, Brasília, DF" }
+      ],
+      "hasMenu": "https://brendoteco.github.io/PerfectPizzaria2027/",
+      "acceptsReservations": false,
+      "potentialAction": {
+        "@type": "OrderAction",
+        "target": "https://brendoteco.github.io/PerfectPizzaria2027/"
+      }
+    }
+    </script>
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -7409,9 +7461,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 <a href="#" id="cronoLinkMaps" target="_blank" rel="noopener noreferrer" class="crono-btn crono-btn-maps">
                     <i class="fab fa-google"></i> 1. Avaliar no Google Maps
                 </a>
-                <a href="#" id="cronoLinkWhats" target="_blank" rel="noopener noreferrer" class="crono-btn crono-btn-whatsapp">
-                    <i class="fab fa-whatsapp"></i> 2. Pedir código ao atendente
-                </a>
+                <div class="crono-codigo-wrap">
+                    <input type="text" id="cronoNomeEstrelas" class="crono-input-codigo" style="text-transform:none;letter-spacing:0;" placeholder="Seu nome" maxlength="60" autocomplete="name">
+                    <input type="tel" id="cronoTelefoneEstrelas" class="crono-input-codigo" style="text-transform:none;letter-spacing:0;" placeholder="Seu WhatsApp (61) 99999-9999" maxlength="20" autocomplete="tel" inputmode="tel">
+                    <button type="button" id="cronoBtnPedirEstrelas" class="crono-btn crono-btn-whatsapp" onclick="pedirCodigoEstrelas()">
+                        <i class="fab fa-whatsapp"></i> 2. Pedir código ao atendente
+                    </button>
+                    <p class="crono-nota" id="cronoEstrelasStatus" style="display:none;"></p>
+                </div>
                 <div class="crono-codigo-wrap">
                     <input type="text" id="cronoInputCodigo" class="crono-input-codigo" placeholder="Digite o código aqui" maxlength="20" autocomplete="off">
                     <button class="crono-btn crono-btn-confirmar" onclick="cronoConfirmarCodigo()">
@@ -7419,7 +7476,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     </button>
                     <p class="crono-nota" id="cronoCodigoErro" style="display:none; color: var(--danger);">Código inválido. Confira com o atendente e tente de novo.</p>
                 </div>
-                <p class="crono-nota">O atendente confirma sua avaliação de 5 estrelas no mapa e te passa o código pelo WhatsApp. 🙏</p>
+                <p class="crono-nota">O atendente confirma sua avaliação de 5 estrelas no mapa e te passa o código no seu WhatsApp. 🙏</p>
             </div>
 
             <!-- Estado: sem chances (já usou o bônus da avaliação), pode liberar postando no Instagram -->
@@ -7431,9 +7488,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" class="crono-btn crono-btn-maps">
                     <i class="fab fa-instagram"></i> 1. Abrir Instagram
                 </a>
-                <a href="#" id="cronoLinkWhatsPostou" target="_blank" rel="noopener noreferrer" class="crono-btn crono-btn-whatsapp">
-                    <i class="fab fa-whatsapp"></i> 2. Pedir código ao atendente
-                </a>
+                <div class="crono-codigo-wrap">
+                    <input type="text" id="cronoNomePostou" class="crono-input-codigo" style="text-transform:none;letter-spacing:0;" placeholder="Seu nome" maxlength="60" autocomplete="name">
+                    <input type="tel" id="cronoTelefonePostou" class="crono-input-codigo" style="text-transform:none;letter-spacing:0;" placeholder="Seu WhatsApp (61) 99999-9999" maxlength="20" autocomplete="tel" inputmode="tel">
+                    <button type="button" id="cronoBtnPedirPostou" class="crono-btn crono-btn-whatsapp" onclick="pedirCodigoAtendenteJogo('guaranaPostou')">
+                        <i class="fab fa-whatsapp"></i> 2. Pedir código ao atendente
+                    </button>
+                    <p class="crono-nota" id="cronoPostouStatus" style="display:none;"></p>
+                </div>
                 <div class="crono-codigo-wrap">
                     <input type="text" id="cronoInputCodigoPostou" class="crono-input-codigo" placeholder="Digite o código aqui" maxlength="20" autocomplete="off">
                     <button class="crono-btn crono-btn-confirmar" onclick="cronoConfirmarCodigoPostou()">
@@ -7441,7 +7503,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     </button>
                     <p class="crono-nota" id="cronoCodigoPostouErro" style="display:none; color: var(--danger);">Código inválido. Confira com o atendente e tente de novo.</p>
                 </div>
-                <p class="crono-nota">O atendente confirma sua postagem e te passa o código pelo WhatsApp. Esse bônus só pode ser usado uma vez. 🙏</p>
+                <p class="crono-nota">O atendente confirma sua postagem e te passa o código no seu WhatsApp. Esse bônus só pode ser usado uma vez. 🙏</p>
             </div>
 
             <!-- Estado: fim de jogo, sem mais chances -->
@@ -7516,9 +7578,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <a href="https://www.instagram.com/pizzariaperfect/" target="_blank" rel="noopener noreferrer" class="crono-btn crono-btn-maps">
                         <i class="fab fa-instagram"></i> Abrir Instagram
                     </a>
-                    <a href="#" id="pzLinkWhatsPostou" target="_blank" rel="noopener noreferrer" class="crono-btn crono-btn-whatsapp">
-                        <i class="fab fa-whatsapp"></i> 4. Pedir código ao atendente
-                    </a>
+                    <div class="crono-codigo-wrap">
+                        <input type="text" id="pzNomePostou" class="crono-input-codigo" style="text-transform:none;letter-spacing:0;" placeholder="Seu nome" maxlength="60" autocomplete="name">
+                        <input type="tel" id="pzTelefonePostou" class="crono-input-codigo" style="text-transform:none;letter-spacing:0;" placeholder="Seu WhatsApp (61) 99999-9999" maxlength="20" autocomplete="tel" inputmode="tel">
+                        <button type="button" id="pzBtnPedirPostou" class="crono-btn crono-btn-whatsapp" onclick="pedirCodigoAtendenteJogo('pizzaPostou')">
+                            <i class="fab fa-whatsapp"></i> 4. Pedir código ao atendente
+                        </button>
+                        <p class="crono-nota" id="pzPostouStatus" style="display:none;"></p>
+                    </div>
                     <div class="crono-codigo-wrap">
                         <input type="text" id="pzInputCodigoPostou" class="crono-input-codigo" placeholder="Digite o código aqui" maxlength="20" autocomplete="off">
                         <button class="crono-btn crono-btn-confirmar" onclick="pzConfirmarCodigoPostou()">
@@ -7526,7 +7593,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         </button>
                         <p class="crono-nota" id="pzCodigoPostouErro" style="display:none; color: var(--danger);">Código inválido. Confira com o atendente e tente de novo.</p>
                     </div>
-                    <p class="crono-nota">O atendente confirma sua postagem no Story e te passa o código pelo WhatsApp. Você pode usar de novo a cada nova pizza grande comprada. 🙏</p>
+                    <p class="crono-nota">O atendente confirma sua postagem no Story e te passa o código no seu WhatsApp. Você pode usar de novo a cada nova pizza grande comprada. 🙏</p>
                 </div>
             </div>
 
@@ -7578,7 +7645,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     </div>
 
     <!-- WhatsApp Float Button -->
-    <a href="https://wa.me/message/LWHDX32OC3ZMC1" class="whatsapp-float" target="_blank" aria-label="Falar com atendente" rel="noopener noreferrer">
+    <a href="https://wa.me/5561999969637?text=Ol%C3%A1!%20Quero%20falar%20com%20a%20Perfect%20Pizzaria." class="whatsapp-float" target="_blank" aria-label="Falar com atendente" rel="noopener noreferrer">
         <i class="fab fa-whatsapp"></i>
     </a>
 
@@ -7807,7 +7874,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <!-- ==========================================
                  BANNER COMBO FAMÍLIA - TOPO DO CARDÁPIO
                  ========================================== -->
-            <div class="combo-familia-banner" onclick="openPromoModal()" role="button" tabindex="0" aria-label="Combo Família R$ 100,00">
+            <div class="combo-familia-banner" id="comboBannerSite" onclick="openPromoModal()" role="button" tabindex="0" aria-label="Combo Família R$ 100,00">
                 <div class="combo-familia-banner-left">
                     <div class="combo-familia-banner-badge">🔥 MELHOR OFERTA</div>
                     <div class="combo-familia-banner-title">Combo Família</div>
@@ -8603,10 +8670,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         <div class="footer-content">
             <p id="footerTexto1">© 2024 Perfect Pizzaria - Todos os direitos reservados</p>
             <p id="footerTexto2">Horário de funcionamento: Sex-Dom | 18h às 23:30h</p>
+            <div class="seo-local" style="max-width:720px;margin:14px auto 6px;padding:0 16px;font-size:.85rem;line-height:1.55;opacity:.85">
+                <h2 style="font-size:.95rem;margin:0 0 6px">Perfect Pizzaria — Pizzaria Recanto das Emas, Brasília/DF</h2>
+                <p style="margin:0">A Perfect Pizzaria é uma pizzaria no Recanto das Emas, em Brasília, no DF, localizada na Avenida Potiguar, Quadra 205, Conjunto 3, Lote 8. Pelo cardápio digital você pede pizza delivery ou para retirada no Recanto das Emas — com entrega também para Riacho Fundo e Samambaia, confira a taxa da sua área no cardápio. Monte sua pizza do seu jeito ou aproveite a promoção da Pizza Grande 3 Sabores. Dúvidas e pedidos também pelo WhatsApp <a href="https://wa.me/5561999969637" target="_blank" rel="noopener noreferrer">(61) 99996-9637</a>.</p>
+            </div>
             <div class="social-links">
                 <a href="https://www.instagram.com/pizzariaperfect/" target="_blank" id="linkInstagram" aria-label="Instagram" rel="noopener noreferrer"><i class="fab fa-instagram"></i></a>
                 <a href="https://www.facebook.com/share/1GxZGRFGce/" target="_blank" id="linkFacebook" aria-label="Facebook" rel="noopener noreferrer"><i class="fab fa-facebook-f"></i></a>
-                <a href="https://wa.me/message/LWHDX32OC3ZMC1" target="_blank" id="linkWhatsApp" aria-label="WhatsApp" rel="noopener noreferrer"><i class="fab fa-whatsapp"></i></a>
+                <a href="https://wa.me/5561999969637?text=Ol%C3%A1!%20Quero%20falar%20com%20a%20Perfect%20Pizzaria." target="_blank" id="linkWhatsApp" aria-label="WhatsApp" rel="noopener noreferrer"><i class="fab fa-whatsapp"></i></a>
             </div>
         </div>
     </footer>
@@ -8683,6 +8754,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         cronometroTempoAlvo: 10,          // Tempo alvo em segundos que o cliente precisa acertar
         cronometroTolerancia: 0,
         cronometroPremio: "Guaraná 1,5L",
+        cronometroChancesIniciais: 1,
         cronometroChancesAvaliacao: 2,
         cronometroChancesPostou: 2,          // Margem de acerto em segundos. 0 = tem que parar EXATO em 10.00s (nem menos, nem mais) pra ganhar. Aumente (ex: 0.1) se quiser dar uma folga.
         cronometroLinkAvaliacao: "https://goo.gl/maps/DmZjPg73uYK8EA52A", // << TROQUE pelo link de "Avaliar" do Google Maps da pizzaria (idealmente o link direto de escrever avaliação)
@@ -8709,6 +8781,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         pizzaGameTempoAlvo: 10,             // Tempo alvo em segundos que o cliente precisa acertar
         pizzaGameTolerancia: 0,
         pizzaGamePremio: "Pizza Grande Tradicional",
+        pizzaGameChancesIniciais: 0,
         pizzaGameChancesPostou: 3,             // Margem de acerto em segundos. 0 = tem que parar EXATO em 10.00s pra ganhar.
         // (Removido o bônus de "avaliação 5 estrelas" deste jogo: aqui a chance só pode vir de
         // comprar Pizza Grande e resgatar o Código da Sorte. O bônus de avaliação continua existindo
@@ -9062,10 +9135,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     conviteAtivo: dados.conviteAtivo, convitePercentual: dados.convitePercentual,
                     jogoGuaranaAtivo: dados.jogoGuaranaAtivo, jogoGuaranaTempoAlvo: dados.jogoGuaranaTempoAlvo,
                     jogoGuaranaTolerancia: dados.jogoGuaranaTolerancia, jogoGuaranaPremio: dados.jogoGuaranaPremio,
-                    jogoGuaranaChancesAvaliacao: dados.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: dados.jogoGuaranaChancesPostou,
+                    jogoGuaranaChancesIniciais: dados.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: dados.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: dados.jogoGuaranaChancesPostou,
                     jogoPizzaAtivo: dados.jogoPizzaAtivo, jogoPizzaTempoAlvo: dados.jogoPizzaTempoAlvo,
                     jogoPizzaTolerancia: dados.jogoPizzaTolerancia, jogoPizzaPremio: dados.jogoPizzaPremio,
-                    jogoPizzaChancesPostou: dados.jogoPizzaChancesPostou,
+                    jogoPizzaChancesIniciais: dados.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: dados.jogoPizzaChancesPostou,
                     comboCronometroAtivo: dados.comboCronometroAtivo, comboCronometroSegundos: dados.comboCronometroSegundos,
                     comboCronometroTexto: dados.comboCronometroTexto,
                     selfieAtiva: dados.selfieAtiva, selfieHoraInicio: dados.selfieHoraInicio, selfieHoraFim: dados.selfieHoraFim,
@@ -9351,9 +9424,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function padroesCronometrosSite() {
             return {
                 jogoGuaranaAtivo: true, jogoGuaranaTempoAlvo: 10, jogoGuaranaTolerancia: 0,
-                jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
+                jogoGuaranaPremio: 'Guaraná 1,5L', jogoGuaranaChancesIniciais: 1, jogoGuaranaChancesAvaliacao: 2, jogoGuaranaChancesPostou: 2,
                 jogoPizzaAtivo: true, jogoPizzaTempoAlvo: 10, jogoPizzaTolerancia: 0,
-                jogoPizzaPremio: 'Pizza Grande Tradicional', jogoPizzaChancesPostou: 3,
+                jogoPizzaPremio: 'Pizza Grande Tradicional', jogoPizzaChancesIniciais: 0, jogoPizzaChancesPostou: 3,
                 comboCronometroAtivo: true, comboCronometroSegundos: 120,
                 comboCronometroTexto: '⚡ Corra! Essa oferta está acabando!',
                 selfieAtiva: true, selfieHoraInicio: '07:00', selfieHoraFim: '22:00',
@@ -9406,12 +9479,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             n = numeroCronometroSite(dados.jogoGuaranaTempoAlvo, 1, 60); if (n != null) cfg.cronometroTempoAlvo = n;
             n = numeroCronometroSite(dados.jogoGuaranaTolerancia, 0, 2); if (n != null) cfg.cronometroTolerancia = n;
             t = textoCronometroSite(dados.jogoGuaranaPremio); if (t) cfg.cronometroPremio = t;
+            n = inteiroCronometroSite(dados.jogoGuaranaChancesIniciais, 0, 20); if (n != null) cfg.cronometroChancesIniciais = n;
             n = inteiroCronometroSite(dados.jogoGuaranaChancesAvaliacao, 1, 20); if (n != null) cfg.cronometroChancesAvaliacao = n;
             n = inteiroCronometroSite(dados.jogoGuaranaChancesPostou, 1, 20); if (n != null) cfg.cronometroChancesPostou = n;
             if (typeof dados.jogoPizzaAtivo === 'boolean') cfg.pizzaGameAtivo = dados.jogoPizzaAtivo;
             n = numeroCronometroSite(dados.jogoPizzaTempoAlvo, 1, 60); if (n != null) cfg.pizzaGameTempoAlvo = n;
             n = numeroCronometroSite(dados.jogoPizzaTolerancia, 0, 2); if (n != null) cfg.pizzaGameTolerancia = n;
             t = textoCronometroSite(dados.jogoPizzaPremio); if (t) cfg.pizzaGamePremio = t;
+            n = inteiroCronometroSite(dados.jogoPizzaChancesIniciais, 0, 20); if (n != null) cfg.pizzaGameChancesIniciais = n;
             n = inteiroCronometroSite(dados.jogoPizzaChancesPostou, 1, 20); if (n != null) cfg.pizzaGameChancesPostou = n;
             if (typeof dados.comboCronometroAtivo === 'boolean') cfg.promoCronometroAtiva = dados.comboCronometroAtivo;
             n = inteiroCronometroSite(dados.comboCronometroSegundos, 10, 86400); if (n != null) cfg.promoTempoSegundos = n;
@@ -9666,6 +9741,61 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     }
     window._testeAvaliacaoGoogle = { url: avaliacaoGoogleUrlAtual, linha: linhaAvaliacaoGoogleWhatsApp, acrescentar: acrescentarAvaliacaoGoogleWhatsApp, acrescentarTexto: acrescentarAvaliacaoGoogleTexto, mostrarConvite: mostrarConviteAvaliacaoGoogle, atualizarConvite: atualizarConviteAvaliacaoGoogle };
         var _configLojaAplicada = false;
+
+        // ===== Combos editaveis no PDV (Config > Combos) =====
+        function comboPadraoSite() { return { id:'combo-familia', nome:'Combo Família', descricao:'Pizza Grande + Guaraná 1,5L + Borda Grátis', preco:100, precoAntigo:120, itens:['1 Pizza Grande (sabores até R$ 80,00*)','1 Guaraná 1,5L','Borda Recheada GRÁTIS (Catupiry ou Cheddar)','Entrega rápida na sua casa'], tipo:'configuravel', tamanho:'Grande', maxSabores:3, precoMaxSabor:80, borda:'gratis', bebida:'Guaraná 1,5L', foto:'imagens/foto-todas.jpg', dias:[0,1,2,3,4,5,6], ativo:true }; }
+        function normalizarCombosSite(lista) {
+            if (!Array.isArray(lista)) return [comboPadraoSite()];
+            var vistos={}, out=[];
+            lista.forEach(function(x,i){ if(!x||typeof x!=='object')return; var nome=String(x.nome||'').trim().slice(0,80); if(!nome)return;
+                var preco=Number(String(x.preco).replace(',','.')); if(!isFinite(preco)||preco<=0)return;
+                var id=String(x.id||('combo-'+(i+1))).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,60)||('combo-'+(i+1)); if(vistos[id])id=id+'-'+(i+1); vistos[id]=true;
+                var antigo=Number(String(x.precoAntigo==null?'':x.precoAntigo).replace(',','.'));
+                var itens=Array.isArray(x.itens)?x.itens:String(x.itens||'').split(/\n/);
+                itens=itens.map(function(t){return String(t||'').trim().slice(0,120);}).filter(Boolean).slice(0,12);
+                var dias=Array.isArray(x.dias)?x.dias.map(Number).filter(function(d){return d>=0&&d<=6&&Math.floor(d)===d;}):[0,1,2,3,4,5,6];
+                dias=dias.filter(function(d,j){return dias.indexOf(d)===j;});
+                var maxS=parseInt(x.maxSabores,10); if(!(maxS>=1&&maxS<=3))maxS=3;
+                var pMax=Number(String(x.precoMaxSabor==null?0:x.precoMaxSabor).replace(',','.')); if(!isFinite(pMax)||pMax<0)pMax=0;
+                out.push({id:id,nome:nome,descricao:String(x.descricao||'').trim().slice(0,140),preco:Math.round(preco*100)/100,precoAntigo:(isFinite(antigo)&&antigo>preco)?Math.round(antigo*100)/100:0,itens:itens,tipo:x.tipo==='pronto'?'pronto':'configuravel',tamanho:['Grande','Média','Pequena'].indexOf(x.tamanho)>=0?x.tamanho:'Grande',maxSabores:maxS,precoMaxSabor:pMax,borda:x.borda==='sem'?'sem':'gratis',bebida:String(x.bebida||'').trim().slice(0,60),foto:String(x.foto||'').trim().slice(0,500),dias:dias,ativo:x.ativo!==false});
+            }); return out;
+        }
+        function combosSite() { if (!Array.isArray(CONFIG.combos)) CONFIG.combos = [comboPadraoSite()]; return CONFIG.combos; }
+        function combosAtivosHojeSite(agora) { var dia=(agora||new Date()).getDay(); return combosSite().filter(function(x){return x.ativo!==false && x.dias.indexOf(dia)>=0;}); }
+        function comboEscSite(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+        function comboFmtSite(v){return 'R$ '+Number(v||0).toFixed(2).replace('.',',');}
+        function renderCombosSite() {
+            var ativos = combosAtivosHojeSite();
+            var banner = document.getElementById('comboBannerSite');
+            if (banner) {
+                banner.style.display = ativos.length ? '' : 'none';
+                if (ativos.length) { var b=ativos[0];
+                    banner.setAttribute('aria-label', b.nome+' '+comboFmtSite(b.preco));
+                    var t=banner.querySelector('.combo-familia-banner-title'); if(t)t.textContent=b.nome;
+                    var d=banner.querySelector('.combo-familia-banner-desc'); if(d)d.textContent=b.descricao||b.itens.join(' + ');
+                    var pr=banner.querySelector('.combo-familia-banner-price'); if(pr){pr.setAttribute('data-preco-valor',b.preco);pr.innerHTML='<small>R$</small><strong>'+Number(b.preco).toFixed(2).replace('.',',')+'</strong>';}
+                    var ec=banner.querySelector('.combo-familia-banner-economia');
+                    if(ec){ if(b.precoAntigo>b.preco){ec.style.display='';ec.innerHTML='<span class="de">De '+comboFmtSite(b.precoAntigo)+'</span> <span class="economia-tag">Economia '+comboFmtSite(b.precoAntigo-b.preco)+'</span>';} else ec.style.display='none'; }
+                }
+            }
+            var bola=document.getElementById('promoFloatBall'); if(bola && !ativos.length) bola.style.display='none';
+            var corpo=document.getElementById('promoBody');
+            if (corpo) {
+                corpo.innerHTML = ativos.length ? ativos.map(function(x){
+                    return '<div class="promo-item-card" data-promo-id="'+comboEscSite(x.id)+'">'
+                    + '<div class="promo-item-header"><div class="promo-item-icon">🍕</div><div class="promo-item-title"><h3>'+comboEscSite(x.nome)+'</h3><span>'+comboEscSite(x.descricao||'')+'</span></div></div>'
+                    + (x.foto ? '<img src="'+comboEscSite(x.foto)+'" alt="'+comboEscSite(x.nome)+'" style="width:100%;border-radius:12px;margin:8px 0;" onerror="this.style.display=\'none\'">' : '')
+                    + '<ul class="promo-details">'+x.itens.map(function(it){return '<li><i class="fas fa-check-circle"></i> '+comboEscSite(it)+'</li>';}).join('')+'</ul>'
+                    + '<div class="promo-price-section">'+(x.precoAntigo>x.preco?'<div class="promo-price-old">De '+comboFmtSite(x.precoAntigo)+'</div>':'')
+                    + '<div class="promo-price-current"><small>R$</small> '+Number(x.preco).toFixed(2).replace('.',',')+'</div>'
+                    + (x.precoAntigo>x.preco?'<div class="promo-savings"><i class="fas fa-tag"></i> ECONOMIA DE '+comboFmtSite(x.precoAntigo-x.preco)+'</div>':'')+'</div>'
+                    + '<button class="promo-btn-add" onclick="startComboConfiguration(\''+x.id+'\')"><i class="fas fa-shopping-cart"></i> QUERO ESSE COMBO!</button></div>';
+                }).join('') : '<p style="text-align:center;padding:16px;">Nenhum combo disponível hoje.</p>';
+            }
+            return ativos;
+        }
+        window._testeCombosSite = { normalizar: normalizarCombosSite, ativos: combosAtivosHojeSite, render: renderCombosSite };
+        try { renderCombosSite(); } catch (e) {}
         function aplicarConfigLoja(dados) {
             if (!dados || typeof dados !== 'object') return;
             if (typeof dados.whatsappNumero === 'string' && dados.whatsappNumero.replace(/\D/g, '').length >= 10) {
@@ -9675,6 +9805,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (typeof dados.nomePix === 'string' && dados.nomePix.trim()) CONFIG.nomePix = dados.nomePix.trim();
             if (typeof dados.bancoPix === 'string' && dados.bancoPix.trim()) CONFIG.bancoPix = dados.bancoPix.trim();
             if (typeof dados.promocaoAtiva === 'boolean') CONFIG.promocaoAtiva = dados.promocaoAtiva;
+            if (dados.combos !== undefined) { CONFIG.combos = normalizarCombosSite(dados.combos); try { renderCombosSite(); } catch (e) {} }
             if (typeof dados.promocaoTexto === 'string' && dados.promocaoTexto.trim()) CONFIG.promocaoTexto = dados.promocaoTexto.trim();
             if (typeof dados.precoTresSaboresGrande === 'number' && !isNaN(dados.precoTresSaboresGrande) && dados.precoTresSaboresGrande > 0) {
                 CONFIG.precoTresSaboresGrande = dados.precoTresSaboresGrande;
@@ -10253,6 +10384,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     }
     
     function openPromoModal() {
+        try { if (!renderCombosSite().length) { showToast('Nenhum combo disponível hoje.', 'error'); return; } } catch (e) {}
         if (!CONFIG.promoCronometroAtiva) {
             // Cronômetro desligado: sem contagem nem expiração,
             // mas o Combo Família continua vendendo normalmente.
@@ -10364,18 +10496,27 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     // ==========================================
     // SISTEMA DE CONFIGURAÇÃO DO COMBO - NOVO
     // ==========================================
-    function startComboConfiguration() {
-        // Fechar modal de promoção
+    function startComboConfiguration(comboId) {
+        var combo = combosAtivosHojeSite().filter(function(x){return x.id===comboId;})[0] || combosAtivosHojeSite()[0];
+        if (!combo) { showToast('Nenhum combo disponível hoje.', 'error'); return; }
         closePromoModal();
+        if (combo.tipo === 'pronto') { adicionarComboProntoSite(combo); return; }
         
         // Resetar estado do combo
         AppState.comboConfig = {
+            combo: combo,
             saboresCount: 0,
             selectedFlavors: [],
             selectedBorda: null,
             selectedRefri: null,
             step: 1
         };
+        var tituloCombo = document.querySelector('#comboConfigModal .combo-config-header h2');
+        if (tituloCombo) tituloCombo.innerHTML = '<i class="fas fa-fire"></i> Configurar ' + comboEscSite(combo.nome);
+        var tagPreco = document.querySelector('#comboConfigModal .combo-price-tag');
+        if (tagPreco) { tagPreco.textContent = comboFmtSite(combo.preco); tagPreco.setAttribute('data-preco-valor', combo.preco); }
+        document.querySelectorAll('.sabor-option-btn').forEach(function(btn){ btn.style.display = Number(btn.dataset.sabores) <= combo.maxSabores ? '' : 'none'; });
+        var passoPizza = document.querySelector('#comboStep1 h4'); if (passoPizza) passoPizza.innerHTML = '<i class="fas fa-pizza-slice"></i> Quantos sabores na Pizza ' + comboEscSite(combo.tamanho) + '?';
         
         // Renderizar grid de sabores (excluindo Califórnia id=0)
         renderComboFlavorGrid();
@@ -10396,7 +10537,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         const pizzas = CARDAPIO.filter(item => 
             precoNumero(item.precoGrande) > 0 && 
             item.id !== 0 && // Excluir Califórnia
-            precoNumero(item.precoGrande) <= 80 && // Combo Família: só pizzas de até R$ 80,00 (grande)
+            (!AppState.comboConfig.combo || !AppState.comboConfig.combo.precoMaxSabor || precoNumero(item.precoGrande) <= AppState.comboConfig.combo.precoMaxSabor) &&
             item.categoria !== 'bebidas' && 
             item.categoria !== 'doces'
         );
@@ -10477,6 +10618,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         if (AppState.comboConfig.selectedFlavors.length === maxSabores) {
             // Avançar para passo 3 (borda)
             setTimeout(() => {
+                if (AppState.comboConfig.combo && AppState.comboConfig.combo.borda === 'sem') { selectBordaCombo('sem'); return; }
                 AppState.comboConfig.step = 3;
                 document.getElementById('comboStep2').classList.add('completed');
                 document.getElementById('comboStep3').classList.add('active');
@@ -10515,8 +10657,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         document.getElementById('comboStep3').classList.add('completed');
         document.getElementById('comboStep4').classList.add('active');
         
-        // Refrigerante fixo do combo: Guaraná 1,5L (sem escolha)
-        selectRefriCombo('Guaraná Antarctica');
+        selectRefriCombo((AppState.comboConfig.combo && AppState.comboConfig.combo.bebida) || '');
     }
     
     function selectRefriCombo(refri) {
@@ -10534,98 +10675,57 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     
     function showComboSummary() {
         const config = AppState.comboConfig;
-        
-        // Montar resumo
+        const combo = config.combo || comboPadraoSite();
         let summaryHtml = '';
-        
-        // Pizza
         const saborNames = config.selectedFlavors.map(f => f.nome).join(' + ');
-        summaryHtml += `
-            <div class="combo-summary-item">
-                <i class="fas fa-pizza-slice"></i>
-                <div>
-                    <strong>Pizza Grande (${config.saboresCount} sabor${config.saboresCount > 1 ? 'es' : ''})</strong><br>
-                    ${saborNames}
-                </div>
-            </div>
-        `;
-        
-        // Borda
-        const bordaName = config.selectedBorda === 'catupiry' ? 'Catupiry' : 'Cheddar';
-        summaryHtml += `
-            <div class="combo-summary-item">
-                <i class="fas fa-circle-notch"></i>
-                <div>
-                    <strong>Borda GRÁTIS</strong><br>
-                    ${bordaName}
-                </div>
-            </div>
-        `;
-        
-        // Refrigerante
-        summaryHtml += `
-            <div class="combo-summary-item">
-                <i class="fas fa-wine-bottle"></i>
-                <div>
-                    <strong>Refrigerante</strong><br>
-                    Guaraná 1,5L
-                </div>
-            </div>
-        `;
-        
+        summaryHtml += `<div class="combo-summary-item"><i class="fas fa-pizza-slice"></i><div><strong>Pizza ${comboEscSite(combo.tamanho)} (${config.saboresCount} sabor${config.saboresCount > 1 ? 'es' : ''})</strong><br>${comboEscSite(saborNames)}</div></div>`;
+        if (combo.borda !== 'sem') {
+            const bordaName = config.selectedBorda === 'catupiry' ? 'Catupiry' : 'Cheddar';
+            summaryHtml += `<div class="combo-summary-item"><i class="fas fa-circle-notch"></i><div><strong>Borda GRÁTIS</strong><br>${bordaName}</div></div>`;
+        }
+        if (combo.bebida) summaryHtml += `<div class="combo-summary-item"><i class="fas fa-wine-bottle"></i><div><strong>Bebida inclusa</strong><br>${comboEscSite(combo.bebida)}</div></div>`;
         document.getElementById('comboSummaryItems').innerHTML = summaryHtml;
+        var precoFinal = document.querySelector('.combo-final-price'); if (precoFinal) precoFinal.textContent = comboFmtSite(combo.preco);
         document.getElementById('comboSummary').style.display = 'block';
         document.getElementById('btnConfirmCombo').disabled = false;
-        
-        // Scroll para resumo
-        setTimeout(() => {
-            document.getElementById('comboSummary').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }, 100);
+        setTimeout(() => { document.getElementById('comboSummary').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 100);
     }
     
+    function adicionarComboProntoSite(combo) {
+        AppState.cart.push({ id: Utils.generateId(), nome: '🔥 ' + combo.nome.toUpperCase(), preco: combo.preco,
+            imagem: combo.foto || 'imagens/foto-todas.jpg', qty: 1,
+            obs: 'COMBO: ' + (combo.itens.join(' | ') || combo.descricao), isPromo: true, promoId: combo.id,
+            promoDescricao: combo.nome + (combo.descricao ? ' - ' + combo.descricao : ''), promoItens: combo.itens.slice(),
+            comboDetails: { comboId: combo.id, nome: combo.nome, sabores: [], borda: '', refri: combo.bebida || '', tamanho: combo.tamanho } });
+        saveCart(); renderCart(); criarConfete();
+        showToast('🎉 ' + combo.nome + ' adicionado ao carrinho!', 'success');
+        setTimeout(() => { toggleCart(); }, 500);
+    }
     function confirmComboToCart() {
         const config = AppState.comboConfig;
-        
-        // Criar item do combo para o carrinho
+        const combo = config.combo || comboPadraoSite();
         const saborNames = config.selectedFlavors.map(f => f.nome).join(' + ');
-        const bordaName = config.selectedBorda === 'catupiry' ? 'Catupiry' : 'Cheddar';
-        
+        const bordaName = combo.borda === 'sem' ? '' : (config.selectedBorda === 'catupiry' ? 'Catupiry' : 'Cheddar');
         const comboItem = {
             id: Utils.generateId(),
-            nome: `🔥 COMBO FAMÍLIA - Pizza Grande + Guaraná 1,5L + Borda Grátis`,
-            preco: 100.00,
-            imagem: "imagens/foto-todas.jpg",
+            nome: `🔥 ${combo.nome.toUpperCase()}${combo.descricao ? ' - ' + combo.descricao : ''}`,
+            preco: combo.preco,
+            imagem: combo.foto || 'imagens/foto-todas.jpg',
             qty: 1,
-            obs: `COMBO CONFIGURADO: Pizza: ${saborNames} | Borda: ${bordaName} | Refri: Guaraná 1,5L`,
+            obs: `COMBO CONFIGURADO: Pizza ${combo.tamanho}: ${saborNames}` + (bordaName ? ` | Borda: ${bordaName}` : '') + (combo.bebida ? ` | Bebida: ${combo.bebida}` : ''),
             isPromo: true,
-            promoId: 1,
-            promoDescricao: "Combo Família - Pizza Grande + Guaraná 1,5L + Borda Grátis",
-            promoItens: [
-                `Pizza Grande: ${saborNames} (${config.saboresCount} sabor${config.saboresCount > 1 ? 'es' : ''})`,
-                `Borda de ${bordaName} (GRÁTIS)`,
-                `Refrigerante: Guaraná 1,5L`
-            ],
-            comboDetails: {
-                sabores: config.selectedFlavors.map(f => f.nome),
-                borda: bordaName,
-                refri: config.selectedRefri
-            }
+            promoId: combo.id,
+            promoDescricao: combo.nome + (combo.descricao ? ' - ' + combo.descricao : ''),
+            promoItens: [ `Pizza ${combo.tamanho}: ${saborNames} (${config.saboresCount} sabor${config.saboresCount > 1 ? 'es' : ''})` ]
+                .concat(bordaName ? [`Borda de ${bordaName} (GRÁTIS)`] : [])
+                .concat(combo.bebida ? [`Bebida: ${combo.bebida}`] : []),
+            comboDetails: { comboId: combo.id, nome: combo.nome, sabores: config.selectedFlavors.map(f => f.nome), borda: bordaName, refri: combo.bebida || '', tamanho: combo.tamanho }
         };
-        
         AppState.cart.push(comboItem);
-        saveCart();
-        renderCart();
-        
-        // Efeito de confete
-        criarConfete();
-        
-        showToast('🎉 Combo Família adicionado ao carrinho!', 'success');
-        
-        // Fechar modal e abrir carrinho
+        saveCart(); renderCart(); criarConfete();
+        showToast('🎉 ' + combo.nome + ' adicionado ao carrinho!', 'success');
         closeComboConfigModal();
-        setTimeout(() => {
-            toggleCart();
-        }, 500);
+        setTimeout(() => { toggleCart(); }, 500);
     }
     
     function closeComboConfigModal(event) {
@@ -11175,7 +11275,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     function nomeItemPresenca(item) {
         var nome = String((item && item.nome) || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
         if (item && item.comboDetails && Array.isArray(item.comboDetails.sabores) && item.comboDetails.sabores.length) {
-            nome = 'Combo Família (' + item.comboDetails.sabores.join(' / ') + ')';
+            nome = (item.comboDetails.nome || 'Combo Família') + ' (' + item.comboDetails.sabores.join(' / ') + ')';
         } else if (item && item.borda && !/sem borda/i.test(String(item.borda)) &&
                    nome.toLowerCase().indexOf(String(item.borda).toLowerCase()) < 0) {
             nome += /^Borda[: ]/.test(String(item.borda)) ? ' · ' + item.borda : ' · borda ' + item.borda;
@@ -12863,7 +12963,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <img src="${item.imagem}" data-foto-original="${item.imagem}" alt="${item.nome}" class="cart-item-image" 
                  onerror="fotoItemErro(this)" loading="lazy">
             <div class="cart-item-details">
-                <div class="cart-item-title">${item.isMultiFlavors ? (item.isMontarPizza ? 'Pizza Personalizada' : 'Pizza Multi-Sabores') : (item.isPromo ? 'COMBO PROMOCIONAL' : item.nome)}</div>
+                <div class="cart-item-title">${item.isMultiFlavors ? (item.isMontarPizza ? 'Pizza Personalizada' : 'Pizza Multi-Sabores') : (item.isPromo ? ((item.comboDetails && item.comboDetails.nome) || 'COMBO PROMOCIONAL') : item.nome)}</div>
                 ${flavorsHtml}
                 ${promoHtml}
                 ${item.tamanho ? `<div class="cart-item-size"><i class="fas fa-ruler"></i> ${item.tamanho}</div>` : ''}
@@ -19142,7 +19242,7 @@ function closeLastOrdersModal() {
             } catch (e) {}
             // Novo ciclo (loja abriu de novo) -> reseta chances e prêmio do dia.
             // O uso da avaliação (bônus de 2 chances) é vitalício e não é resetado aqui.
-            var novo = { chances: 1, premioGanho: false, premioCodigo: null, ciclo: cicloAtual, rodada: 0, versao: 0 };
+            var novo = { chances: (CONFIG.cronometroChancesIniciais != null ? CONFIG.cronometroChancesIniciais : 1), premioGanho: false, premioCodigo: null, ciclo: cicloAtual, rodada: 0, versao: 0 };
             cronoSalvarEstado(novo);
             return novo;
         }
@@ -19210,22 +19310,23 @@ function closeLastOrdersModal() {
                 var a = document.getElementById('cronoLinkMaps');
                 if (a) a.href = link;
 
-                var numero = (CONFIG.whatsappNumero || '').replace(/\D/g, '');
-                var msg = encodeURIComponent('Olá! Avaliei a pizzaria com 5 estrelas no Google Maps 🌟 e quero o código para ganhar mais ' + cronoChancesAvaliacao() + ' chances no Jogo do Cronômetro 🎯');
-                var wa = document.getElementById('cronoLinkWhats');
-                if (wa) wa.href = numero ? ('https://wa.me/' + numero + '?text=' + msg) : '#';
 
                 var erro = document.getElementById('cronoCodigoErro');
                 if (erro) erro.style.display = 'none';
                 var input = document.getElementById('cronoInputCodigo');
                 if (input) input.value = '';
 
+                try {
+                    var nomeSalvo = localStorage.getItem('pp2027_nome_estrelas');
+                    var telSalvo = localStorage.getItem('pp2027_tel_estrelas');
+                    var nomeEl2 = document.getElementById('cronoNomeEstrelas');
+                    var telEl2 = document.getElementById('cronoTelefoneEstrelas');
+                    if (nomeEl2 && nomeSalvo && !nomeEl2.value) nomeEl2.value = nomeSalvo;
+                    if (telEl2 && telSalvo && !telEl2.value) telEl2.value = telSalvo;
+                } catch (e) {}
                 cronoMostrarView('cronoViewAvaliar');
             } else if (!cronoPostouJaUsadoAlgumDia()) {
-                var numeroP = (CONFIG.whatsappNumero || '').replace(/\D/g, '');
-                var msgP = encodeURIComponent('Olá! Postei no Instagram e marquei ' + (CONFIG.selfieInstagram || '@pizzariaperfect') + ' 📸 e quero o código para ganhar mais ' + cronoChancesPostou() + ' chances no Jogo do Cronômetro 🎯');
-                var waP = document.getElementById('cronoLinkWhatsPostou');
-                if (waP) waP.href = numeroP ? ('https://wa.me/' + numeroP + '?text=' + msgP) : '#';
+                preencherNomeTelefoneCodigoJogo('cronoNomePostou', 'cronoTelefonePostou');
 
                 var erroP = document.getElementById('cronoCodigoPostouErro');
                 if (erroP) erroP.style.display = 'none';
@@ -19346,6 +19447,63 @@ function closeLastOrdersModal() {
         function cronoNormalizarCodigo(str) {
             return String(str || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
         }
+
+
+        // Pedido de código ao atendente (5 estrelas e Postou dos
+        // dois jogos): grava na nuvem para o PDV notificar o
+        // atendente, que confere e envia o código no WhatsApp do
+        // cliente. Nó: perfectpizzaria2027/pedidosCodigoEstrelas/<id> (mesmo nó dos
+        // três pedidos; tipoCodigo diz qual código o PDV gera).
+        var PEDIDOS_CODIGO_JOGO = {
+            liberacao: { nomeId: 'cronoNomeEstrelas', telId: 'cronoTelefoneEstrelas', btnId: 'cronoBtnPedirEstrelas', statusId: 'cronoEstrelasStatus', jogo: 'guarana', tipo: 'avaliacao5estrelas', prefixo: 'est_', sucesso: '✅ Pedido enviado! O atendente vai conferir suas 5 estrelas e mandar o código no seu WhatsApp. Depois é só digitar o código aqui embaixo. 🙏' },
+            guaranaPostou: { nomeId: 'cronoNomePostou', telId: 'cronoTelefonePostou', btnId: 'cronoBtnPedirPostou', statusId: 'cronoPostouStatus', jogo: 'guarana', tipo: 'postouInstagram', prefixo: 'posg_', sucesso: '✅ Pedido enviado! O atendente vai conferir sua postagem no Instagram e mandar o código no seu WhatsApp. Depois é só digitar o código aqui embaixo. 🙏' },
+            pizzaPostou: { nomeId: 'pzNomePostou', telId: 'pzTelefonePostou', btnId: 'pzBtnPedirPostou', statusId: 'pzPostouStatus', jogo: 'pizza', tipo: 'postouInstagram', prefixo: 'posp_', sucesso: '✅ Pedido enviado! O atendente vai conferir sua postagem no Story e mandar o código no seu WhatsApp. Depois é só digitar o código aqui embaixo. 🙏' }
+        };
+        window.preencherNomeTelefoneCodigoJogo = function(nomeId, telId) {
+            try {
+                var nomeSalvo = localStorage.getItem('pp2027_nome_estrelas');
+                var telSalvo = localStorage.getItem('pp2027_tel_estrelas');
+                var nomeEl = document.getElementById(nomeId);
+                var telEl = document.getElementById(telId);
+                if (nomeEl && nomeSalvo && !nomeEl.value) nomeEl.value = nomeSalvo;
+                if (telEl && telSalvo && !telEl.value) telEl.value = telSalvo;
+            } catch (e) {}
+        };
+        window.pedirCodigoAtendenteJogo = function(tipoCodigo) {
+            var cfg = PEDIDOS_CODIGO_JOGO[tipoCodigo];
+            if (!cfg) return;
+            var nomeEl = document.getElementById(cfg.nomeId);
+            var telEl = document.getElementById(cfg.telId);
+            var btn = document.getElementById(cfg.btnId);
+            var status = document.getElementById(cfg.statusId);
+            var nome = nomeEl ? nomeEl.value.trim() : '';
+            var telefone = telEl ? telEl.value.replace(/\D/g, '') : '';
+            if (telefone.length === 10 || telefone.length === 11) telefone = '55' + telefone;
+            function mostrar(txt, ok) {
+                if (!status) return;
+                status.style.display = 'block';
+                status.style.color = ok ? '#2ecc71' : 'var(--danger)';
+                status.style.fontSize = '13px';
+                status.textContent = txt;
+            }
+            if (nome.length < 2) { mostrar('Digite seu nome para o atendente te reconhecer. 🙏', false); if (nomeEl) nomeEl.focus(); return; }
+            if (!/^55\d{10,11}$/.test(telefone)) { mostrar('Digite seu WhatsApp com DDD, ex.: (61) 99999-9999.', false); if (telEl) telEl.focus(); return; }
+            if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; }
+            mostrar('Enviando seu pedido para o atendente...', true);
+            var id = cfg.prefixo + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+            var pedido = { nome: nome, telefone: telefone, jogo: cfg.jogo, tipo: cfg.tipo, tipoCodigo: tipoCodigo, status: 'pendente', criadoEm: Date.now() };
+            fetch('https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/perfectpizzaria2027/pedidosCodigoEstrelas/' + id + '.json', {
+                method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pedido)
+            }).then(function(r) {
+                if (!r.ok) throw new Error('firebase');
+                mostrar(cfg.sucesso, true);
+                try { localStorage.setItem('pp2027_nome_estrelas', nome); localStorage.setItem('pp2027_tel_estrelas', telefone); } catch (e) {}
+            }).catch(function() {
+                mostrar('Não consegui enviar agora — confira a internet e toque de novo.', false);
+                if (btn) { btn.disabled = false; btn.style.opacity = ''; }
+            });
+        };
+        window.pedirCodigoEstrelas = function() { window.pedirCodigoAtendenteJogo('liberacao'); };
 
         window.cronoConfirmarCodigo = function() {
             var input = document.getElementById('cronoInputCodigo');
@@ -19647,7 +19805,7 @@ function closeLastOrdersModal() {
                 }
             } catch (e) {}
             // Novo ciclo (loja abriu de novo) -> reseta chances e prêmio do dia (começa em 0: precisa comprar pizza ou avaliar para jogar).
-            var novo = { chances: 0, premioGanho: false, premioCodigo: null, ciclo: cicloAtual, rodada: 0, versao: 0 };
+            var novo = { chances: (CONFIG.pizzaGameChancesIniciais != null ? CONFIG.pizzaGameChancesIniciais : 0), premioGanho: false, premioCodigo: null, ciclo: cicloAtual, rodada: 0, versao: 0 };
             pzSalvarEstado(novo);
             return novo;
         }
@@ -19720,10 +19878,7 @@ function closeLastOrdersModal() {
                 // se ele tentar confirmar sem ter direito, recebe o aviso pra comprar pizza primeiro.
                 var blocoPostou = document.getElementById('pzPostouBloco');
                 if (blocoPostou) blocoPostou.style.display = 'block';
-                var numeroP = (CONFIG.whatsappNumero || '').replace(/\D/g, '');
-                var msgP = encodeURIComponent('Olá! Compartilhei uma foto de vocês no meu Story e marquei ' + (CONFIG.selfieInstagram || '@pizzariaperfect') + ' 📸 e quero o código para ganhar mais ' + pzChancesPostou() + ' chances no Jogo da Pizza Grátis 🍕');
-                var waP = document.getElementById('pzLinkWhatsPostou');
-                if (waP) waP.href = numeroP ? ('https://wa.me/' + numeroP + '?text=' + msgP) : '#';
+                preencherNomeTelefoneCodigoJogo('pzNomePostou', 'pzTelefonePostou');
 
                 var erroP = document.getElementById('pzCodigoPostouErro');
                 if (erroP) erroP.style.display = 'none';
@@ -25687,6 +25842,11 @@ function closeLastOrdersModal() {
      Aplica ao vivo no recheck de 60s, sem recarregar e sem
      tocar no carrinho; botão desligado some e a coluna fecha
      o buraco sozinha.
+     AGRUPADOS (15/12/2026): fechado, só aparece o botão
+     principal (☰ OPÇÕES) para não ocupar o cardápio; tocar
+     nele mostra todos de uma vez, no mesmo formato, lado e
+     ordem configurados (a coluna do lado dele sobe para não
+     tampar o principal); tocar de novo esconde todos.
      ========================================== -->
 <style>
     /* Padrão inicial (antes da config chegar): todos à esquerda. */
@@ -25696,6 +25856,50 @@ function closeLastOrdersModal() {
     #pzFloatBtn{left:calc(26px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(254px + var(--safe-bottom,0px))!important}
     #vozBotaoFlutuante{left:calc(24px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(336px + var(--safe-bottom,0px))!important}
     #promoFloatBall{left:calc(20px + var(--safe-left,0px))!important;right:auto!important;bottom:calc(410px + var(--safe-bottom,0px))!important}
+    /* Botão principal que agrupa os flutuantes (15/12/2026) */
+    #botoesFlutuantesPrincipal{
+        position:fixed;left:calc(24px + var(--safe-left,0px));right:auto;
+        bottom:calc(24px + var(--safe-bottom,0px));z-index:1002;
+        width:60px;height:60px;padding:0;border:3px solid #fff;border-radius:50%;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;
+        background:linear-gradient(135deg,#FF6B35 0%,#E85A04 60%,#C2410C 100%);
+        color:#fff;font-family:inherit;cursor:pointer;touch-action:manipulation;
+        box-shadow:0 8px 30px rgba(232,90,4,.55),0 0 0 4px rgba(255,107,53,.2);
+        transition:transform .25s ease,box-shadow .25s ease;
+    }
+    #botoesFlutuantesPrincipal:hover{transform:scale(1.1)}
+    #botoesFlutuantesPrincipal .bfp-icone{font-size:24px;line-height:1;font-weight:900}
+    #botoesFlutuantesPrincipal .bfp-rotulo{font-size:8px;font-weight:800;letter-spacing:.5px;margin-top:2px;line-height:1.1}
+    /* Fechado: some a pilha inteira, fica só o principal.
+       visibility/opacity (não display) para não brigar com quem
+       liga/desliga cada botão (jogos, promo, microfone...). */
+    body.flutuantes-agrupados-fechados .whatsapp-float,
+    body.flutuantes-agrupados-fechados #lastOrdersBtn,
+    body.flutuantes-agrupados-fechados #cronoFloatBtn,
+    body.flutuantes-agrupados-fechados #pzFloatBtn,
+    body.flutuantes-agrupados-fechados #vozBotaoFlutuante,
+    body.flutuantes-agrupados-fechados #promoFloatBall{
+        opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+    }
+    /* Aberto: cada botão recebe o toque direto, sem overlay invisível
+       e sem o ícone/texto interno interceptar o clique. Botão desligado
+       continua fora pelo display:none de quem liga/desliga cada um. */
+    body.flutuantes-agrupados-abertos .whatsapp-float,
+    body.flutuantes-agrupados-abertos #lastOrdersBtn,
+    body.flutuantes-agrupados-abertos #cronoFloatBtn,
+    body.flutuantes-agrupados-abertos #pzFloatBtn,
+    body.flutuantes-agrupados-abertos #vozBotaoFlutuante,
+    body.flutuantes-agrupados-abertos #promoFloatBall{
+        opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+    }
+    body.flutuantes-agrupados-abertos .whatsapp-float > *,
+    body.flutuantes-agrupados-abertos #lastOrdersBtn > *,
+    body.flutuantes-agrupados-abertos #cronoFloatBtn > *,
+    body.flutuantes-agrupados-abertos #pzFloatBtn > *,
+    body.flutuantes-agrupados-abertos #vozBotaoFlutuante > *,
+    body.flutuantes-agrupados-abertos #promoFloatBall > *{
+        pointer-events:none!important;
+    }
 </style>
 <script>
 (function () {
@@ -25708,6 +25912,34 @@ function closeLastOrdersModal() {
         { id: 'microfone', rotulo: 'Microfone', seletor: '#vozBotaoFlutuante', largura: 60, altura: 60 },
         { id: 'promo', rotulo: 'Promoção/Combo', seletor: '#promoFloatBall', largura: 80, altura: 80 }
     ];
+    var PRINCIPAL_LARGURA = 60, PRINCIPAL_ALTURA = 60;
+    var flutuantesAbertos = false; // fechado por padrão: só o principal
+    var botaoPrincipal = document.getElementById('botoesFlutuantesPrincipal');
+    if (!botaoPrincipal) {
+        botaoPrincipal = document.createElement('button');
+        botaoPrincipal.type = 'button';
+        botaoPrincipal.id = 'botoesFlutuantesPrincipal';
+        botaoPrincipal.innerHTML = '<span class="bfp-icone" aria-hidden="true">☰</span><span class="bfp-rotulo">OPÇÕES</span>';
+        botaoPrincipal.setAttribute('aria-label', 'Mostrar botões de atalho');
+        botaoPrincipal.setAttribute('aria-expanded', 'false');
+        botaoPrincipal.title = 'Mostrar botões de atalho';
+        document.body.appendChild(botaoPrincipal);
+    }
+    // Lado do principal: lado da maioria dos botões configurados;
+    // empate = lado do botão de menor ordem. Estável mesmo quando
+    // um botão aparece/some (promo, pedir novamente).
+    function ladoBotaoPrincipal(cfg) {
+        var normalizada = normalizarBotoesFlutuantes(cfg);
+        var contagem = { esquerda: 0, direita: 0 };
+        var primeiro = null;
+        BOTOES_FLUTUANTES.forEach(function (b) {
+            var c = normalizada[b.id];
+            contagem[c.lado]++;
+            if (!primeiro || c.ordem < primeiro.ordem) primeiro = c;
+        });
+        if (contagem.esquerda === contagem.direita) return primeiro ? primeiro.lado : 'esquerda';
+        return contagem.direita > contagem.esquerda ? 'direita' : 'esquerda';
+    }
     function botoesFlutuantesPadrao() {
         var p = {};
         BOTOES_FLUTUANTES.forEach(function (b, i) { p[b.id] = { lado: 'esquerda', ordem: i }; });
@@ -25740,9 +25972,10 @@ function closeLastOrdersModal() {
     }
     // Cálculo puro (testável): ordem menor = mais embaixo na coluna.
     // visiveis: { id: true/false }; tamanhos opcionais { id:{largura,altura} }.
-    function calcularBotoesFlutuantes(config, visiveis, tamanhos) {
+    function calcularBotoesFlutuantes(config, visiveis, tamanhos, opcoes) {
         var cfg = normalizarBotoesFlutuantes(config);
         var base = 24, respiro = 14, margem = 20;
+        var extraPorLado = (opcoes && opcoes.extraPorLado) || {};
         var colunas = { esquerda: [], direita: [] };
         BOTOES_FLUTUANTES.forEach(function (b) {
             if (visiveis && visiveis[b.id] === false) return;
@@ -25759,7 +25992,7 @@ function closeLastOrdersModal() {
                 return (a.ordem - b.ordem) || a.id.localeCompare(b.id);
             });
             var larguraColuna = lista.reduce(function (m, b) { return Math.max(m, b.largura); }, 0);
-            var bottom = base;
+            var bottom = base + (Number(extraPorLado[lado]) || 0);
             lista.forEach(function (b) {
                 posicoes[b.id] = {
                     lado: lado, ordem: b.ordem, bottom: bottom,
@@ -25774,11 +26007,43 @@ function closeLastOrdersModal() {
     function elementoVisivel(el) {
         if (!el) return false;
         var estilo = window.getComputedStyle ? window.getComputedStyle(el) : null;
-        if (estilo && (estilo.display === 'none' || estilo.visibility === 'hidden')) return false;
+        if (estilo && estilo.display === 'none') return false;
+        // Fechado, a pilha fica visibility:hidden pelo agrupamento;
+        // isso não é botão desligado, então a posição continua
+        // calculada e abrir mostra tudo já no lugar certo.
+        if (flutuantesAbertos && estilo && estilo.visibility === 'hidden') return false;
         return true;
+    }
+    // WhatsApp flutuante: link direto para o número da loja vindo da
+    // config ao vivo (PDV), nunca o link curto antigo, que não
+    // abria direto na conversa da pizzaria. Número vazio ou
+    // inválido na config cai no número oficial da loja.
+    function urlWhatsAppFlutuante() {
+        var numero = '';
+        try {
+            if (typeof CONFIG !== 'undefined' && CONFIG && CONFIG.whatsappNumero) {
+                numero = String(CONFIG.whatsappNumero).replace(/\D/g, '');
+            }
+        } catch (e) { numero = ''; }
+        if (numero.length === 10 || numero.length === 11) numero = '55' + numero;
+        if (!/^55\d{10,11}$/.test(numero)) numero = '5561999969637';
+        return 'https://wa.me/' + numero + '?text=' +
+            encodeURIComponent('Olá! Quero falar com a Perfect Pizzaria.');
+    }
+    function atualizarLinkWhatsAppFlutuante() {
+        var url = urlWhatsAppFlutuante();
+        ['.whatsapp-float', '#linkWhatsApp'].forEach(function (seletor) {
+            var el = document.querySelector(seletor);
+            if (!el) return;
+            if (el.getAttribute('href') !== url) el.setAttribute('href', url);
+            el.setAttribute('target', '_blank');
+            el.setAttribute('rel', 'noopener noreferrer');
+        });
+        return url;
     }
     function aplicarBotoesFlutuantes() {
         try {
+            atualizarLinkWhatsAppFlutuante();
             var cfg = (typeof CONFIG !== 'undefined' && CONFIG) ? CONFIG.botoesFlutuantes : null;
             var elementos = {}, visiveis = {}, tamanhos = {};
             BOTOES_FLUTUANTES.forEach(function (b) {
@@ -25790,7 +26055,31 @@ function closeLastOrdersModal() {
                     altura: el.offsetHeight || b.altura
                 };
             });
-            var posicoes = calcularBotoesFlutuantes(cfg, visiveis, tamanhos);
+            var ladoPrincipal = ladoBotaoPrincipal(cfg);
+            var extraPorLado = { esquerda: 0, direita: 0 };
+            if (flutuantesAbertos) extraPorLado[ladoPrincipal] = PRINCIPAL_ALTURA + 14;
+            var posicoes = calcularBotoesFlutuantes(cfg, visiveis, tamanhos, { extraPorLado: extraPorLado });
+            if (botaoPrincipal) {
+                var larguraColunaPrincipal = PRINCIPAL_LARGURA;
+                BOTOES_FLUTUANTES.forEach(function (b) {
+                    if (visiveis[b.id] && posicoes[b.id] && posicoes[b.id].lado === ladoPrincipal) {
+                        larguraColunaPrincipal = Math.max(larguraColunaPrincipal, posicoes[b.id].largura);
+                    }
+                });
+                var deslocamentoPrincipal = 20 + Math.round((larguraColunaPrincipal - PRINCIPAL_LARGURA) / 2);
+                var definirPrincipal = function (prop, valor) {
+                    if (botaoPrincipal.style.getPropertyValue(prop) !== valor) botaoPrincipal.style.setProperty(prop, valor, 'important');
+                };
+                definirPrincipal('bottom', 'calc(24px + var(--safe-bottom, 0px))');
+                if (ladoPrincipal === 'esquerda') {
+                    definirPrincipal('left', 'calc(' + deslocamentoPrincipal + 'px + var(--safe-left, 0px))');
+                    definirPrincipal('right', 'auto');
+                } else {
+                    definirPrincipal('right', 'calc(' + deslocamentoPrincipal + 'px + var(--safe-right, 0px))');
+                    definirPrincipal('left', 'auto');
+                }
+                botaoPrincipal.setAttribute('data-botao-flutuante-lado', ladoPrincipal);
+            }
             BOTOES_FLUTUANTES.forEach(function (b) {
                 var el = elementos[b.id], p = posicoes[b.id];
                 if (!el || !p) return;
@@ -25814,13 +26103,64 @@ function closeLastOrdersModal() {
             return {};
         }
     }
+    // Abrir/fechar a pilha. Só mexe em classe/aria/tabindex dos
+    // botões; a função de cada um (onclick/href) fica intacta.
+    function alternarBotoesFlutuantes(forcar) {
+        flutuantesAbertos = (typeof forcar === 'boolean') ? forcar : !flutuantesAbertos;
+        document.body.classList.toggle('flutuantes-agrupados-fechados', !flutuantesAbertos);
+        document.body.classList.toggle('flutuantes-agrupados-abertos', flutuantesAbertos);
+        if (botaoPrincipal) {
+            var icone = botaoPrincipal.querySelector('.bfp-icone');
+            var rotulo = botaoPrincipal.querySelector('.bfp-rotulo');
+            if (icone) icone.textContent = flutuantesAbertos ? '✕' : '☰';
+            if (rotulo) rotulo.textContent = flutuantesAbertos ? 'FECHAR' : 'OPÇÕES';
+            botaoPrincipal.setAttribute('aria-expanded', flutuantesAbertos ? 'true' : 'false');
+            botaoPrincipal.setAttribute('aria-label', flutuantesAbertos ? 'Esconder botões de atalho' : 'Mostrar botões de atalho');
+            botaoPrincipal.title = flutuantesAbertos ? 'Esconder botões de atalho' : 'Mostrar botões de atalho';
+        }
+        BOTOES_FLUTUANTES.forEach(function (b) {
+            var el = document.querySelector(b.seletor);
+            if (!el) return;
+            if (flutuantesAbertos) {
+                el.removeAttribute('aria-hidden');
+                if (el.getAttribute('data-tabindex-original') !== null) {
+                    var original = el.getAttribute('data-tabindex-original');
+                    if (original === '') el.removeAttribute('tabindex');
+                    else el.setAttribute('tabindex', original);
+                    el.removeAttribute('data-tabindex-original');
+                }
+            } else {
+                el.setAttribute('aria-hidden', 'true');
+                if (el.getAttribute('data-tabindex-original') === null) {
+                    el.setAttribute('data-tabindex-original', el.getAttribute('tabindex') || '');
+                }
+                el.setAttribute('tabindex', '-1');
+            }
+        });
+        aplicarBotoesFlutuantes();
+        return flutuantesAbertos;
+    }
+    if (botaoPrincipal) {
+        botaoPrincipal.addEventListener('click', function () { alternarBotoesFlutuantes(); });
+    }
+    document.addEventListener('keydown', function (e) {
+        if (flutuantesAbertos && (e.key === 'Escape' || e.key === 'Esc')) alternarBotoesFlutuantes(false);
+    });
     window.aplicarBotoesFlutuantes = aplicarBotoesFlutuantes;
+    window.atualizarLinkWhatsAppFlutuante = atualizarLinkWhatsAppFlutuante;
     window.normalizarBotoesFlutuantes = normalizarBotoesFlutuantes;
+    window.alternarBotoesFlutuantes = alternarBotoesFlutuantes;
     window._testeBotoesFlutuantes = {
         padrao: botoesFlutuantesPadrao,
         normalizar: normalizarBotoesFlutuantes,
         calcular: calcularBotoesFlutuantes,
         aplicar: aplicarBotoesFlutuantes,
+        alternar: alternarBotoesFlutuantes,
+        abertos: function () { return flutuantesAbertos; },
+        principal: function () { return botaoPrincipal; },
+        ladoPrincipal: ladoBotaoPrincipal,
+        urlWhatsApp: urlWhatsAppFlutuante,
+        atualizarWhatsApp: atualizarLinkWhatsAppFlutuante,
         botoes: BOTOES_FLUTUANTES
     };
     // Botão que aparece/some (promo, jogos, microfone) fecha/abre
@@ -25837,7 +26177,7 @@ function closeLastOrdersModal() {
             if (el) observador.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
         });
     }
-    aplicarBotoesFlutuantes();
+    alternarBotoesFlutuantes(false); // nasce fechado: só o principal
     window.addEventListener('resize', agendarAplicacao);
     setInterval(aplicarBotoesFlutuantes, 5000);
 })();
