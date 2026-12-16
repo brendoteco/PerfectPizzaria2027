@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-16-codigo-pedido-whatsapp -->
+<!-- VERSAO: 2026-12-16-codigos-sorte-comanda -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -14024,6 +14024,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         if (typeof window.pzResetAposFinalizarPedido === 'function') window.pzResetAposFinalizarPedido();
 
         AppState.cart = [];
+        try { if (typeof window.pzLimparCodigosSortePedidoAtual === 'function') window.pzLimparCodigosSortePedidoAtual(); } catch (e) {}
         seloClientePedidoAtual = '';
         contatoPedidoEmAndamento = null;
         try { limparConviteAposPedidoEnviado(); } catch (e) {}
@@ -14386,6 +14387,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 percentual: CONFIG.cupomDesconto,
                 valor: valorDescontoCupomAtual()
             } : null,
+            codigosSorteJogoPizza: (window._codigosSortePedidoAtual && Array.isArray(window._codigosSortePedidoAtual.itens)) ? window._codigosSortePedidoAtual.itens : [],
             origem: 'selo10',
             data: new Date().toISOString()
         };
@@ -14618,7 +14620,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 codigoCurto: codigoCurtoDoPedido(ultimoCodigoPedidoPDV),
                 convite: payload.convite || null,
                 descontoConvite: payload.descontoConvite || null,
-                cupom: payload.cupom || null
+                cupom: payload.cupom || null,
+                codigosSorteJogoPizza: payload.codigosSorteJogoPizza || []
             };
             gravarPedidoFirebaseComRetry(registro, 1, avisarPrimeiraTentativa)
                 .then(function() { console.log('[Firebase] Pedido gravado para impressão automática.'); })
@@ -14734,6 +14737,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 n: convitePedidoAtual.desconto.numero
             } : null,
             sel: stampCodes || [],
+            cs: (window._codigosSortePedidoAtual && Array.isArray(window._codigosSortePedidoAtual.itens)) ? window._codigosSortePedidoAtual.itens : [],
             itens: itens
         };
 
@@ -20308,20 +20312,51 @@ function closeLastOrdersModal() {
             }
             if (typeof atualizarCronometrosSite === 'function') atualizarCronometrosSite();
             // Patch na mensagem do WhatsApp: avisa sobre o prêmio ganho no jogo da pizza, e avisa quantos
-            // Códigos da Sorte o cliente ganhou (1 por Pizza Grande) — a atendente manda o(s) código(s)
-            // manualmente pelo WhatsApp, riscando da lista de códigos, igual já é feito no Jogo do Guaraná.
+            // Códigos da Sorte o cliente ganhou (1 por Pizza Grande). Os códigos vão na mensagem do
+            // pedido E guardados no pedido/comanda, para o botão Enviar código do PDV reenviar os
+            // mesmos códigos todos de uma vez se o cliente perguntar.
+            var _pzCodigosPedidoCache = { assinatura: '', info: null };
+            window.pzLimparCodigosSortePedidoAtual = function() {
+                _pzCodigosPedidoCache = { assinatura: '', info: null };
+                window._codigosSortePedidoAtual = null;
+            };
+            function pzAssinaturaPedidoAtual(endereco, stampCodes) {
+                try {
+                    return JSON.stringify({
+                        endereco: endereco || '',
+                        selos: stampCodes || [],
+                        tipo: AppState.deliveryType || '',
+                        pagamento: AppState.selectedPayment || '',
+                        telefone: (typeof obterWhatsappClienteDigitos === 'function') ? obterWhatsappClienteDigitos() : '',
+                        total: (typeof totalComTaxa === 'function') ? totalComTaxa() : 0,
+                        itens: (AppState.cart || []).map(function(item) {
+                            return [item.nome || '', (item.flavors || []).join('/'), item.tamanho || '', item.qty || 1, item.preco || 0, item.borda || ''];
+                        })
+                    });
+                } catch (e) { return ''; }
+            }
             if (typeof construirMensagemWhatsApp === 'function') {
                 var _origPz = construirMensagemWhatsApp;
-                window.construirMensagemWhatsApp = function() {
+                window.construirMensagemWhatsApp = function(endereco, stampCodes) {
                     var qtdGrandes = pzContarPizzasGrandesNoCarrinho();
+                    var info = null;
+                    if (qtdGrandes > 0 && CONFIG.pizzaGameAtivo) {
+                        var assinatura = pzAssinaturaPedidoAtual(endereco, stampCodes);
+                        if (assinatura && _pzCodigosPedidoCache.assinatura === assinatura && _pzCodigosPedidoCache.info) {
+                            info = _pzCodigosPedidoCache.info;
+                        } else {
+                            info = pzGerarTentativas(qtdGrandes);
+                            _pzCodigosPedidoCache = { assinatura: assinatura, info: info };
+                        }
+                    } else {
+                        _pzCodigosPedidoCache = { assinatura: '', info: null };
+                    }
+                    window._codigosSortePedidoAtual = info;
                     var msg = _origPz.apply(this, arguments);
                     if (window._pzGanhouPremio) {
                         msg += encodeURIComponent('\n\n🏆 *Prêmio do jogo: ' + (window._pzPremioTexto || pzPremioTexto()) + '*' + (window._pzPremioCodigo ? ' — código ' + window._pzPremioCodigo : ' — conferir a tela do cliente') + ' (cliente acertou o cronômetro)!');
                     }
-                    if (qtdGrandes > 0 && CONFIG.pizzaGameAtivo) {
-                        // O(s) Código(s) da Sorte já vão na mensagem, numerados por TENTATIVA; cada código novo é único e registrado por hash na nuvem.
-                        // A contagem é espelhada na nuvem pelo telefone/aparelho.
-                        var info = pzGerarTentativas(qtdGrandes);
+                    if (info && info.itens && info.itens.length) {
                         var linhasCod = info.itens.map(function(t) {
                             return '🎟️ Tentativa nº ' + t.n + ' — Código: *' + t.codigo + '*';
                         }).join('\n');
@@ -26264,7 +26299,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-16-codigo-pedido-whatsapp';
+ var SELO10_VERSAO_ATUAL='2026-12-16-codigos-sorte-comanda';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}

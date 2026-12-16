@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-borda-volta-sem-borda -->
+<!-- PDV-VERSAO: 2026-12-16-codigos-sorte-comanda -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -8372,6 +8372,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 convite: sanitizarConvitePDV(payload.convite),
                 descontoConvite: sanitizarDescontoConvitePDV(payload.descontoConvite),
                 cupom: sanitizarCupomPDV(payload.cupom),
+                codigosSorteJogoPizza: sanitizarCodigosSorteJogoPDV(payload.codigosSorteJogoPizza),
                 pedidoSelo10Id: payload.id || null,
                 pedidoCriadoEm: (typeof payload.data === 'string' && payload.data) ? payload.data : null
             };
@@ -8538,6 +8539,32 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 percentual: Math.round(percentual * 10000) / 10000,
                 valor: Math.round(desconto * 100) / 100
             };
+        }
+
+        // Códigos da Sorte do jogo da pizza grátis: 1 por Pizza
+        // Grande comprada no site. Eles nascem no Selo10, vão na
+        // mensagem do pedido e ficam guardados na comanda para o
+        // botão Enviar código reenviar os MESMOS códigos (nunca
+        // gera código novo aqui, senão o cliente ganharia chance
+        // a mais). Comanda antiga/manual sem código guardado:
+        // avisa, sem inventar.
+        function sanitizarCodigosSorteJogoPDV(valor) {
+            if (!Array.isArray(valor)) return [];
+            var vistos = {}, out = [];
+            valor.slice(0, 99).forEach(function(item) {
+                var bruto = (item && typeof item === 'object') ? (item.codigo || item.c || '') : item;
+                var codigo = String(bruto || '').trim().toUpperCase();
+                if (!/^[A-Z0-9]{8}$/.test(codigo) || vistos[codigo]) return;
+                vistos[codigo] = true;
+                var n = (item && typeof item === 'object') ? parseInt(item.n, 10) : 0;
+                out.push({ n: (n > 0 ? n : out.length + 1), codigo: codigo });
+            });
+            return out;
+        }
+        function contarPizzasGrandesComandaPDV(comanda) {
+            return ((comanda && comanda.itens) || []).filter(function(item) {
+                return item && item.tipo === 'pizza' && /grande/i.test(String(item.tamanho || ''));
+            }).length;
         }
 
         function linhaCupomPDV(cupom) {
@@ -9500,6 +9527,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 convite: sanitizarConvitePDV(pedido.convite),
                 descontoConvite: sanitizarDescontoConvitePDV(pedido.descontoConvite),
                 cupom: sanitizarCupomPDV(pedido.cupom),
+                codigosSorteJogoPizza: sanitizarCodigosSorteJogoPDV(pedido.codigosSorteJogoPizza),
                 id: pedido.id || ''
             };
             if (!validarPedidoSelo10(payload)) return null;
@@ -9524,6 +9552,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 convite: sanitizarConvitePDV(payload.convite),
                 descontoConvite: sanitizarDescontoConvitePDV(payload.descontoConvite),
                 cupom: sanitizarCupomPDV(payload.cupom),
+                codigosSorteJogoPizza: sanitizarCodigosSorteJogoPDV(payload.codigosSorteJogoPizza),
                 pedidoSelo10Id: payload.id || null,
                 pedidoCriadoEm: (typeof pedido.data === 'string' && pedido.data) ? pedido.data : null
             };
@@ -10464,7 +10493,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-borda-volta-sem-borda';
+        var PDV_VERSAO_ATUAL = '2026-12-16-codigos-sorte-comanda';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -12575,6 +12604,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 convite: sanitizarConvitePDV(state.pedidoEmAndamento.convite),
                 descontoConvite: sanitizarDescontoConvitePDV(state.pedidoEmAndamento.descontoConvite),
                 cupom: sanitizarCupomPDV(state.pedidoEmAndamento.cupom),
+                codigosSorteJogoPizza: sanitizarCodigosSorteJogoPDV(state.pedidoEmAndamento.codigosSorteJogoPizza),
                 pedidoSelo10Id: state.pedidoEmAndamento.pedidoSelo10Id || null,
                 codigoCurtoPedido: state.pedidoEmAndamento.codigoCurtoPedido || codigoCurtoPedidoPDV(state.pedidoEmAndamento) || null,
                 itens: JSON.parse(JSON.stringify(state.pedidoEmAndamento.itens)),
@@ -12816,6 +12846,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 convite: sanitizarConvitePDV(payload.cv),
                 descontoConvite: sanitizarDescontoConvitePDV(payload.dc),
                 cupom: sanitizarCupomPDV(payload.cup),
+                codigosSorteJogoPizza: sanitizarCodigosSorteJogoPDV(payload.cs),
                 pedidoSelo10Id: codigo,
                 pedidoCriadoEm: (typeof payload.ts === 'number' && payload.ts > 0) ? new Date(payload.ts).toISOString() : null
             };
@@ -15589,7 +15620,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                             <button class="btn-action-sm btn-print" onclick="printComandaOptimizedById(${c.id})">
                                 <i class="fas fa-print"></i><span>Imprimir</span>
                             </button>
-                            ${codigoCurtoPedidoPDV(c) ? `<button class="btn-action-sm btn-whatsapp" onclick="enviarCodigoPedidoWhatsApp(${c.id})" title="Enviar código do pedido para o WhatsApp do cliente"><i class="fas fa-key"></i><span>Enviar código</span></button>` : ''}
+                            <button class="btn-action-sm btn-whatsapp" onclick="enviarCodigosSorteJogoWhatsApp(${c.id})" title="Reenviar os códigos do jogo da pizza grátis para o WhatsApp do cliente"><i class="fas fa-key"></i><span>Enviar código</span></button>
                             <button class="btn-action-sm btn-whatsapp" onclick="sendComandaWhatsApp(${c.id})" title="Enviar pedido para o WhatsApp">
                                 <i class="fab fa-whatsapp"></i><span>WhatsApp</span>
                             </button>
@@ -15621,23 +15652,53 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             return codigo;
         }
 
-        // Envia o código curto do pedido para o WhatsApp do cliente.
-        function enviarCodigoPedidoWhatsApp(id) {
+        // Reenvia os Códigos da Sorte do jogo da pizza grátis
+        // (cronômetro de 10 segundos) para o WhatsApp do cliente:
+        // 1 código por Pizza Grande do pedido, todos numa
+        // mensagem só, num clique. São os MESMOS códigos que já
+        // foram na mensagem do pedido — aqui não se gera código
+        // novo. O código curto do pedido continua só no selo da
+        // comanda, para importar. Sem código guardado nesta
+        // comanda (pedido antigo ou manual), avisa sem inventar.
+        function enviarCodigosSorteJogoWhatsApp(id) {
             var comanda = state.comandas.find(function(c) { return c.id === id; });
             if (!comanda) { showToast('Comanda não encontrada!', 'error'); return; }
-            var codigo = codigoCurtoPedidoPDV(comanda);
-            if (!codigo) { showToast('Esta comanda não tem código de pedido do site.', 'error'); return; }
+            var codigos = sanitizarCodigosSorteJogoPDV(comanda.codigosSorteJogoPizza);
+            var qtdGrandes = contarPizzasGrandesComandaPDV(comanda);
+            if (!codigos.length) {
+                showToast(qtdGrandes > 0
+                    ? 'Esta comanda tem ' + qtdGrandes + ' Pizza(s) Grande, mas nenhum Código da Sorte ficou registrado nela. Confira a mensagem original do pedido — não vou gerar código novo.'
+                    : 'Esta comanda não tem Código da Sorte do jogo da pizza grátis registrado.', 'error');
+                return;
+            }
+            if (qtdGrandes > 0 && codigos.length < qtdGrandes) {
+                showToast('Só ' + codigos.length + ' de ' + qtdGrandes + ' códigos ficaram registrados nesta comanda. Confira a mensagem original do pedido antes de reenviar.', 'error');
+                return;
+            }
             var numero = normalizarNumeroContatoPDV(comanda.telefone || '');
-            if (!numero) { showToast('Comanda sem WhatsApp do cliente. Código: #' + codigo, 'error'); return; }
+            if (!numero) {
+                showToast('Comanda sem WhatsApp do cliente. Código(s) do jogo: ' + codigos.map(function(c) { return c.codigo; }).join(', '), 'error');
+                return;
+            }
             var nome = String(comanda.nome || '').trim();
+            var alvo = 10;
+            try {
+                var cfgJogo = garantirSelo10Config();
+                var alvoCfg = Number(cfgJogo && cfgJogo.jogoPizzaTempoAlvo);
+                if (isFinite(alvoCfg) && alvoCfg > 0) alvo = alvoCfg;
+            } catch (e) {}
+            var alvoTexto = alvo.toFixed(2).replace('.', ',');
+            var linhas = codigos.map(function(c) {
+                return '🎟️ Tentativa nº ' + c.n + ' — Código: *' + c.codigo + '*';
+            }).join('\n');
             var msg = '🍕 *Perfect Pizzaria*\n\n' + (nome ? 'Olá, ' + nome + '! ' : 'Olá! ') +
-                'Seu pedido foi recebido.\n🔑 *Código do pedido:* #' + codigo +
-                '\n🧾 Comanda #' + String(comanda.numero).padStart(3, '0') +
-                '\n💰 Total: ' + formatMoney(comanda.total || 0) +
-                '\n\nGuarde esse código. Obrigado pela preferência! 🙏';
+                'Reenviando seu(s) código(s) do *Jogo da Pizza Grátis* 🎯\n' +
+                'É 1 código por Pizza Grande do seu pedido — ' +
+                (codigos.length > 1 ? codigos.length + ' códigos' : '1 código') + ':\n\n' +
+                linhas +
+                '\n\nCada código vale +1 chance: digite no site, na tela do jogo, e tente cravar ' + alvoTexto + ' segundos no cronômetro para ganhar a pizza grátis. Boa sorte! 🍕🙏';
             window.open('https://wa.me/' + numero + '?text=' + encodeURIComponent(msg), '_blank');
         }
-
 
         // Envia o pedido finalizado (comanda) para o WhatsApp configurado em Ajustes
         function sendComandaWhatsApp(id) {
@@ -17526,6 +17587,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 convite: sanitizarConvitePDV(comanda.convite),
                 descontoConvite: sanitizarDescontoConvitePDV(comanda.descontoConvite),
                 cupom: sanitizarCupomPDV(comanda.cupom),
+                codigosSorteJogoPizza: sanitizarCodigosSorteJogoPDV(comanda.codigosSorteJogoPizza),
                 pedidoSelo10Id: comanda.pedidoSelo10Id || null,
                 pedidoCriadoEm: comanda.pedidoCriadoEm || comanda.criadoEm || comanda.timestamp || null
             };
