@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-15n-cronometros-config -->
+<!-- VERSAO: 2026-12-16-sem-sw-invalido -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -36,7 +36,7 @@ function recarregar(){guardar();ls('ultima',String(Date.now()));ls('restaurar','
  catch(e){location.replace(u.href)}}
 var tratando=false;
 function tratar(msg){if(tratando)return;var m=String(msg||'');
- if(/ResizeObserver|Script error\.?$|ResizeObserver loop/i.test(m))return;
+ if(/ResizeObserver|Script error\.?$|ResizeObserver loop|ServiceWorker|serviceWorker\.register/i.test(m))return;
  tratando=true;registrar(m);guardar();
  var ultima=parseInt(ls('ultima')||'0',10);
  if(Date.now()-ultima>600000){setTimeout(recarregar,400)}
@@ -16072,11 +16072,6 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
     });
 
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('data:text/javascript,').catch(() => {
-            // Silenciosamente falha - não é crítico
-        });
-    }
 
     // ==========================================
     // ANIMAÇÃO PULSE-RED PARA CRONÔMETRO - NOVO

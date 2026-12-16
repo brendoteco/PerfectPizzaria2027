@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-15n-cronometros-config -->
+<!-- PDV-VERSAO: 2026-12-16-sem-sw-invalido -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -36,7 +36,7 @@ function recarregar(){guardar();ls('ultima',String(Date.now()));ls('restaurar','
  catch(e){location.replace(u.href)}}
 var tratando=false;
 function tratar(msg){if(tratando)return;var m=String(msg||'');
- if(/ResizeObserver|Script error\.?$|ResizeObserver loop/i.test(m))return;
+ if(/ResizeObserver|Script error\.?$|ResizeObserver loop|ServiceWorker|serviceWorker\.register/i.test(m))return;
  tratando=true;registrar(m);guardar();
  var ultima=parseInt(ls('ultima')||'0',10);
  if(Date.now()-ultima>600000){setTimeout(recarregar,400)}
@@ -10148,7 +10148,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-15n-cronometros-config';
+        var PDV_VERSAO_ATUAL = '2026-12-16-sem-sw-invalido';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -21964,14 +21964,6 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             _lucroRealAtualizarIntervalo();
         }
 
-        // Service Worker para PWA (opcional)
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('data:text/javascript,' + encodeURIComponent(`
-                self.addEventListener('install', e => e.waitUntil(self.skipWaiting()));
-                self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-                self.addEventListener('fetch', e => e.respondWith(fetch(e.request).catch(() => new Response('Offline'))));
-            `)).catch(() => {});
-        }
 
         // ==========================================
         // PERSISTÊNCIA REFORÇADA
