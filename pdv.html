@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-bebidas-como-antes -->
+<!-- PDV-VERSAO: 2026-12-16-bebida-custo-lucro -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -10443,7 +10443,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-bebidas-como-antes';
+        var PDV_VERSAO_ATUAL = '2026-12-16-bebida-custo-lucro';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -12002,7 +12002,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                             ${item.tipo === 'pizza' ? '🍕' : item.tipo === 'bebida' ? '🥤' : item.tipo === 'avulso' ? '💰' : item.tipo === 'obs' ? '⚠️' : '📍'} ${getItemDisplayName(item)}
                         </div>
                         <div class="pedido-em-andamento-item-detalhes">
-                            ${item.tamanho ? item.tamanho : ''} ${item.borda && item.borda !== 'Sem Borda' ? (/^Borda[: ]/.test(item.borda) ? '• ' + item.borda : '• Borda: ' + item.borda) : ''} ${item.adicionais && item.adicionais.length ? '• Adicionais: ' + item.adicionais.map(a => a.nome + (a.tipo === 'kg' ? ' ' + a.quantidade + 'g' : (a.quantidade > 1 ? ' x' + a.quantidade : ''))).join(', ') : ''}
+                            ${item.tamanho ? item.tamanho : ''} ${item.tipo === 'pizza' ? '• ' + (/^Borda[: ]/.test(item.borda || '') ? escapeHtml(item.borda) : 'Borda: ' + escapeHtml(item.borda || 'Sem Borda')) + ' • Pizza: ' + formatMoney(Math.max(0, (item.preco || 0) - precoBordaItemPDV(item.borda))) + ' + Borda: ' + (precoBordaItemPDV(item.borda) > 0 ? formatMoney(precoBordaItemPDV(item.borda)) : 'Grátis') : (item.borda && item.borda !== 'Sem Borda' ? (/^Borda[: ]/.test(item.borda) ? '• ' + escapeHtml(item.borda) : '• Borda: ' + escapeHtml(item.borda)) : '')} ${item.adicionais && item.adicionais.length ? '• Adicionais: ' + item.adicionais.map(a => escapeHtml(a.nome) + (a.tipo === 'kg' ? ' ' + a.quantidade + 'g' : (a.quantidade > 1 ? ' x' + a.quantidade : ''))).join(', ') : ''}
                         </div>
                     </div>
                     <div class="pedido-em-andamento-item-preco">${item.gratis ? 'GRÁTIS' : formatMoney(item.preco)}</div>
@@ -15898,44 +15898,57 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             const box = document.getElementById('summaryBox');
             const priceEl = document.getElementById('summaryPrice');
             const calcEl = document.getElementById('summaryCalc');
-            
-            if (!state.multiFlavor.second) {
+            const { base, second, third, tamanho, max, borda } = state.multiFlavor;
+
+            if (!base) {
                 box.style.display = 'none';
                 return;
             }
-            
+
             box.style.display = 'block';
-            
+            const tamanhoText = tamanho === 'media' ? 'Média' : 'Grande';
+            const precoSabor = function(pizza) {
+                return tamanho === 'media' ? (pizza.preco || 0) : (pizza.precoGrande || pizza.preco || 0);
+            };
+            const sabores = [base, second, third].filter(Boolean);
+            const fracao = max === 3 ? '1/3' : '1/2';
+            const linhasSabores = sabores.map(function(pizza) {
+                return fracao + ' ' + escapeHtml(pizza.nome) + ' (' + tamanhoText + '): ' + formatMoney(precoSabor(pizza));
+            });
+            const bordaNome = borda?.nome || 'Sem Borda';
+            const bordaPreco = borda?.preco || 0;
+            const linhaBorda = 'Borda: ' + escapeHtml(bordaNome) + ' — ' + (bordaPreco > 0 ? '+ ' + formatMoney(bordaPreco) : 'Grátis');
+
+            // Antes de escolher o 2º sabor, o resumo já mostra o que foi
+            // escolhido e avisa o que falta, sem fingir um total final.
+            if (!second) {
+                priceEl.textContent = 'Escolha o 2º sabor';
+                calcEl.innerHTML = '<strong>Pizza ' + tamanhoText + ' ' + (max === 3 ? '3' : '2') + ' Sabores</strong><br>' +
+                    linhasSabores.join('<br>') + '<br>' + linhaBorda +
+                    '<br><strong>Falta escolher o 2º sabor' + (max === 3 ? ' e o 3º sabor' : '') + '</strong>';
+                return;
+            }
+
             let pizzaPrice, calculation, rule;
-            const { base, second, third, tamanho, max, borda } = state.multiFlavor;
-            
             if (max === 3 && tamanho === 'grande') {
                 pizzaPrice = getPrecoTresSabores();
-                rule = 'Preço fixo Grande 3 sabores';
-                calculation = `Promoção 3 sabores: ${formatMoney(pizzaPrice)}`;
+                rule = 'Preço fixo da promoção Grande 3 Sabores + borda';
+                calculation = 'Valor cobrado da pizza (promoção): ' + formatMoney(pizzaPrice);
             } else {
-                const basePrice = tamanho === 'media' ? base.preco : (base.precoGrande || base.preco);
-                const secondPrice = tamanho === 'media' ? second.preco : (second.precoGrande || second.preco);
-                
-                pizzaPrice = Math.max(basePrice, secondPrice);
-                let highestName = basePrice >= secondPrice ? base.nome : second.nome;
-                
-                if (third) {
-                    const thirdPrice = tamanho === 'media' ? third.preco : (third.precoGrande || third.preco);
-                    if (thirdPrice > pizzaPrice) {
-                        pizzaPrice = thirdPrice;
-                        highestName = third.nome;
-                    }
-                }
-                
-                rule = 'Valor do sabor maior + borda';
-                calculation = `Maior sabor (${highestName}): ${formatMoney(pizzaPrice)}`;
+                const precos = sabores.map(precoSabor);
+                pizzaPrice = Math.max.apply(null, precos);
+                const maior = sabores[precos.indexOf(pizzaPrice)];
+                rule = 'Cobrado pelo sabor de maior valor + borda';
+                calculation = 'Valor cobrado da pizza (maior sabor: ' + escapeHtml(maior.nome) + '): ' + formatMoney(pizzaPrice);
             }
-            
-            const total = pizzaPrice + (borda?.preco || 0);
-            
+
+            const total = pizzaPrice + bordaPreco;
             priceEl.textContent = formatMoney(total);
-            calcEl.innerHTML = `${calculation}<br>Borda (${borda?.nome || 'Sem'}): ${borda?.preco > 0 ? formatMoney(borda.preco) : 'Grátis'}<br><strong>${rule}</strong>`;
+            calcEl.innerHTML = '<strong>Pizza ' + tamanhoText + ' ' + (max === 3 ? '3' : sabores.length) + ' Sabores</strong><br>' +
+                linhasSabores.join('<br>') + '<br>' + calculation + '<br>' + linhaBorda +
+                '<br><strong>Total: ' + formatMoney(pizzaPrice) + ' + ' + (bordaPreco > 0 ? formatMoney(bordaPreco) : 'R$ 0,00') + ' = ' + formatMoney(total) + '</strong>' +
+                (max === 3 && !third ? '<br><strong>Falta escolher o 3º sabor, ou toque em Manter 2 sabores apenas</strong>' : '') +
+                '<br><strong>' + rule + '</strong>';
         }
 
         function closeModal() {
@@ -17772,6 +17785,21 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             closeBebidasModal();
         }
 
+
+        // Custo/lucro da bebida, igual aos selos das pizzas.
+        // Usa somente o custo de compra cadastrado; sem custo, avisa
+        // para preencher e não inventa lucro.
+        function bebidaCustoLucroBadge(b) {
+            const custo = Number(b && b.custo);
+            if (!Number.isFinite(custo) || custo <= 0) {
+                return `<div class="pizza-custo-row"><span class="pizza-lucro-badge" style="color:#F39C12;">⚠️ Sem custo — preencher custo de compra</span></div>`;
+            }
+            const lucro = (Number(b.preco) || 0) - custo;
+            const cor = lucro >= 0 ? '#27AE60' : '#E74C3C';
+            const sinal = (lucro >= 0 ? '+' : '-') + formatMoney(Math.abs(lucro));
+            return `<div class="pizza-custo-row"><span class="pizza-custo-badge">💰 Custo ${formatMoney(custo)}</span><span class="pizza-lucro-badge" style="color:${cor};">Lucro ${sinal}</span></div>`;
+        }
+
         function renderBebidas() {
             const grid = document.getElementById('bebidasGrid');
             let bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas' && itemAtivo(p));
@@ -17804,6 +17832,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                             <span>${formatMoney(b.preco)}</span>
                         </span>
                     </div>
+                    ${bebidaCustoLucroBadge(b)}
                 </div>`;
             }).join('');
         }
@@ -20250,6 +20279,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <div class="precos">
                         <span class="preco-media">${formatMoney(b.preco)}</span>
                     </div>
+                    ${bebidaCustoLucroBadge(b)}
                 </div>
             `).join('');
             
