@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-cardapio-pizza-como-antes -->
+<!-- PDV-VERSAO: 2026-12-16-pdv-melhorias -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -4901,6 +4901,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <i class="fab fa-whatsapp"></i>
                     <span>Enviar Relatório</span>
                 </button>
+                <button class="btn-report" style="background: #2E5A88; color: white;" onclick="exportarVendasCSVPDV()">
+                    <i class="fas fa-file-csv"></i>
+                    <span>Exportar CSV das vendas do período</span>
+                </button>
                 <button class="btn-report" style="background: var(--danger); color: white;" onclick="deleteVendasPeriodo()">
                     <i class="fas fa-trash"></i>
                     <span>Excluir vendas</span>
@@ -6298,7 +6302,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <textarea class="input-field" id="importarPedidoCodigo" rows="5" placeholder="#A3F9K2"></textarea>
                 </div>
                 <button type="button" class="btn-secondary" style="margin-bottom:10px;" onclick="colarCodigoImportarPDV()">📋 Colar código</button>
-                <button class="btn-primary" onclick="confirmImportarPedido()">
+                <button class="btn-primary" id="btnConfirmarImportarPedido" onclick="confirmImportarPedido()">
                     <i class="fas fa-check"></i> Importar Pedido
                 </button>
             </div>
@@ -6340,7 +6344,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 </div>
                 <div class="input-group">
                     <label>Total (R$)</label>
-                    <input type="number" class="input-field" id="editTotal" step="0.01">
+                    <input type="text" inputmode="decimal" class="input-field" id="editTotal" placeholder="Ex.: 80,00">
                 </div>
                 <div class="payment-methods" style="margin-bottom: 15px;">
                     <button class="payment-btn pix" onclick="selectEditPayment('pix')">
@@ -9043,7 +9047,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (ag.comandaCriada) {
                 acoes += '<button class="agenda-btn" disabled>🧾 Comanda #' + String(ag.comandaNumero || '?').padStart(3, '0') + ' criada</button>';
             } else if (ag.status !== 'cancelado') {
-                acoes += '<button class="agenda-btn comanda" onclick="criarComandaAgendamentoPDV(\'' + chave + '\')">🧾 Criar comanda</button>';
+                acoes += '<button class="agenda-btn comanda" data-criar-comanda-agenda="' + chave + '" onclick="criarComandaAgendamentoPDV(\'' + chave + '\')">🧾 Criar comanda</button>';
             }
             if (ag.status !== 'cancelado') {
                 acoes += '<button class="agenda-btn cancel" onclick="cancelarAgendamentoPDV(\'' + chave + '\')">❌ Cancelar</button>';
@@ -9161,7 +9165,34 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // iguais continua uma linha só, como o cliente montou). Sem
         // impressão automática. Depois de criada, o agendamento fica
         // marcado na nuvem e o botão não cria outra.
+        var _criandoComandaAgendaPDV = {};
         function criarComandaAgendamentoPDV(chaveCod) {
+            var chaveTrava;
+            try { chaveTrava = decodeURIComponent(chaveCod); } catch (e) { chaveTrava = String(chaveCod || ''); }
+            if (_criandoComandaAgendaPDV[chaveTrava]) return;
+            _criandoComandaAgendaPDV[chaveTrava] = true;
+            var btnsAgenda = [];
+            document.querySelectorAll('[data-criar-comanda-agenda]').forEach(function(b) {
+                if (b.getAttribute('data-criar-comanda-agenda') === chaveCod) {
+                    btnsAgenda.push(b);
+                    b.disabled = true;
+                    b.textContent = '⏳ Criando comanda...';
+                }
+            });
+            try {
+                criarComandaAgendamentoPDVInterno(chaveCod);
+            } finally {
+                var agTrava = agendamentosPDVAtual[chaveTrava];
+                var criadaTrava = !!(agTrava && agTrava.comandaCriada) ||
+                    (state.comandas || []).some(function(c) { return agTrava && c.agendamentoCod && agTrava.cod && c.agendamentoCod === agTrava.cod; });
+                btnsAgenda.forEach(function(b) {
+                    if (criadaTrava) { b.disabled = true; b.textContent = '🧾 Comanda criada'; }
+                    else { b.disabled = false; b.textContent = '🧾 Criar comanda'; }
+                });
+                setTimeout(function() { delete _criandoComandaAgendaPDV[chaveTrava]; }, 1000);
+            }
+        }
+        function criarComandaAgendamentoPDVInterno(chaveCod) {
             var chave = decodeURIComponent(chaveCod);
             var ag = agendamentosPDVAtual[chave];
             if (!ag || ag.comandaCriada || ag.status === 'cancelado') return;
@@ -9210,6 +9241,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (comanda) {
                 comanda.origem = 'agendamento';
                 comanda.agendamentoCod = ag.cod || '';
+                ag.comandaCriada = true;
+                ag.comandaNumero = comanda.numero;
                 saveData();
                 updateComandaList();
                 atualizarAgendamentoFirebase(chave, {
@@ -10379,7 +10412,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-cardapio-pizza-como-antes';
+        var PDV_VERSAO_ATUAL = '2026-12-16-pdv-melhorias';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -11361,14 +11394,23 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         ? '<span style="background:#B9770E;color:#fff;border-radius:10px;padding:3px 10px;font-weight:800;">✅ Aceito' + (c.motoboyNome ? ' por ' + escapeHtml(c.motoboyNome) : '') + ' às ' + horaCurtaPDV(c.motoboyAceitoEm) + '</span>'
                         : '<span style="background:#C0392B;color:#fff;border-radius:10px;padding:3px 10px;font-weight:800;">⏳ Aguardando motoboy</span>';
                 var botoes = '';
+                var podeMexer = motoboyPodeMexerPDV(c);
                 if (status === 'aguardando') {
                     botoes = '<button onclick="motoboyAceitar(' + c.id + ')" style="flex:1;background:#27AE60;color:#fff;border:none;border-radius:12px;padding:16px;font-size:18px;font-weight:800;cursor:pointer;">✅ Pedido aceito</button>';
+                } else if (!podeMexer) {
+                    botoes = '<div style="flex:1;text-align:center;background:#333;color:#ccc;border-radius:12px;padding:14px;font-size:15px;font-weight:700;">🔒 Aceito por ' + escapeHtml(c.motoboyNome || 'outro motoboy') + ' — só ele (ou o admin) marca entregue/desfaz</div>';
                 } else if (status === 'aceito') {
                     botoes = '<button onclick="motoboyEntregue(' + c.id + ')" style="flex:1;background:#1E8449;color:#fff;border:none;border-radius:12px;padding:16px;font-size:18px;font-weight:800;cursor:pointer;">🏁 Pedido entregue</button>' +
                         '<button onclick="motoboyDesfazer(' + c.id + ')" style="background:#444;color:#fff;border:none;border-radius:12px;padding:16px 14px;font-size:15px;font-weight:700;cursor:pointer;">↩️ Desfazer</button>';
                 } else {
                     botoes = '<button onclick="motoboyDesfazer(' + c.id + ')" style="flex:1;background:#444;color:#fff;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:700;cursor:pointer;">↩️ Desfazer entrega (toquei errado)</button>';
                 }
+                var destinoRota = end ? encodeURIComponent(end + (c.quadra ? ' - ' + c.quadra : '')) : '';
+                var rotaHtml = destinoRota
+                    ? '<div style="display:flex;gap:10px;margin-top:12px;">' +
+                        '<a href="https://www.google.com/maps/dir/?api=1&destination=' + destinoRota + '" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#2E5A88;color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:800;text-decoration:none;">🧭 Rota no Maps</a>' +
+                        '<a href="https://waze.com/ul?q=' + destinoRota + '&navigate=yes" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#33CCFF;color:#00334d;border-radius:12px;padding:13px;font-size:16px;font-weight:800;text-decoration:none;">🚗 Rota no Waze</a></div>'
+                    : '';
                 return '<div style="background:#262626;border-radius:14px;padding:16px;margin:0 0 14px;">' +
                     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
                         '<span style="font-size:20px;font-weight:800;color:#fff;">#' + String(c.numero || '?').padStart(3, '0') + (c.antesFechamento ? ' (antes do fechamento)' : '') + '</span>' +
@@ -11383,12 +11425,29 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     (telBR ? '<div style="display:flex;gap:10px;margin-top:12px;">' +
                         '<a href="tel:+' + telBR + '" style="flex:1;text-align:center;background:#2E5A88;color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:800;text-decoration:none;">📞 Ligar</a>' +
                         '<a href="https://wa.me/' + telBR + '" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#25D366;color:#fff;border-radius:12px;padding:13px;font-size:16px;font-weight:800;text-decoration:none;">💬 WhatsApp</a></div>' : '') +
+                    rotaHtml +
                     '<div style="display:flex;gap:10px;margin-top:12px;">' + botoes + '</div>' +
                 '</div>';
             }).join('');
         }
+        // Entregue/desfazer: só o motoboy que aceitou (admin pode sempre).
+        function motoboyPodeMexerPDV(c) {
+            if (!c) return false;
+            if (papelAtualPDV() !== 'motoboy') return true;
+            var atual = motoboyAtual();
+            if (c.motoboyId) return c.motoboyId === atual.id;
+            if (c.motoboyNome) return c.motoboyNome === atual.nome;
+            return false;
+        }
+        function motoboyAvisarNaoEDonoPDV(c) {
+            showToast('🔒 Essa entrega foi aceita por ' + (c.motoboyNome || 'outro motoboy') + ' — só ele (ou o admin) pode marcar entregue/desfazer.', 'error');
+        }
         function motoboyDefinirStatus(c, status) {
-            if (papelAtualPDV() === 'motoboy' && !verificarMotoboyLogado()) return;
+            if (papelAtualPDV() === 'motoboy' && !verificarMotoboyLogado()) return false;
+            if (papelAtualPDV() === 'motoboy' && (c.motoboyId || c.motoboyNome) && !motoboyPodeMexerPDV(c)) {
+                motoboyAvisarNaoEDonoPDV(c);
+                return false;
+            }
             c.motoboyStatus = status;
             if (status === 'aceito' || status === 'entregue') {
                 if (papelAtualPDV() === 'motoboy') {
@@ -11409,23 +11468,26 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             comandasSyncVigiar();
             try { updateComandaList(); } catch (e) {}
             renderMotoboy();
+            return true;
         }
         function motoboyAceitar(id) {
             var c = (state.comandas || []).find(function(x) { return x.id === id; });
             if (!c) return;
-            motoboyDefinirStatus(c, 'aceito');
+            if (!motoboyDefinirStatus(c, 'aceito')) return;
             if (motoboyPresencaAtual && motoboyPresencaAtual.aCaminho) motoboyGravarPresenca(false);
             showToast('✅ Entrega #' + String(c.numero || '?').padStart(3, '0') + ' aceita. Boa viagem!');
         }
         function motoboyEntregue(id) {
             var c = (state.comandas || []).find(function(x) { return x.id === id; });
             if (!c) return;
-            motoboyDefinirStatus(c, 'entregue');
+            if (!motoboyPodeMexerPDV(c)) { motoboyAvisarNaoEDonoPDV(c); return; }
+            if (!motoboyDefinirStatus(c, 'entregue')) return;
             showToast('🏁 Pedido #' + String(c.numero || '?').padStart(3, '0') + ' entregue. Cronômetro parado!');
         }
         function motoboyDesfazer(id) {
             var c = (state.comandas || []).find(function(x) { return x.id === id; });
             if (!c) return;
+            if (!motoboyPodeMexerPDV(c)) { motoboyAvisarNaoEDonoPDV(c); return; }
             var status = c.motoboyStatus || 'aguardando';
             var voltarPara = status === 'entregue' ? 'aceito' : 'aguardando';
             showConfirm('Desfazer?', 'Voltar o pedido #' + String(c.numero || '?').padStart(3, '0') + ' para "' +
@@ -12122,6 +12184,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             
             if (recebido > 0) {
                 resultDiv.style.display = 'block';
+                var rotuloTroco = resultDiv.querySelector('.label');
+                if (rotuloTroco) rotuloTroco.textContent = troco < 0 ? 'Falta' : 'Troco';
                 valueDiv.textContent = formatMoney(Math.abs(troco));
                 valueDiv.className = 'value ' + (troco < 0 ? 'negative' : '');
                 valueDiv.style.color = troco < 0 ? 'var(--danger)' : 'var(--success)';
@@ -12202,11 +12266,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 display.classList.remove('empty');
                 display.innerHTML = `
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span>${state.pedidoEmAndamento.endereco}</span>
+                        <span>${escapeHtml(state.pedidoEmAndamento.endereco)}</span>
                         <i class="fas fa-edit" style="color: var(--primary);"></i>
                     </div>
-                    ${state.pedidoEmAndamento.nome ? `<div style="font-size: 12px; font-weight: 700; margin-top: 4px;"><i class="fas fa-user"></i> ${state.pedidoEmAndamento.nome}</div>` : ''}
-                    ${state.pedidoEmAndamento.telefone ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;"><i class="fas fa-phone"></i> ${state.pedidoEmAndamento.telefone}</div>` : ''}
+                    ${state.pedidoEmAndamento.nome ? `<div style="font-size: 12px; font-weight: 700; margin-top: 4px;"><i class="fas fa-user"></i> ${escapeHtml(state.pedidoEmAndamento.nome)}</div>` : ''}
+                    ${state.pedidoEmAndamento.telefone ? `<div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;"><i class="fas fa-phone"></i> ${escapeHtml(state.pedidoEmAndamento.telefone)}</div>` : ''}
                 `;
             } else {
                 display.classList.add('empty');
@@ -12309,7 +12373,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (state.pedidoEmAndamento.payment === 'dinheiro' && (state.pedidoEmAndamento.valorRecebido || 0) > 0) {
                 const trocoConteudo = (state.pedidoEmAndamento.valorRecebido || 0) - state.pedidoEmAndamento.total;
                 content += `\nRecebido: ${formatMoney(state.pedidoEmAndamento.valorRecebido)}`;
-                content += `\nTroco: ${formatMoney(trocoConteudo)}`;
+                content += `\n${trocoConteudo < 0 ? 'Falta' : 'Troco'}: ${formatMoney(Math.abs(trocoConteudo))}`;
             }
             
             if (state.pedidoEmAndamento.endereco) {
@@ -12489,13 +12553,20 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.getElementById('modalImportarPedido').classList.remove('active');
         }
 
-        function confirmImportarPedido() {
-            const codigo = document.getElementById('importarPedidoCodigo').value;
-            const resultado = importarPedidoPorCodigo(codigo);
-            if (resultado && typeof resultado.then === 'function') {
-                resultado.then(function(ok) { if (ok) closeImportarPedidoModal(); });
-            } else if (resultado) {
-                closeImportarPedidoModal();
+        var _importandoPedidoPDV = false;
+        async function confirmImportarPedido() {
+            if (_importandoPedidoPDV) return;
+            _importandoPedidoPDV = true;
+            var btnImportar = document.getElementById('btnConfirmarImportarPedido');
+            var htmlBtnImportar = btnImportar ? btnImportar.innerHTML : '';
+            if (btnImportar) { btnImportar.disabled = true; btnImportar.innerHTML = '⏳ Importando...'; }
+            try {
+                const codigo = document.getElementById('importarPedidoCodigo').value;
+                const ok = await importarPedidoPorCodigo(codigo);
+                if (ok) closeImportarPedidoModal();
+            } finally {
+                _importandoPedidoPDV = false;
+                if (btnImportar) { btnImportar.disabled = false; btnImportar.innerHTML = htmlBtnImportar; }
             }
         }
 
@@ -12756,8 +12827,12 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             inicioIrParaCardPDV('card-pizzas');
         }
-        function inicioVerComandasPDV() { inicioIrParaCardPDV('card-comanda'); }
+        function inicioVerComandasPDV() {
+            try { setFiltroComandaPDV('todas'); } catch (e) {}
+            inicioIrParaCardPDV('card-comanda');
+        }
         function inicioVerMotoboyPDV() {
+            try { setFiltroComandaPDV('entregas'); } catch (e) {}
             inicioIrParaCardPDV('card-comanda');
             var n = 0; try { n = entregasMotoboy().length; } catch (e) {}
             try { showToast(n ? '🛵 ' + n + ' entrega(s) nas comandas abaixo' : '🛵 Nenhuma entrega agora'); } catch (e) {}
@@ -15419,8 +15494,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <div class="comanda-content">${escapeHtml(c.conteudo)}</div>
                     <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 8px;">
                         <i class="fas fa-${getPaymentIcon(c.payment)}"></i> ${getPaymentLabel(c.payment)} 
-                        ${c.taxa > 0 ? '| Taxa' + (c.quadra ? ' ' + c.quadra : '') + ': R$ ' + c.taxa + ',00' : ''}
-                        ${(c.payment === 'dinheiro' && (c.valorRecebido || 0) > 0) ? '| Troco: ' + formatMoney((c.valorRecebido || 0) - (c.total || 0)) : ''}
+                        ${c.taxa > 0 ? '| Taxa' + (c.quadra ? ' ' + escapeHtml(c.quadra) : '') + ': R$ ' + c.taxa + ',00' : ''}
+                        ${(c.payment === 'dinheiro' && (c.valorRecebido || 0) > 0) ? ((c.valorRecebido || 0) < (c.total || 0) ? '| Falta: ' : '| Troco: ') + formatMoney(Math.abs((c.valorRecebido || 0) - (c.total || 0))) : ''}
                     </div>
                     ${htmlStatusMotoboyAdmin(c)}
                     <div class="comanda-footer">
@@ -15811,6 +15886,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             
             const total = calculateTotal(input);
+            if (!(total > 0)) {
+                showToast('Não achei valor no pedido manual. Confira os preços (ex.: R$ 80,00) — nada foi adicionado.', 'error');
+                return;
+            }
+            // Taxa do texto vai só para o campo de taxa do pedido,
+            // nunca somada no preço do item manual.
+            if (state.pedidoEmAndamento.ativo && manualTaxaDetectadaPDV != null) {
+                state.pedidoEmAndamento.taxa = manualTaxaDetectadaPDV;
+            }
             
             addItemToPedidoEmAndamento({
                 tipo: 'manual',
@@ -15828,27 +15912,63 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             showToast('Adicionado!');
         }
 
+        var manualTaxaDetectadaPDV = null;
+        function parseValorManualPDV(txt) {
+            var s = String(txt || '').replace(/\s/g, '');
+            if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+            var v = parseFloat(s);
+            return isFinite(v) ? v : NaN;
+        }
+        // Soma SÓ os itens do texto manual. Linhas de Total/Troco/
+        // "paga com"/Desconto/Recebido são ignoradas (antes duplicavam),
+        // aceita R$ 80 (sem centavos) e multiplicador 2x, e a taxa de
+        // entrega vai só para o campo de taxa (manualTaxaDetectadaPDV /
+        // state.currentTaxa), nunca somada no preço do item.
         function calculateTotal(text) {
-            let total = 0;
-            const matches = text.match(/R\$?\s*(\d+[,.]\d{2})/g) || [];
-            matches.forEach(m => {
-                const val = parseFloat(m.replace(/[^\d,]/g, '').replace(',', '.'));
-                if (!isNaN(val)) total += val;
+            var total = 0;
+            var taxaDetectada = null;
+            String(text || '').split(/\r?\n/).forEach(function(linhaBruta) {
+                var linha = linhaBruta.trim();
+                if (!linha) return;
+                var semAcento = linha.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                var valores = [];
+                var re = /(-)?\s*R\$\s*(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)/gi;
+                var m;
+                while ((m = re.exec(linha)) !== null) {
+                    var v = parseValorManualPDV(m[2]);
+                    if (isFinite(v)) valores.push(m[1] ? -v : v);
+                }
+                if (/taxa\s+(de\s+)?entrega/.test(semAcento)) {
+                    if (valores.length) taxaDetectada = Math.abs(valores[0]);
+                    return;
+                }
+                var limpa = semAcento.replace(/^[-•*\s]+/, '');
+                if (/^(total|subtotal|troco|paga\s+com|pagamento|desconto|valor\s+recebido|recebido)\b/.test(limpa)) return;
+                if (/\b(total|subtotal|troco|paga\s+com|desconto|valor\s+recebido)\s*:/.test(semAcento)) return;
+                if (!valores.length) return;
+                // "2x Pizza R$ 40,00 = R$ 80,00": depois do "=" já é o total da linha.
+                if (linha.lastIndexOf('=') >= 0 && valores.length > 1) {
+                    total += valores[valores.length - 1];
+                    return;
+                }
+                var mult = 1;
+                var mm = semAcento.match(/(?:^|\s)(\d{1,2})\s*x\b/) || semAcento.match(/(\d{1,2})\s*x\s*r\$/);
+                if (mm) {
+                    var q = parseInt(mm[1], 10);
+                    if (q > 0 && q <= 99) mult = q;
+                }
+                total += valores.reduce(function(s, v) { return s + v; }, 0) * mult;
             });
-            
-            const taxaMatch = text.match(/Taxa de Entrega:?\s*R\$?\s*(\d+)/i);
-            if (taxaMatch) {
-                const taxa = parseInt(taxaMatch[1]);
-                if (!isNaN(taxa)) state.currentTaxa = taxa;
-            }
-            
-            return total || 0;
+            manualTaxaDetectadaPDV = taxaDetectada;
+            state.currentTaxa = taxaDetectada || 0;
+            try { updateTaxaButtons(); } catch (e) {}
+            return Math.round(total * 100) / 100;
         }
 
         function updateManualTotal() {
             const text = document.getElementById('manualInput').value;
             const total = calculateTotal(text);
-            document.getElementById('manualTotalValue').textContent = formatMoney(total);
+            document.getElementById('manualTotalValue').textContent = formatMoney(total + (manualTaxaDetectadaPDV || 0));
         }
 
         function addQuickText(text) {
@@ -15884,7 +16004,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             
             const total = calculateTotal(text);
-            const preview = `=== PRÉ-VISUALIZAÇÃO ===\n\n${text}\n\n------------------------\nTOTAL: ${formatMoney(total)}\n------------------------`;
+            const preview = `=== PRÉ-VISUALIZAÇÃO ===\n\n${text}\n\n------------------------\nTOTAL: ${formatMoney(total + (manualTaxaDetectadaPDV || 0))}\n------------------------`;
             showConfirm('Pré-visualização', preview, function(){}, 'Fechar', '#27AE60');
         }
 
@@ -15903,7 +16023,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 id: 'manual-' + Date.now(),
                 numero: 'MAN',
                 conteudo: text,
-                total: total,
+                total: total + (state.currentTaxa || 0),
                 taxa: state.currentTaxa,
                 payment: state.currentPayment,
                 timestamp: new Date().toISOString(),
@@ -17298,7 +17418,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var elCronEdit = document.getElementById('editCronometro');
             if (elCronEdit) elCronEdit.innerHTML = htmlCronometroComanda(c);
             document.getElementById('editContent').value = c.conteudo;
-            document.getElementById('editTotal').value = c.total;
+            document.getElementById('editTotal').value = String(c.total).replace('.', ',');
             
             document.querySelectorAll('#modalEdit .payment-btn').forEach(btn => {
                 btn.classList.remove('selected');
@@ -17328,14 +17448,27 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
         function saveEdit() {
             const c = state.comandas.find(x => x.id === state.editingId);
-            if (c) {
-                c.conteudo = document.getElementById('editContent').value;
-                c.total = parseFloat(document.getElementById('editTotal').value) || 0;
-                c.payment = state.editingPayment;
-                saveData();
-                updateComandaList();
-                showToast('Alterações salvas');
+            if (!c) { closeEditModal(); return; }
+            var brutoTotal = String(document.getElementById('editTotal').value || '')
+                .trim().replace(/R\$/gi, '').replace(/\s/g, '');
+            if (brutoTotal.indexOf(',') >= 0) brutoTotal = brutoTotal.replace(/\./g, '').replace(',', '.');
+            var novoTotal = parseFloat(brutoTotal);
+            if (!isFinite(novoTotal) || novoTotal <= 0) {
+                showToast('Total inválido: informe um valor maior que zero (ex.: 80,00). Nada foi salvo.', 'error');
+                return;
             }
+            var jaImpressa = !!c.printed;
+            c.conteudo = document.getElementById('editContent').value;
+            c.total = Math.round(novoTotal * 100) / 100;
+            c.payment = state.editingPayment;
+            c.editada = true;
+            c.editadaEm = new Date().toISOString();
+            c.atualizadoEm = Date.now();
+            // Editou depois de imprimir: volta para "falta imprimir".
+            if (jaImpressa) c.printed = false;
+            saveData();
+            updateComandaList();
+            showToast(jaImpressa ? 'Alterações salvas — comanda marcada para reimprimir' : 'Alterações salvas');
             closeEditModal();
         }
 
@@ -17415,6 +17548,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if(el) el.classList.add('expanded');
             if(area==='bebidas'&&typeof renderBebidas==='function') renderBebidas();
             if(area==='motoboy') setFiltroComandaPDV('entregas');
+            if(area==='comanda') setFiltroComandaPDV('todas');
             setTimeout(function(){
                 var alvo=area==='bordas'?document.querySelector('.borda-selector'):el;
                 if(alvo) alvo.scrollIntoView({behavior:'smooth',block:'start'});
@@ -17426,10 +17560,34 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if(state.pedidoEmAndamento&&state.pedidoEmAndamento.ativo&&(state.pedidoEmAndamento.itens||[]).length){ printPedidoEmAndamento(); return; }
             irAreaAtendimentoPDV('comanda'); showToast('Escolha a comanda e toque em Imprimir');
         }
+        function avaliarExpressaoCalcPDV(expr) {
+            var s = String(expr || '').trim().replace(/R\$/gi, '').trim();
+            if (!s) return NaN;
+            // Valor já formatado em pt-BR (ex.: 1.234,56 ou 60,00)
+            if (/^[0-9]{1,3}(\.[0-9]{3})+(,[0-9]{1,2})?$/.test(s) || /^[0-9]+,[0-9]{1,2}$/.test(s)) {
+                return parseValorManualPDV(s);
+            }
+            if (!/^[0-9+\-*/().\s]+$/.test(s)) return NaN;
+            if (/\*\*|\/\/|\.\./.test(s)) return NaN;
+            try {
+                var v = Function('"use strict"; return (' + s + ')')();
+                return (typeof v === 'number' && isFinite(v)) ? Math.round(v * 100) / 100 : NaN;
+            } catch (e) { return NaN; }
+        }
         function usarCalculadoraNoPedidoPDV(){
-            var txt=(document.getElementById('calcDisplay')||{}).textContent||'';
-            var v=parseFloat(txt.replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.'));
-            if(!v||v<=0){ showToast('Faça a conta primeiro','error'); return; }
+            // Avalia a expressão (50+10 = 60), nunca lê o display
+            // apagando os sinais (antes 50+10 virava 5010).
+            var expr = (state.calc && String(state.calc).trim())
+                ? state.calc
+                : ((document.getElementById('calcDisplay') || {}).textContent || '');
+            var v = avaliarExpressaoCalcPDV(expr);
+            if (!isFinite(v) || v <= 0) {
+                showToast('Faça a conta primeiro e confira: o resultado precisa ser maior que zero.', 'error');
+                return;
+            }
+            state.calc = String(v);
+            var disp = document.getElementById('calcDisplay');
+            if (disp) disp.textContent = formatMoney(v);
             addItemToPedidoEmAndamento({tipo:'manual',nome:'Valor da calculadora',preco:v,detalhes:'Calculadora: '+formatMoney(v)});
             irAreaAtendimentoPDV('comanda');
         }
@@ -17578,10 +17736,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 var nomeJs = b.nome.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
                 return `
                 <div class="pizza-card">
-                    <h4>${b.nome}</h4>
-                    <p>${b.descricao}</p>
+                    <h4>${escapeHtml(b.nome)}</h4>
+                    <p>${escapeHtml(b.descricao || '')}</p>
                     <div class="pizza-prices"><span class="price-tag"><span>Valor</span><span>${formatMoney(b.preco)}</span></span></div>
-                    <div class="qtd-row"><button type="button" class="qtd-btn" ${q?'':'disabled'} onclick="removerBebidaCardapioPDV('${nomeJs}')">−</button><div class="qtd-num">${q} no pedido</div><button type="button" class="qtd-btn mais" onclick="adicionarBebidaCardapioPDV('${nomeJs}', ${b.preco})">+</button></div>
+                    <div class="qtd-row"><button type="button" class="qtd-btn" ${q?'':'disabled'} onclick="removerBebidaCardapioPDV('${escapeHtml(nomeJs)}')">−</button><div class="qtd-num">${q} no pedido</div><button type="button" class="qtd-btn mais" onclick="adicionarBebidaCardapioPDV('${escapeHtml(nomeJs)}', ${b.preco})">+</button></div>
                 </div>`;
             }).join('');
         }
@@ -17688,7 +17846,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (!state.calc) return;
             
             try {
-                const result = Function('"use strict"; return (' + state.calc + ')')();
+                const result = avaliarExpressaoCalcPDV(state.calc);
+                if (!isFinite(result)) throw new Error('conta invalida');
                 const formatted = parseFloat(result.toFixed(2));
                 
                 const historyItem = {
@@ -17795,53 +17954,80 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 .join('\n');
         }
 
-        async function printComandaOptimized(comanda) {
-            if (!(await ensurePrinterReady())) return false;
-
-            const tickets = splitContentIntoTickets(comanda);
-            const totalTickets = tickets.length;
-
-            try {
-                showPrintProgress(1, totalTickets);
-
-                for (let i = 0; i < tickets.length; i++) {
-                    const ticket = tickets[i];
-                    const isLast = i === tickets.length - 1;
-                    
-                    const receipt = generateOptimizedReceipt(ticket, comanda, i + 1, totalTickets);
-                    
-                    await sendToPrinter(receipt);
-                    
-                    if (!isLast) {
-                        showPrintProgress(i + 2, totalTickets);
-                        await sleep(MPT2_CONFIG.DELAY_TICKETS);
-                    }
-                }
-            } catch (err) {
-                // antes o erro deixava a tela "Imprimindo..." travada e o pedido sem marcar
-                console.error('Erro ao imprimir:', err);
-                hidePrintProgress();
-                showToast('Falha ao imprimir. Confira a MPT-II e tente de novo.', 'error');
+        var _imprimindoComandasPDV = {};
+        async function printComandaOptimized(comanda, opcoes) {
+            opcoes = opcoes || {};
+            if (!comanda) return false;
+            var original = state.comandas.find(c => c.id === comanda.id);
+            // Reimprimir já impressa (toque manual) pede confirmação no site.
+            if (opcoes.manual && (comanda.printed || (original && original.printed))) {
+                if (!(await confirmarNoSite('Reimprimir comanda?',
+                    'A comanda #' + String(comanda.numero || '?').padStart(3, '0') + ' já foi impressa. Imprimir de novo?',
+                    'Reimprimir', '#B9770E'))) return false;
+            }
+            // Trava por comanda: toque duplo não imprime duas vezes.
+            var chaveImpressao = String(comanda.id);
+            if (_imprimindoComandasPDV[chaveImpressao]) {
+                if (opcoes.manual) showToast('Essa comanda já está imprimindo — espere terminar.', 'error');
                 return false;
             }
+            _imprimindoComandasPDV[chaveImpressao] = true;
+            try {
+                if (!(await ensurePrinterReady())) return false;
 
-            hidePrintProgress();
-            
-            const originalComanda = state.comandas.find(c => c.id === comanda.id);
-            if (originalComanda) {
-                originalComanda.printed = true;
-                saveData();
-                updateComandaList();
+                const tickets = splitContentIntoTickets(comanda);
+                const totalTickets = tickets.length;
+
+                try {
+                    showPrintProgress(1, totalTickets);
+
+                    for (let i = 0; i < tickets.length; i++) {
+                        const ticket = tickets[i];
+                        const isLast = i === tickets.length - 1;
+
+                        const receipt = generateOptimizedReceipt(ticket, comanda, i + 1, totalTickets);
+
+                        await sendToPrinter(receipt);
+
+                        if (!isLast) {
+                            showPrintProgress(i + 2, totalTickets);
+                            await sleep(MPT2_CONFIG.DELAY_TICKETS);
+                        }
+                    }
+                } catch (err) {
+                    console.error('Erro ao imprimir:', err);
+                    hidePrintProgress();
+                    showToast('Falha ao imprimir. Confira a MPT-II e tente de novo.', 'error');
+                    return false;
+                }
+
+                hidePrintProgress();
+
+                // Simulação NÃO marca printed nem diz que imprimiu:
+                // a comanda continua aguardando impressora de verdade.
+                if (printerSimulated) {
+                    showToast('🧪 Simulação: nada foi impresso de verdade e a comanda NÃO foi marcada como impressa. Conecte a MPT-II para imprimir.', 'error');
+                    return false;
+                }
+
+                const originalComanda = state.comandas.find(c => c.id === comanda.id);
+                if (originalComanda) {
+                    originalComanda.printed = true;
+                    saveData();
+                    updateComandaList();
+                }
+
+                showToast(totalTickets > 1 ? `🖨️ ${totalTickets} tickets impressos!` : '🖨️ Impresso!');
+                return true;
+            } finally {
+                delete _imprimindoComandasPDV[chaveImpressao];
             }
-            
-            showToast(totalTickets > 1 ? `🖨️ ${totalTickets} tickets impressos!` : '🖨️ Impresso!');
-            return true;
         }
 
         async function printComandaOptimizedById(id) {
             const comanda = state.comandas.find(c => c.id === id);
             if (!comanda) return;
-            await printComandaOptimized(comanda);
+            await printComandaOptimized(comanda, { manual: true });
         }
 
         // ==========================================
@@ -17994,7 +18180,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 if (comanda.payment === 'dinheiro' && comanda.valorRecebido > 0) {
                     const troco = comanda.valorRecebido - comanda.total;
                     r += `Recebido: ${formatMoney(comanda.valorRecebido)}\n`;
-                    r += `Troco: ${formatMoney(troco)}\n`;
+                    r += `${troco < 0 ? 'Falta' : 'Troco'}: ${formatMoney(Math.abs(troco))}\n`;
                 }
             }
             
@@ -18504,6 +18690,67 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             return msg;
         }
 
+        // CSV das vendas do período selecionado (separador ; e
+        // BOM UTF-8 para abrir certo no Excel em português).
+        function gerarVendasCSVPDV(pedidos) {
+            var esc = function(v) {
+                var s = String(v === null || v === undefined ? '' : v);
+                return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+            };
+            var num = function(v) { return (Number(v) || 0).toFixed(2).replace('.', ','); };
+            var linhas = [['Data', 'Hora', 'Comanda', 'Cliente', 'Telefone', 'Endereco',
+                'Pagamento', 'Taxa (R$)', 'Total (R$)', 'Recebido (R$)', 'Troco/Falta (R$)', 'Itens'].join(';')];
+            (pedidos || []).forEach(function(p) {
+                var d = new Date(p.timestamp);
+                var dataOk = !isNaN(d.getTime());
+                var itens = p.conteudo || ((p.itens || []).map(function(i) { return i.nome || i.detalhes || ''; }).join(' | '));
+                linhas.push([
+                    dataOk ? d.toLocaleDateString('pt-BR') : '',
+                    dataOk ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '',
+                    p.numero !== null && p.numero !== undefined ? String(p.numero).padStart(3, '0') : '',
+                    p.nome || p.cliente || '',
+                    p.telefone || '',
+                    String(p.endereco || '').replace(/^Endereço:\s*/i, ''),
+                    (typeof getPaymentLabel === 'function' ? getPaymentLabel(p.payment) : (p.payment || '')),
+                    num(p.taxa), num(p.total), num(p.valorRecebido),
+                    num((Number(p.valorRecebido) || 0) - (Number(p.total) || 0)),
+                    itens
+                ].map(esc).join(';'));
+            });
+            return linhas.join('\r\n');
+        }
+        function exportarVendasCSVPDV() {
+            var range = getDateRange();
+            var vistos = {};
+            var pedidos = [];
+            ((state.pedidos || []).concat(state.comandas || [])).forEach(function(p) {
+                if (!p) return;
+                var t = new Date(p.timestamp).getTime();
+                if (!(t >= range.start.getTime() && t <= range.end.getTime())) return;
+                var chave = String(p.id !== null && p.id !== undefined ? p.id : (p.numero + '|' + p.timestamp));
+                if (vistos[chave]) return;
+                vistos[chave] = 1;
+                pedidos.push(p);
+            });
+            pedidos.sort(function(a, b) { return new Date(a.timestamp) - new Date(b.timestamp); });
+            if (!pedidos.length) {
+                showToast('Nenhuma venda neste período para exportar.', 'error');
+                return false;
+            }
+            var csv = '\ufeff' + gerarVendasCSVPDV(pedidos);
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'vendas_' + (state.reportPeriod || 'periodo') + '_' + new Date().toISOString().split('T')[0] + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('📥 CSV exportado: ' + pedidos.length + ' venda(s) do período.');
+            return true;
+        }
+
         function enviarRelatorioWhatsApp() {
             const numero = normalizarNumeroContatoPDV(state.config.whatsappComanda || '');
             if (!numero) {
@@ -18513,7 +18760,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             const texto = gerarTextoRelatorioWhatsApp();
             const url = `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
             window.open(url, '_blank');
-            showToast('Relatório enviado para o WhatsApp!');
+            showToast('📲 Abri o WhatsApp, confira e envie o relatório.');
         }
 
         // NOVO: Aviso automático antes da meia-noite lembrando de enviar o relatório do dia.
@@ -18803,7 +19050,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 showToast('Pedido nao encontrado', 'error');
                 return;
             }
-            printComandaOptimized(order);
+            printComandaOptimized(order, { manual: true });
         }
 
         // ==========================================
@@ -18877,7 +19124,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             r += '\n\n\n\n';
             r += '\x1D\x56\x00';
 
-            if (await safeSend(r)) showToast('Teste enviado!');
+            if (await safeSend(r)) showToast(printerSimulated ? '🧪 Simulação: teste NÃO foi impresso de verdade.' : 'Teste enviado!');
         }
 
         async function printTestMultiple() {
@@ -19619,13 +19866,73 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
         }
 
-        function exportData() {
+        // Remove senhas/hashes/tokens de qualquer nível do backup:
+        // o arquivo pode ser guardado/enviado sem levar credencial.
+        function limparSenhasBackupPDV(obj) {
+            if (!obj || typeof obj !== 'object') return obj;
+            if (Array.isArray(obj)) {
+                obj.forEach(function(item) { limparSenhasBackupPDV(item); });
+                return obj;
+            }
+            Object.keys(obj).forEach(function(k) {
+                if (/senha|password|token/i.test(k) || /hash/i.test(k)) delete obj[k];
+                else limparSenhasBackupPDV(obj[k]);
+            });
+            return obj;
+        }
+        // Ao restaurar um backup sem senhas, mantém as senhas atuais
+        // deste aparelho (admin e motoboys continuam entrando).
+        function preservarSenhasAtuaisPDV(estadoImportado) {
+            try {
+                if (!estadoImportado || typeof estadoImportado !== 'object') return;
+                if (!estadoImportado.config || typeof estadoImportado.config !== 'object') estadoImportado.config = {};
+                var atual = (state && state.config) || {};
+                if (atual.senha && !estadoImportado.config.senha) estadoImportado.config.senha = atual.senha;
+                if (atual.senhaMotoboyHash && !estadoImportado.config.senhaMotoboyHash) {
+                    estadoImportado.config.senhaMotoboyHash = atual.senhaMotoboyHash;
+                }
+                if (Array.isArray(estadoImportado.config.motoboys) && Array.isArray(atual.motoboys)) {
+                    estadoImportado.config.motoboys.forEach(function(m) {
+                        var a = atual.motoboys.find(function(x) { return String(x.id) === String(m.id); });
+                        if (a && a.senhaHash && !m.senhaHash) m.senhaHash = a.senhaHash;
+                    });
+                }
+            } catch (e) {}
+        }
+        function validarBackupPDV(data) {
+            if (!data || typeof data !== 'object' || Array.isArray(data)) return 'o arquivo não é um backup válido';
+            if (!data.state && !data.reports && !data.custos) return 'não achei dados do PDV neste arquivo';
+            if (data.timestamp && isNaN(new Date(data.timestamp).getTime())) return 'a data do backup está inválida';
+            if (data.state) {
+                if (typeof data.state !== 'object' || Array.isArray(data.state)) return 'os dados do PDV estão inválidos';
+                var listas = ['comandas', 'pedidos', 'CARDAPIO', 'bordas'];
+                for (var i = 0; i < listas.length; i++) {
+                    if (data.state[listas[i]] !== undefined && !Array.isArray(data.state[listas[i]])) {
+                        return 'a lista "' + listas[i] + '" do backup está inválida';
+                    }
+                }
+                if (data.state.config !== undefined &&
+                    (typeof data.state.config !== 'object' || Array.isArray(data.state.config))) {
+                    return 'a configuração do backup está inválida';
+                }
+            }
+            if (data.reports !== undefined && !Array.isArray(data.reports)) return 'os relatórios do backup estão inválidos';
+            if (data.custos !== undefined &&
+                (typeof data.custos !== 'object' || Array.isArray(data.custos))) return 'os custos do backup estão inválidos';
+            return '';
+        }
+
+        async function exportData() {
+            if (!(await confirmarNoSite('Exportar backup?',
+                'O arquivo contém dados de clientes (nomes, telefones, endereços e pedidos). As senhas NÃO vão no arquivo. Guarde em local seguro.',
+                'Exportar', '#27AE60'))) return;
             const data = {
                 version: '3.1',
                 timestamp: new Date().toISOString(),
-                state: state,
-                reports: JSON.parse(localStorage.getItem('pp2027_reports') || '[]'),
-                custos: JSON.parse(localStorage.getItem('pp2027_custos_v1') || '{}'),
+                aviso: 'Contém dados de clientes. Senhas não incluídas.',
+                state: limparSenhasBackupPDV(JSON.parse(JSON.stringify(state))),
+                reports: limparSenhasBackupPDV(JSON.parse(localStorage.getItem('pizzaria_reports') || '[]')),
+                custos: limparSenhasBackupPDV(JSON.parse(localStorage.getItem('pizzaria_custos_v1') || '{}')),
                 configTaxasEntrega: {
                     taxasEntrega: taxasEntregaPDV,
                     distanciaMaximaKm: distanciaMaximaKmPDV,
@@ -19637,22 +19944,22 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `pp2027_backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.download = `pizzaria_backup_${new Date().toISOString().split('T')[0]}.json`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
 
-            localStorage.setItem('pp2027_last_backup', new Date().toISOString());
+            localStorage.setItem('pizzaria_last_backup', new Date().toISOString());
             updateBackupInfo();
-            showToast('Backup exportado!');
+            showToast('Backup exportado sem senhas. ⚠️ Contém dados de clientes — guarde em local seguro.');
         }
 
         function importData() {
             const input = document.createElement('input');
             input.type = 'file';
             input.accept = '.json';
-            
+
             input.onchange = (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
@@ -19661,21 +19968,37 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 reader.onload = async (event) => {
                     try {
                         const data = JSON.parse(event.target.result);
-                        
-                        if (!(await confirmarNoSite('Restaurar backup?', `Restaurar backup de ${new Date(data.timestamp).toLocaleString('pt-BR')}?\n\nIsso substituirá todos os dados atuais!`, 'Restaurar'))) {
+
+                        var erroBackup = validarBackupPDV(data);
+                        if (erroBackup) {
+                            showToast('Backup inválido: ' + erroBackup + '. Nada foi alterado.', 'error');
+                            return;
+                        }
+
+                        var st = data.state || {};
+                        var previa = 'Backup de ' +
+                            (data.timestamp ? new Date(data.timestamp).toLocaleString('pt-BR') : 'data não informada') + '\n\n' +
+                            '• Comandas abertas: ' + ((st.comandas || []).length) + '\n' +
+                            '• Pedidos no histórico: ' + ((st.pedidos || []).length) + '\n' +
+                            '• Itens do cardápio: ' + ((st.CARDAPIO || []).length) + '\n' +
+                            '• Relatórios salvos: ' + ((data.reports || []).length) + '\n\n' +
+                            'Isso substituirá todos os dados atuais! As senhas atuais deste aparelho serão mantidas.';
+                        if (!(await confirmarNoSite('Restaurar backup?', previa, 'Restaurar'))) {
                             return;
                         }
 
                         if (data.state) {
+                            limparSenhasBackupPDV(data.state);
+                            preservarSenhasAtuaisPDV(data.state);
                             state = { ...state, ...data.state };
                         }
-                        
+
                         if (data.reports) {
-                            localStorage.setItem('pp2027_reports', JSON.stringify(data.reports));
+                            localStorage.setItem('pizzaria_reports', JSON.stringify(limparSenhasBackupPDV(data.reports)));
                         }
 
                         if (data.custos && Object.keys(data.custos).length > 0) {
-                            localStorage.setItem('pp2027_custos_v1', JSON.stringify(data.custos));
+                            localStorage.setItem('pizzaria_custos_v1', JSON.stringify(limparSenhasBackupPDV(data.custos)));
                         }
 
                         if (data.configTaxasEntrega && Array.isArray(data.configTaxasEntrega.taxasEntrega)) {
@@ -19683,15 +20006,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                             if (normTaxasBackup) {
                                 taxasEntregaPDV = normTaxasBackup.linhas;
                                 if (normTaxasBackup.distanciaMaximaKm != null) distanciaMaximaKmPDV = normTaxasBackup.distanciaMaximaKm;
-                                // Restauração explícita vence a sincronização
-                                // até o Bruno publicar de novo.
                                 salvarCacheTaxasEntregaPDV(true);
                             }
                         }
 
                         saveData();
                         loadData();
-                        
+
                         location.reload();
                     } catch (err) {
                         showToast('Erro ao importar backup: ' + err.message, 'error');
@@ -19699,7 +20020,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 };
                 reader.readAsText(file);
             };
-            
+
             input.click();
         }
 
@@ -19714,10 +20035,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
 
         function escapeHtml(text) {
-            if (!text) return '';
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
+            if (text === null || text === undefined) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         // ==========================================
@@ -19726,14 +20050,20 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         let _confirmCallback = null;
         let _confirmCancelCallback = null;
         let _confirmExigirTexto = '';
+        var _confirmFilaPDV = [];
+        var _confirmAbertoPDV = false;
 
-        function showConfirm(title, msg, onOk, okLabel = 'Excluir', okColor = 'var(--danger)', exigirTexto = '') {
-            _confirmCallback = onOk;
-            _confirmExigirTexto = exigirTexto || '';
-            document.getElementById('confirmTitle').textContent = title;
-            document.getElementById('confirmMsg').textContent = msg;
-            document.getElementById('confirmOkBtn').textContent = okLabel;
-            document.getElementById('confirmOkBtn').style.background = okColor;
+        function _confirmMostrarProximoPDV() {
+            if (_confirmAbertoPDV || !_confirmFilaPDV.length) return;
+            var item = _confirmFilaPDV.shift();
+            _confirmAbertoPDV = true;
+            _confirmCallback = item.onOk || null;
+            _confirmCancelCallback = item.onCancel || null;
+            _confirmExigirTexto = item.exigirTexto || '';
+            document.getElementById('confirmTitle').textContent = item.title;
+            document.getElementById('confirmMsg').textContent = item.msg;
+            document.getElementById('confirmOkBtn').textContent = item.okLabel;
+            document.getElementById('confirmOkBtn').style.background = item.okColor;
             var inp = document.getElementById('confirmInput');
             if (inp) {
                 inp.style.display = _confirmExigirTexto ? 'block' : 'none';
@@ -19743,13 +20073,31 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.getElementById('modalConfirm').classList.add('active');
             if (_confirmExigirTexto && inp) setTimeout(function(){ try { inp.focus(); } catch (e) {} }, 80);
         }
+
+        // Fila simples: se já há uma confirmação aberta, a próxima
+        // espera — nunca sobrescreve o await de quem chamou antes.
+        function showConfirm(title, msg, onOk, okLabel = 'Excluir', okColor = 'var(--danger)', exigirTexto = '') {
+            _confirmFilaPDV.push({ title: title, msg: msg, onOk: onOk, onCancel: null,
+                okLabel: okLabel, okColor: okColor, exigirTexto: exigirTexto || '' });
+            _confirmMostrarProximoPDV();
+        }
         // Confirmacao dentro do site (nunca a caixinha do navegador).
+        // Fechar clicando fora ou com Escape resolve false (não trava).
         function confirmarNoSite(title, msg, okLabel, okColor, exigirTexto) {
             return new Promise(function (resolve) {
-                _confirmCancelCallback = function () { resolve(false); };
-                showConfirm(title, msg, function () { resolve(true); },
-                    okLabel || 'Confirmar', okColor || 'var(--danger)', exigirTexto || '');
+                _confirmFilaPDV.push({ title: title, msg: msg,
+                    onOk: function () { resolve(true); },
+                    onCancel: function () { resolve(false); },
+                    okLabel: okLabel || 'Confirmar', okColor: okColor || 'var(--danger)',
+                    exigirTexto: exigirTexto || '' });
+                _confirmMostrarProximoPDV();
             });
+        }
+
+        function _confirmFecharPDV() {
+            _confirmExigirTexto = '';
+            _confirmAbertoPDV = false;
+            document.getElementById('modalConfirm').classList.remove('active');
         }
 
         function confirmAccept() {
@@ -19761,34 +20109,35 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     return;
                 }
             }
-            _confirmExigirTexto = '';
+            var cb = _confirmCallback;
+            _confirmCallback = null;
             _confirmCancelCallback = null;
-            document.getElementById('modalConfirm').classList.remove('active');
-            if (typeof _confirmCallback === 'function') {
-                const cb = _confirmCallback;
-                _confirmCallback = null;
-                cb();
-            }
+            _confirmFecharPDV();
+            if (typeof cb === 'function') cb();
+            _confirmMostrarProximoPDV();
         }
 
         function confirmDeny() {
-            _confirmExigirTexto = '';
-            document.getElementById('modalConfirm').classList.remove('active');
+            var cb = _confirmCancelCallback;
             _confirmCallback = null;
-            if (typeof _confirmCancelCallback === 'function') {
-                const cb = _confirmCancelCallback;
-                _confirmCancelCallback = null;
-                cb();
-            }
+            _confirmCancelCallback = null;
+            _confirmFecharPDV();
+            if (typeof cb === 'function') cb();
+            _confirmMostrarProximoPDV();
         }
 
+        var _toastTimersPDV = [];
         function showToast(message, type = 'success') {
             const toast = document.getElementById('toast');
+            if (!toast) return;
+            // Limpa os timers anteriores: um toast novo nunca some
+            // pelo timer do toast velho. Erro fica mais tempo.
+            _toastTimersPDV.forEach(function(t) { clearTimeout(t); });
+            _toastTimersPDV = [];
             toast.textContent = message;
             toast.className = 'toast ' + type;
-            
-            setTimeout(() => toast.classList.add('show'), 10);
-            setTimeout(() => toast.classList.remove('show'), 3000);
+            _toastTimersPDV.push(setTimeout(() => toast.classList.add('show'), 10));
+            _toastTimersPDV.push(setTimeout(() => toast.classList.remove('show'), type === 'error' ? 6000 : 3000));
         }
 
         // ==========================================
@@ -19799,9 +20148,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             const bebidas = state.CARDAPIO.filter(p => p.categoria === 'bebidas' && itemAtivo(p));
             
             grid.innerHTML = promoGuaranaCard('modal') + bebidas.map(b => `
-                <div class="cardapio-modal-item" onclick="addBebidaAndClose('${b.nome}', ${b.preco})">
-                    <h4>${b.nome}</h4>
-                    <p>${b.descricao || ''}</p>
+                <div class="cardapio-modal-item" onclick="addBebidaAndClosePorIdPDV(${b.id})">
+                    <h4>${escapeHtml(b.nome)}</h4>
+                    <p>${escapeHtml(b.descricao || '')}</p>
                     <div class="precos">
                         <span class="preco-media">${formatMoney(b.preco)}</span>
                     </div>
@@ -19816,15 +20165,22 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             closeBebidasModal();
         }
 
+        function addBebidaAndClosePorIdPDV(id) {
+            const bebida = state.CARDAPIO.find(p => p.id === id);
+            if (!bebida) return;
+            addBebidaAndClose(bebida.nome, bebida.preco);
+        }
+
         function closeBebidasModal() {
             document.getElementById('modalBebidas').classList.remove('active');
         }
 
-        // Fechar modais ao clicar fora
+        // Fechar modais ao clicar fora (confirmação resolve false)
         document.querySelectorAll('.modal-overlay').forEach(modal => {
             modal.addEventListener('click', (e) => {
                 if (e.target === modal) {
-                    modal.classList.remove('active');
+                    if (modal.id === 'modalConfirm') confirmDeny();
+                    else modal.classList.remove('active');
                 }
             });
         });
@@ -19832,7 +20188,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // Atalhos de teclado
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
-                document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+                document.querySelectorAll('.modal-overlay').forEach(m => {
+                    if (m.id === 'modalConfirm' && m.classList.contains('active')) confirmDeny();
+                    else m.classList.remove('active');
+                });
             }
             
             if (e.ctrlKey && e.key === 'b') {
@@ -20401,7 +20760,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 <div class="cf-item" id="cf-item-${i}">
                     <div class="cf-label-input">
                         <label>Nome do Custo</label>
-                        <input type="text" class="input-field" value="${cf.nome}"
+                        <input type="text" class="input-field" value="${escapeHtml(cf.nome)}"
                             oninput="custosState.fixos[${i}].nome=this.value" placeholder="Ex: Aluguel">
                     </div>
                     <div>
@@ -20449,7 +20808,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             renderCustosFixos();
         }
 
-        function removerCustoFixo(i) {
+        async function removerCustoFixo(i) {
+            var cf = custosState.fixos[i];
+            if (!cf) return;
+            if (!(await confirmarNoSite('Excluir custo fixo?', 'Excluir o custo fixo "' + (cf.nome || 'sem nome') + '"?', 'Excluir'))) return;
             custosState.fixos.splice(i, 1);
             renderCustosFixos();
             salvarCustosState();
@@ -20472,7 +20834,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <div class="ing-item-row">
                         <div>
                             <label>Nome do Ingrediente</label>
-                            <input type="text" class="input-field" value="${ing.nome}"
+                            <input type="text" class="input-field" value="${escapeHtml(ing.nome)}"
                                 oninput="custosState.ingredientes[${i}].nome=this.value; salvarCustosState();" placeholder="Ex: Mussarela">
                         </div>
                         <div>
@@ -20533,7 +20895,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             salvarCustosState();
         }
 
-        function removerIngrediente(i) {
+        async function removerIngrediente(i) {
+            var ing = custosState.ingredientes[i];
+            if (!ing) return;
+            if (!(await confirmarNoSite('Excluir ingrediente?', 'Excluir o ingrediente "' + (ing.nome || 'sem nome') + '"? As fichas que usam ele ficam sem esse custo.', 'Excluir'))) return;
             custosState.ingredientes.splice(i, 1);
             renderIngredientes();
             salvarCustosState();
@@ -20554,7 +20919,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <div class="ficha-header">
                         <div>
                             <label style="font-size:10px;color:var(--text-muted);">Nome da Pizza</label>
-                            <input type="text" class="input-field" style="margin-top:2px;" value="${ficha.nome}"
+                            <input type="text" class="input-field" style="margin-top:2px;" value="${escapeHtml(ficha.nome)}"
                                 oninput="custosState.fichas[${fi}].nome=this.value; salvarCustosState();" placeholder="Ex: Mussarela">
                         </div>
                         <button class="ficha-delete-btn" onclick="removerFicha(${fi})"><i class="fas fa-trash"></i></button>
@@ -21014,7 +21379,12 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             atualizarFicha(fi);
         }
 
-        function removerFichaIng(fi, ii) {
+        async function removerFichaIng(fi, ii) {
+            var ficha = custosState.fichas[fi];
+            if (!ficha || !ficha.itens || !ficha.itens[ii]) return;
+            var ingFicha = custosState.ingredientes.find(function(x) { return x.id === ficha.itens[ii].ingId; });
+            var nomeIng = ingFicha ? ingFicha.nome : 'ingrediente';
+            if (!(await confirmarNoSite('Excluir ingrediente da ficha?', 'Tirar "' + nomeIng + '" da ficha "' + (ficha.nome || 'sem nome') + '"?', 'Excluir'))) return;
             custosState.fichas[fi].itens.splice(ii, 1);
             atualizarFicha(fi);
         }
@@ -21025,7 +21395,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             salvarCustosState();
         }
 
-        function removerFicha(fi) {
+        async function removerFicha(fi) {
+            var ficha = custosState.fichas[fi];
+            if (!ficha) return;
+            if (!(await confirmarNoSite('Excluir ficha?', 'Excluir a ficha "' + (ficha.nome || 'sem nome') + '" inteira?', 'Excluir'))) return;
             custosState.fichas.splice(fi, 1);
             renderFichas();
             salvarCustosState();
