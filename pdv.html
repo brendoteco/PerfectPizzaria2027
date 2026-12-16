@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-sem-sw-invalido -->
+<!-- PDV-VERSAO: 2026-12-16-foto-ajuste-pdv -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -6334,7 +6334,19 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 <div class="input-group">
                     <label>Foto (aparece no site e aqui)</label>
                     <select class="input-field" id="pizzaEditImagem" onchange="atualizarPreviewImagemPizza()"></select>
-                    <img id="pizzaEditImagemPreview" src="" alt="" style="display:none;width:100%;max-height:180px;object-fit:cover;border-radius:8px;margin-top:8px;" onerror="this.style.display='none'">
+                    <div id="pizzaEditFotoAjuste" style="display:none;margin-top:8px;">
+                        <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">📷 Como fica no Selo10 — arraste a foto com o dedo para enquadrar:</div>
+                        <div id="pizzaEditFotoCard" style="position:relative;width:100%;aspect-ratio:360/220;overflow:hidden;border-radius:8px;background:#2a1608;touch-action:none;cursor:grab;">
+                            <img id="pizzaEditImagemPreview" src="" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;object-position:50% 72%;display:block;user-select:none;-webkit-user-select:none;" onerror="document.getElementById('pizzaEditFotoAjuste').style.display='none'">
+                        </div>
+                        <label style="font-size:12px;display:block;margin-top:8px;">↔️ Horizontal <input type="range" id="pizzaEditFotoX" min="0" max="100" step="1" value="50" style="width:100%;height:32px;" oninput="pizzaEditFotoSlider()"></label>
+                        <label style="font-size:12px;display:block;">↕️ Vertical (borda) <input type="range" id="pizzaEditFotoY" min="0" max="100" step="1" value="72" style="width:100%;height:32px;" oninput="pizzaEditFotoSlider()"></label>
+                        <label style="font-size:12px;display:block;">🔍 Zoom <input type="range" id="pizzaEditFotoZoom" min="100" max="250" step="5" value="100" style="width:100%;height:32px;" oninput="pizzaEditFotoSlider()"></label>
+                        <div style="display:flex;gap:8px;">
+                            <button type="button" class="btn-secondary" style="flex:1;" onclick="pizzaEditFotoPadrao()">Padrão (borda)</button>
+                            <button type="button" class="btn-secondary" style="flex:1;" onclick="pizzaEditFotoCentro()">Centralizar</button>
+                        </div>
+                    </div>
                     <div style="display:flex;gap:8px;margin-top:8px;align-items:center;">
                         <input type="file" id="pizzaEditImagemUpload" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" style="flex:1;font-size:12px;">
                         <button type="button" class="btn-secondary" onclick="enviarFotoPizzaSelo10()">Enviar foto</button>
@@ -7071,6 +7083,85 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function fotoEhGenerica(valor) {
             return /(^|\/)foto-todas\.jpg($|\?)/i.test(String(valor || ''));
         }
+        // ---- Ajuste de enquadramento da foto no Selo10 ----
+        // Bruno ajusta no editor da pizza (arrastar/sliders/zoom);
+        // salva por pizza em fotoPosicao {x,y,zoom} e vai ao site
+        // ao vivo junto do cardapio. Sem fotoPosicao vale o padrao
+        // de sempre: center 72%, zoom 1 (fotos antigas intactas).
+        var FOTO_POSICAO_PADRAO = { x: 50, y: 72, zoom: 1 };
+        function fotoPosicaoNormalizar(v) {
+            if (!v || typeof v !== 'object') return null;
+            var x = Number(v.x), y = Number(v.y), z = Number(v.zoom);
+            if (!isFinite(x) || !isFinite(y)) return null;
+            if (!isFinite(z) || z <= 0) z = 1;
+            var clamp = function(n, a, b){ return Math.min(b, Math.max(a, n)); };
+            return { x: Math.round(clamp(x, 0, 100)), y: Math.round(clamp(y, 0, 100)), zoom: Math.round(clamp(z, 1, 2.5) * 100) / 100 };
+        }
+        function fotoPosicaoDe(item) {
+            return fotoPosicaoNormalizar(item && item.fotoPosicao) || { x: FOTO_POSICAO_PADRAO.x, y: FOTO_POSICAO_PADRAO.y, zoom: 1 };
+        }
+        function fotoPosicaoIgual(a, b) {
+            var pa = fotoPosicaoNormalizar(a), pb = fotoPosicaoNormalizar(b);
+            if (!pa && !pb) return true;
+            if (!pa || !pb) return false;
+            return pa.x === pb.x && pa.y === pb.y && pa.zoom === pb.zoom;
+        }
+        var pizzaEditFotoPosicao = { x: 50, y: 72, zoom: 1 };
+        function pizzaEditFotoAplicar() {
+            var img = document.getElementById('pizzaEditImagemPreview');
+            var p = pizzaEditFotoPosicao;
+            if (img) {
+                img.style.objectPosition = p.x + '% ' + p.y + '%';
+                img.style.transform = 'scale(' + p.zoom + ')';
+                img.style.transformOrigin = p.x + '% ' + p.y + '%';
+            }
+            var sx = document.getElementById('pizzaEditFotoX'), sy = document.getElementById('pizzaEditFotoY'), sz = document.getElementById('pizzaEditFotoZoom');
+            if (sx) sx.value = p.x;
+            if (sy) sy.value = p.y;
+            if (sz) sz.value = Math.round(p.zoom * 100);
+        }
+        function pizzaEditFotoAbrir(pizza) {
+            pizzaEditFotoPosicao = fotoPosicaoDe(pizza);
+            pizzaEditFotoAplicar();
+            pizzaEditFotoArrastarLigar();
+        }
+        function pizzaEditFotoSlider() {
+            pizzaEditFotoPosicao = fotoPosicaoNormalizar({
+                x: Number((document.getElementById('pizzaEditFotoX') || {}).value),
+                y: Number((document.getElementById('pizzaEditFotoY') || {}).value),
+                zoom: Number((document.getElementById('pizzaEditFotoZoom') || {}).value) / 100
+            }) || { x: 50, y: 72, zoom: 1 };
+            pizzaEditFotoAplicar();
+        }
+        function pizzaEditFotoPadrao() { pizzaEditFotoPosicao = { x: 50, y: 72, zoom: 1 }; pizzaEditFotoAplicar(); }
+        function pizzaEditFotoCentro() { pizzaEditFotoPosicao = { x: 50, y: 50, zoom: 1 }; pizzaEditFotoAplicar(); }
+        function pizzaEditFotoArrastarLigar() {
+            var card = document.getElementById('pizzaEditFotoCard');
+            if (!card || card.dataset.arrastarLigado) return;
+            card.dataset.arrastarLigado = '1';
+            var inicio = null;
+            card.addEventListener('pointerdown', function(e) {
+                inicio = { px: e.clientX, py: e.clientY, x: pizzaEditFotoPosicao.x, y: pizzaEditFotoPosicao.y, w: card.clientWidth || 1, h: card.clientHeight || 1 };
+                try { card.setPointerCapture(e.pointerId); } catch (err) {}
+                e.preventDefault();
+            });
+            card.addEventListener('pointermove', function(e) {
+                if (!inicio) return;
+                // Arrastar a foto para a direita/baixo mostra o lado
+                // esquerdo/cima: object-position anda ao contrario.
+                pizzaEditFotoPosicao = fotoPosicaoNormalizar({
+                    x: inicio.x - (e.clientX - inicio.px) / inicio.w * 100,
+                    y: inicio.y - (e.clientY - inicio.py) / inicio.h * 100,
+                    zoom: pizzaEditFotoPosicao.zoom
+                }) || pizzaEditFotoPosicao;
+                pizzaEditFotoAplicar();
+                e.preventDefault();
+            });
+            var fim = function(){ inicio = null; };
+            card.addEventListener('pointerup', fim);
+            card.addEventListener('pointercancel', fim);
+        }
+
         function fotoRegistroLer() {
             try {
                 var dados = JSON.parse(localStorage.getItem(fotoRegistroChave()) || '{}');
@@ -7125,6 +7216,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var decisao = decidirFotoItem(alvo, fonte);
             var mudou = (alvo.imagem || '') !== decisao.imagem || fotoItemEm(alvo) !== decisao.em;
             alvo.imagem = decisao.imagem;
+            var posFonte = fotoPosicaoNormalizar(fonte.fotoPosicao);
+            var posAlvo = fotoPosicaoNormalizar(alvo.fotoPosicao);
+            if (decisao.daFonte && posFonte) alvo.fotoPosicao = posFonte;
+            else if (!posAlvo && posFonte && decisao.em >= fotoItemEm(alvo)) alvo.fotoPosicao = posFonte;
             if (decisao.em > 0) alvo.imagemAtualizadaEm = decisao.em;
             else delete alvo.imagemAtualizadaEm;
             if (decisao.imagem && !fotoEhGenerica(decisao.imagem)) {
@@ -7151,6 +7246,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (existente) mesclarFotoItem(item, existente);
             var resultado = { imagem: item.imagem || '' };
             if (fotoItemEm(item) > 0) resultado.imagemAtualizadaEm = fotoItemEm(item);
+            var posPublica = fotoPosicaoNormalizar(item.fotoPosicao) || fotoPosicaoNormalizar(existente && existente.fotoPosicao);
+            if (posPublica) resultado.fotoPosicao = posPublica;
             return resultado;
         }
         function marcarFotoSalva(item, imagemAntes, nomeAntes) {
@@ -7243,6 +7340,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         precoGrande: item.precoGrande || item.preco || 0,
                         descricao: item.descricao || '',
                         imagem: item.imagem || '',
+                        fotoPosicao: fotoPosicaoNormalizar(item.fotoPosicao) || undefined,
                         imagemAtualizadaEm: fotoItemEm(item) || undefined
                     });
                     if (item.imagem && !fotoEhGenerica(item.imagem)) fotoRegistroGravar(item.nome, item.imagem, fotoItemEm(item) || 1);
@@ -7670,8 +7768,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var v = selectEl.value;
             if (v) { previewEl.src = imagemSelo10Url(v); previewEl.style.display = 'block'; }
             else { previewEl.src = ''; previewEl.style.display = 'none'; }
+            if (previewEl.id === 'pizzaEditImagemPreview') { var cx2 = document.getElementById('pizzaEditFotoAjuste'); if (cx2) cx2.style.display = v ? 'block' : 'none'; if (v) pizzaEditFotoAplicar(); }
         }
-        function atualizarPreviewImagemPizza() { atualizarPreviewImagem(document.getElementById('pizzaEditImagem'), document.getElementById('pizzaEditImagemPreview')); }
+        function atualizarPreviewImagemPizza() {
+            atualizarPreviewImagem(document.getElementById('pizzaEditImagem'), document.getElementById('pizzaEditImagemPreview'));
+            var caixa = document.getElementById('pizzaEditFotoAjuste');
+            var sel = document.getElementById('pizzaEditImagem');
+            if (caixa) caixa.style.display = (sel && sel.value) ? 'block' : 'none';
+            pizzaEditFotoAplicar();
+        }
         function atualizarPreviewImagemBebida() { atualizarPreviewImagem(document.getElementById('bebidaEditImagem'), document.getElementById('bebidaEditImagemPreview')); }
 
         function redimensionarFotoDataUrl(arquivo) {
@@ -7869,6 +7974,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     destaque: ex ? !!ex.destaque : false
                 };
                 if (fotoPublica.imagemAtualizadaEm) item.imagemAtualizadaEm = fotoPublica.imagemAtualizadaEm;
+                if (fotoPublica.fotoPosicao) item.fotoPosicao = fotoPublica.fotoPosicao;
                 if (p.categoria !== 'bebidas') item.precoGrande = p.precoGrande || p.preco || 0;
                 return item;
             });
@@ -10148,7 +10254,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-sem-sw-invalido';
+        var PDV_VERSAO_ATUAL = '2026-12-16-foto-ajuste-pdv';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -18727,7 +18833,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.getElementById('pizzaEditPreco').value = '';
             document.getElementById('pizzaEditPrecoGrande').value = '';
             document.getElementById('pizzaEditDescricao').value = '';
+            pizzaEditFotoAbrir(null);
             carregarImagensParaEdicao(document.getElementById('pizzaEditImagem'), '', document.getElementById('pizzaEditImagemPreview'));
+            atualizarPreviewImagemPizza();
             document.getElementById('pizzaEditImagemUpload').value = '';
             document.getElementById('pizzaEditImagemStatus').textContent = '';
             pizzaEditFichaAbrir(null);
@@ -18745,7 +18853,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.getElementById('pizzaEditPreco').value = pizza.preco;
             document.getElementById('pizzaEditPrecoGrande').value = pizza.precoGrande || pizza.preco;
             document.getElementById('pizzaEditDescricao').value = pizza.descricao || '';
+            pizzaEditFotoAbrir(pizza);
             carregarImagensParaEdicao(document.getElementById('pizzaEditImagem'), pizza.imagem || '', document.getElementById('pizzaEditImagemPreview'));
+            atualizarPreviewImagemPizza();
             document.getElementById('pizzaEditImagemUpload').value = '';
             document.getElementById('pizzaEditImagemStatus').textContent = '';
             pizzaEditFichaAbrir(pizza);
@@ -18791,7 +18901,16 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     pizza.precoGrande = precoGrande;
                     pizza.descricao = descricao;
                     pizza.imagem = imagem;
+                    var posAntesPizza = fotoPosicaoNormalizar(pizza.fotoPosicao);
+                    pizza.fotoPosicao = fotoPosicaoNormalizar(pizzaEditFotoPosicao);
                     fotoPizzaMudou = marcarFotoSalva(pizza, fotoAntesPizza, nomeAntesPizza);
+                    if (!fotoPosicaoIgual(posAntesPizza, pizza.fotoPosicao)) {
+                        // Ajuste de enquadramento tambem e troca
+                        // consciente: carimbo novo vence copias antigas.
+                        pizza.imagemAtualizadaEm = Date.now();
+                        fotoRegistroGravar(pizza.nome, pizza.imagem || '', pizza.imagemAtualizadaEm);
+                        fotoPizzaMudou = true;
+                    }
                     pizzaSalvaRef = pizza;
                 }
             } else {
@@ -18808,6 +18927,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     precoGrande, ativo: true,
                     descricao,
                     imagem,
+                    fotoPosicao: fotoPosicaoNormalizar(pizzaEditFotoPosicao) || undefined,
                     imagemAtualizadaEm: imagem ? Date.now() : undefined
                 };
                 state.CARDAPIO.push(novaPizzaRef);
