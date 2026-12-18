@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-17-videos-instagram -->
+<!-- PDV-VERSAO: 2026-12-17-videos-upload -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -6048,6 +6048,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <strong id="videoEditorTituloPDV" style="font-size:16px;display:block;margin-bottom:10px;">Editar vídeo</strong>
                         <div class="input-group"><label>Título do vídeo</label><input type="text" class="input-field" id="videoEdTitulo" maxlength="80" placeholder="Ex: Do Eucalipto à Pizza"></div>
                         <div class="input-group"><label>Link do vídeo (YouTube, TikTok ou Instagram)</label><input type="url" class="input-field" id="videoEdUrl" placeholder="https://youtu.be/... ou instagram.com/reel/... ou tiktok.com/@.../video/..."></div>
+                        <div class="input-group"><label>Ou envie o vídeo do celular (até 25 MB)</label>
+                            <label class="btn-primary" style="display:inline-block;width:auto;padding:11px 16px;cursor:pointer;">📁 Enviar vídeo do celular<input type="file" id="videoEdArquivo" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" style="display:none;" onchange="videoEnviarArquivoPDV(this)"></label>
+                            <div id="videoUploadStatusPDV" style="font-size:13px;margin-top:8px;color:var(--text-muted);"></div>
+                            <div id="videoUploadBarraPDV" style="display:none;height:10px;border-radius:6px;background:var(--surface-light);margin-top:6px;overflow:hidden;"><div id="videoUploadProgressoPDV" style="height:100%;width:0;background:var(--primary);transition:width .3s;"></div></div>
+                        </div>
                         <div class="input-group"><label>Vídeo ativo no site</label>
                             <select class="input-field" id="videoEdAtivo"><option value="sim">Sim — aparece no site</option><option value="nao">Não — escondido</option></select></div>
                         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
@@ -10530,7 +10535,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-17-videos-instagram';
+        var PDV_VERSAO_ATUAL = '2026-12-17-videos-upload';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -17345,7 +17350,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function videoUrlValidaPDV(url) {
             url = String(url || '').trim();
             if (!/^https:\/\/[^\s]+$/i.test(url)) return false;
-            return /(?:youtube\.com|youtu\.be|tiktok\.com)\//i.test(url) || /instagram\.com\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]+/i.test(url) || /\.(mp4|webm)(\?|#|$)/i.test(url);
+            return /(?:youtube\.com|youtu\.be|tiktok\.com)\//i.test(url) || /instagram\.com\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]+/i.test(url) || /\.(mp4|webm|mov)(\?|#|$)/i.test(url);
         }
         function normalizarVideosPDV(lista) {
             if (!Array.isArray(lista)) return [videoPadraoPDV()];
@@ -17440,7 +17445,77 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 saveData(); renderVideosConfigPDV(); videoEditorFecharPDV(); showToast('Vídeo excluído');
             });
         }
-        window._testeVideosPDV = { normalizar: normalizarVideosPDV, publicos: videosPublicosPDV, urlValida: videoUrlValidaPDV };
+
+        // Upload de vídeo do celular (pedido do Bruno 17/12):
+        // botão abaixo do campo de link. Sem servidor: o arquivo
+        // sobe com o mesmo token de publicar (pp_admin_token)
+        // pra pasta videos/ do repo do site e entra na faixa
+        // pela URL pública (tipo arquivo, só carrega ao tocar).
+        var VIDEO_UPLOAD_MAX_PDV = 25 * 1024 * 1024;
+        function videoUploadRepoPDV() {
+            if (typeof SELO10_GH !== 'undefined' && SELO10_GH && SELO10_GH.repo) return { owner: SELO10_GH.owner, repo: SELO10_GH.repo, branch: SELO10_GH.branch || 'main', base: (typeof SELO10_BASE !== 'undefined' && SELO10_BASE) ? SELO10_BASE : 'https://brendoteco.github.io/' + SELO10_GH.repo };
+            return { owner: 'brendoteco', repo: 'PerfectPizzaria2027', branch: 'main', base: 'https://brendoteco.github.io/PerfectPizzaria2027' };
+        }
+        function videoUploadValidarPDV(arquivo) {
+            if (!arquivo) return 'Escolha um vídeo do celular.';
+            if (!/\.(mp4|webm|mov)$/i.test(arquivo.name || '')) return 'Esse arquivo não é vídeo aceito — envie mp4, webm ou mov.';
+            if (arquivo.size > VIDEO_UPLOAD_MAX_PDV) return 'Vídeo muito grande (' + Math.round(arquivo.size / 1048576) + ' MB). O limite é 25 MB — mande um mais curto ou comprimido, ou cole o link do YouTube/TikTok/Instagram.';
+            if (!arquivo.size) return 'Esse arquivo está vazio.';
+            return '';
+        }
+        function videoUploadStatusPDV(texto, pct) {
+            var s = document.getElementById('videoUploadStatusPDV'); if (s) s.textContent = texto || '';
+            var barra = document.getElementById('videoUploadBarraPDV'), prog = document.getElementById('videoUploadProgressoPDV');
+            if (barra) barra.style.display = (pct === null || pct === undefined) ? 'none' : '';
+            if (prog && pct !== null && pct !== undefined) prog.style.width = Math.max(0, Math.min(100, pct)) + '%';
+        }
+        function videoEnviarArquivoPDV(input) {
+            var arquivo = input && input.files && input.files[0];
+            var erro = videoUploadValidarPDV(arquivo);
+            if (erro) { videoUploadStatusPDV('⚠️ ' + erro, null); showToast(erro, 'error'); if (input) input.value = ''; return; }
+            var token = '';
+            try { token = localStorage.getItem('pp_admin_token') || ''; } catch (e) {}
+            if (!token) {
+                var aviso = 'Pra enviar vídeo do celular, este aparelho precisa do token de publicar (o mesmo do "Publicar no Selo10", colado na página admin do Selo10). Sem o token, cole o link do YouTube/TikTok/Instagram aqui em cima.';
+                videoUploadStatusPDV('⚠️ ' + aviso, null); showToast(aviso, 'error'); input.value = ''; return;
+            }
+            var ext = (arquivo.name.match(/\.(mp4|webm|mov)$/i) || [, 'mp4'])[1].toLowerCase();
+            var baseNome = arquivo.name.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).toLowerCase() || 'video';
+            var nomeFinal = baseNome + '-' + Date.now().toString(36) + '.' + ext;
+            var destino = videoUploadRepoPDV();
+            videoUploadStatusPDV('📤 Lendo o vídeo do celular…', 2);
+            var leitor = new FileReader();
+            leitor.onerror = function () { videoUploadStatusPDV('⚠️ Não consegui ler o arquivo. Tente de novo.', null); showToast('Não consegui ler o arquivo', 'error'); input.value = ''; };
+            leitor.onload = function () {
+                var b64 = String(leitor.result || '').split(',')[1] || '';
+                if (!b64) { leitor.onerror(); return; }
+                var xhr = new XMLHttpRequest();
+                xhr.open('PUT', 'https://api.github.com/repos/' + destino.owner + '/' + destino.repo + '/contents/videos/' + nomeFinal);
+                xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+                xhr.setRequestHeader('Accept', 'application/vnd.github+json');
+                xhr.setRequestHeader('Content-Type', 'application/json');
+                xhr.upload.onprogress = function (ev) { if (ev.lengthComputable) videoUploadStatusPDV('📤 Enviando vídeo… ' + Math.round(ev.loaded / ev.total * 100) + '%', Math.round(ev.loaded / ev.total * 100)); };
+                xhr.onerror = function () { videoUploadStatusPDV('⚠️ Sem internet pra enviar. Confira a conexão e tente de novo.', null); showToast('Sem internet pra enviar o vídeo', 'error'); input.value = ''; };
+                xhr.onload = function () {
+                    input.value = '';
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        var urlPublica = destino.base + '/videos/' + nomeFinal;
+                        var urlEl = document.getElementById('videoEdUrl'); if (urlEl) urlEl.value = urlPublica;
+                        var titEl = document.getElementById('videoEdTitulo');
+                        if (titEl && titEl.value.trim().length < 2) titEl.value = baseNome.replace(/-/g, ' ');
+                        videoUploadStatusPDV('✅ Vídeo enviado! Ele pode levar alguns minutos pra aparecer no site (publicação do GitHub). Salvando na faixa…', 100);
+                        videoSalvarPDV();
+                    } else {
+                        var msg = (typeof ghErroLegivel === 'function') ? ghErroLegivel(xhr.status) : ('Erro do GitHub (HTTP ' + xhr.status + '). Tente de novo.');
+                        videoUploadStatusPDV('⚠️ ' + msg, null); showToast(msg, 'error');
+                    }
+                };
+                videoUploadStatusPDV('📤 Enviando vídeo… 0%', 0);
+                xhr.send(JSON.stringify({ message: 'Video da faixa do Selo10: ' + nomeFinal, content: b64, branch: destino.branch }));
+            };
+            leitor.readAsDataURL(arquivo);
+        }
+        window._testeVideosPDV = { normalizar: normalizarVideosPDV, publicos: videosPublicosPDV, urlValida: videoUrlValidaPDV, uploadValidar: videoUploadValidarPDV, uploadRepo: videoUploadRepoPDV };
 
         function selo10ConfigPadrao() {
             return {
