@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-18-temas-festivos -->
+<!-- PDV-VERSAO: 2026-12-18-videos-leves-fix -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -10568,7 +10568,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-18-temas-festivos';
+        var PDV_VERSAO_ATUAL = '2026-12-18-videos-leves-fix';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -17564,12 +17564,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     try { URL.revokeObjectURL(url); } catch (e) {}
                     fim(meta);
                 };
-                v.onerror = function () { try { URL.revokeObjectURL(url); } catch (e) {} fim({ size: arquivo.size, width: 0, height: 0, duration: 0 }); };
-                setTimeout(function () { fim({ size: arquivo.size, width: 0, height: 0, duration: 0 }); }, 4000);
+                v.onerror = function () { try { URL.revokeObjectURL(url); } catch (e) {} fim({ size: arquivo.size, width: 0, height: 0, duration: 0, erro: true }); };
+                setTimeout(function () { fim({ size: arquivo.size, width: v.videoWidth || 0, height: v.videoHeight || 0, duration: (isFinite(v.duration) ? v.duration : 0), erro: !(v.videoWidth > 0) }); }, 4000);
                 v.src = url;
-            } catch (e) { fim({ size: arquivo.size, width: 0, height: 0, duration: 0 }); }
+            } catch (e) { fim({ size: arquivo.size, width: 0, height: 0, duration: 0, erro: true }); }
         }
-        function videoComprimirPDV(arquivo, meta, progresso, cb) {
+        function videoComprimirPDV(arquivo, meta, progresso, cb, tentativa) {
+            tentativa = tentativa || 1;
+            var MAXW = tentativa > 1 ? 360 : 540, MAXH = tentativa > 1 ? 640 : 960;
+            var FPS = tentativa > 1 ? 20 : 24, BPS = tentativa > 1 ? 700000 : 1100000;
             var mime = videoMimeLevePDV();
             var canvasTeste = document.createElement('canvas');
             if (!mime || !canvasTeste.captureStream) { cb(null, 'este aparelho não suporta deixar o vídeo leve'); return; }
@@ -17585,11 +17588,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             try {
                 url = URL.createObjectURL(arquivo);
                 vid = document.createElement('video');
-                vid.playsInline = true; vid.preload = 'auto'; vid.src = url;
+                vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.src = url;
                 var canvas = document.createElement('canvas');
-                canvas.width = 540; canvas.height = 960;
+                var mw = (meta && meta.width) || 540, mh = (meta && meta.height) || 960;
+                var esc = Math.min(MAXW / mw, MAXH / mh, 1);
+                canvas.width = Math.max(2, Math.round(mw * esc / 2) * 2);
+                canvas.height = Math.max(2, Math.round(mh * esc / 2) * 2);
                 var ctx = canvas.getContext('2d');
-                var stream = canvas.captureStream(24);
+                var stream = canvas.captureStream(FPS);
                 // Áudio junto via WebAudio (sem sair no alto-falante)
                 try {
                     var AC = window.AudioContext || window.webkitAudioContext;
@@ -17604,7 +17610,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 } catch (e) { /* sem áudio: segue só com a imagem */ }
                 var pedacos = [];
                 var gravador;
-                try { gravador = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1100000, audioBitsPerSecond: 64000 }); }
+                try { gravador = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: BPS, audioBitsPerSecond: 64000 }); }
                 catch (e) { gravador = new MediaRecorder(stream, { mimeType: mime }); }
                 gravador.ondataavailable = function (ev) { if (ev.data && ev.data.size) pedacos.push(ev.data); };
                 gravador.onerror = function () { fim(null, 'a compressão falhou neste aparelho'); };
@@ -17612,14 +17618,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     var blob = new Blob(pedacos, { type: mime.split(';')[0] });
                     if (!blob.size) { fim(null, 'a compressão não gerou arquivo'); return; }
                     if (blob.size >= arquivo.size) { fim(null, 'o vídeo leve não ficou menor que o original'); return; }
+                    if (blob.size > 8 * 1024 * 1024) { fim(null, 'o vídeo leve ainda ficou pesado'); return; }
                     fim(blob, '');
                 };
                 function desenhar() {
-                    var vw = vid.videoWidth || 540, vh = vid.videoHeight || 960;
-                    var escala = Math.max(540 / vw, 960 / vh);
+                    var vw = vid.videoWidth || canvas.width, vh = vid.videoHeight || canvas.height;
+                    var escala = Math.min(canvas.width / vw, canvas.height / vh);
                     var dw = vw * escala, dh = vh * escala;
-                    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 540, 960);
-                    try { ctx.drawImage(vid, (540 - dw) / 2, (960 - dh) / 2, dw, dh); } catch (e) {}
+                    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    try { ctx.drawImage(vid, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh); } catch (e) {}
                     if (progresso && meta && meta.duration > 0) progresso(Math.min(100, Math.round(vid.currentTime / meta.duration * 100)));
                 }
                 vid.onended = function () { try { if (gravador.state !== 'inactive') gravador.stop(); } catch (e) { fim(null, 'a compressão falhou neste aparelho'); } };
@@ -17629,13 +17636,21 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     try { if (gravador.state !== 'inactive') gravador.stop(); else fim(null, 'a compressão demorou demais'); }
                     catch (e) { fim(null, 'a compressão demorou demais'); }
                 }, (duracao > 0 ? duracao * 1000 + 8000 : 180000));
+                var comecou = false;
+                var limiteAbrir = setTimeout(function () { if (!comecou) fim(null, 'não consegui abrir o vídeo pra comprimir (formato não suportado neste aparelho)'); }, 12000);
                 vid.oncanplay = function () {
                     vid.oncanplay = null;
+                    if (!(vid.videoWidth > 0)) { clearTimeout(limiteAbrir); fim(null, 'não consegui abrir o vídeo pra comprimir (formato não suportado neste aparelho)'); return; }
                     desenhar();
-                    try { gravador.start(500); } catch (e) { fim(null, 'este aparelho não suporta deixar o vídeo leve'); return; }
-                    timer = setInterval(desenhar, 1000 / 24);
+                    try { gravador.start(500); } catch (e) { clearTimeout(limiteAbrir); fim(null, 'este aparelho não suporta deixar o vídeo leve'); return; }
+                    timer = setInterval(desenhar, 1000 / FPS);
                     var p = vid.play();
-                    if (p && p.catch) p.catch(function () { fim(null, 'não consegui tocar o vídeo pra comprimir'); });
+                    if (p && p.then) p.then(function () { comecou = true; clearTimeout(limiteAbrir); try { vid.muted = false; } catch (e) {} });
+                    if (p && p.catch) p.catch(function () { clearTimeout(limiteAbrir); fim(null, 'não consegui tocar o vídeo pra comprimir'); });
+                    // HEVC/.mov que nao decodifica: play aceita mas o tempo nao anda
+                    setTimeout(function () {
+                        if (!encerrado && comecou && vid.currentTime < 0.2 && !vid.ended) fim(null, 'não consegui abrir o vídeo pra comprimir (formato não suportado neste aparelho)');
+                    }, 4000);
                 };
             } catch (e) { fim(null, 'este aparelho não suporta deixar o vídeo leve'); }
         }
@@ -17674,6 +17689,23 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             };
             leitor.readAsDataURL(blob);
         }
+        function videoPerguntarPesadoPDV(input, arquivo, extOriginal, baseNome, token, motivo) {
+            var mb = (arquivo.size / 1048576).toFixed(1).replace('.', ',');
+            videoUploadStatusPDV('⚠️ Esse vídeo (' + mb + ' MB) não deu pra deixar leve aqui: ' + motivo + '.', null);
+            var msg = 'Esse vídeo não deu pra deixar leve aqui (' + motivo + ').\n\nEle tem ' + mb + ' MB. Enviar mesmo assim pesado pode travar no site do cliente.\n\nDica: grave/exporte em MP4 (H.264) ou mais curto e tente de novo.';
+            var decidir = (typeof confirmarNoSite === 'function')
+                ? confirmarNoSite('⚠️ Vídeo pesado', msg, 'Enviar mesmo assim', 'var(--danger)')
+                : Promise.resolve(false);
+            decidir.then(function (ok) {
+                if (ok) {
+                    videoSubirArquivoPDV(input, arquivo, arquivo, extOriginal, baseNome, token, '⚠️ Enviando o original pesado (' + mb + ' MB) por sua escolha. ');
+                } else {
+                    if (input) input.value = '';
+                    videoUploadStatusPDV('Envio cancelado — nenhum vídeo pesado foi enviado. Exporte em MP4 mais leve e tente de novo, ou cole o link.', null);
+                    showToast('Envio cancelado, nada foi enviado');
+                }
+            });
+        }
         function videoEnviarArquivoPDV(input) {
             var arquivo = input && input.files && input.files[0];
             var erro = videoUploadValidarPDV(arquivo);
@@ -17695,23 +17727,28 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 var segundos = meta.duration ? Math.round(meta.duration) : 0;
                 var avisoTempo = segundos >= 45 ? ' O vídeo tem ' + segundos + 's e a compressão leva esse tempo — não feche esta tela.' : ' Não feche esta tela.';
                 videoUploadStatusPDV('🗜️ Deixando o vídeo leve pra não travar no site… 0%' + avisoTempo, 0);
-                videoComprimirPDV(arquivo, meta, function (pct) {
-                    videoUploadStatusPDV('🗜️ Deixando o vídeo leve pra não travar no site… ' + pct + '%' + avisoTempo, pct);
-                }, function (blobLeve, motivo) {
+                var aoComprimir = function (blobLeve, motivo) {
                     if (blobLeve) {
                         var extLeve = /mp4/i.test(blobLeve.type) ? 'mp4' : 'webm';
                         var antes = (arquivo.size / 1048576).toFixed(1).replace('.', ',');
                         var depois = (blobLeve.size / 1048576).toFixed(1).replace('.', ',');
                         videoSubirArquivoPDV(input, arquivo, blobLeve, extLeve, baseNome, token, '✅ Vídeo leve: ' + antes + ' MB → ' + depois + ' MB. ');
+                    } else if (!aoComprimir._tentou2 && !/formato não suportado|não consegui abrir/.test(motivo || '')) {
+                        aoComprimir._tentou2 = true;
+                        videoUploadStatusPDV('🗜️ Tentando de novo, menor ainda, pra não travar no site… 0%' + avisoTempo, 0);
+                        videoComprimirPDV(arquivo, meta, function (pct) {
+                            videoUploadStatusPDV('🗜️ Tentando de novo, menor ainda, pra não travar no site… ' + pct + '%' + avisoTempo, pct);
+                        }, aoComprimir, 2);
                     } else {
-                        var avisoFalha = '⚠️ Não deu pra deixar leve (' + motivo + '), enviando o original mesmo assim' + (arquivo.size > 10 * 1024 * 1024 ? ' — ele é pesado e pode travar no celular do cliente' : '') + '. ';
-                        showToast(avisoFalha, 'error');
-                        videoSubirArquivoPDV(input, arquivo, arquivo, extOriginal, baseNome, token, avisoFalha);
+                        videoPerguntarPesadoPDV(input, arquivo, extOriginal, baseNome, token, motivo);
                     }
-                });
+                };
+                videoComprimirPDV(arquivo, meta, function (pct) {
+                    videoUploadStatusPDV('🗜️ Deixando o vídeo leve pra não travar no site… ' + pct + '%' + avisoTempo, pct);
+                }, aoComprimir);
             });
         }
-        window._testeVideosPDV = { normalizar: normalizarVideosPDV, publicos: videosPublicosPDV, videos: videosPDV, area: videosAreaPDV, urlValida: videoUrlValidaPDV, uploadValidar: videoUploadValidarPDV, uploadRepo: videoUploadRepoPDV, precisaComprimir: videoPrecisaComprimirPDV, mimeLeve: videoMimeLevePDV };
+        window._testeVideosPDV = { normalizar: normalizarVideosPDV, publicos: videosPublicosPDV, videos: videosPDV, area: videosAreaPDV, urlValida: videoUrlValidaPDV, uploadValidar: videoUploadValidarPDV, uploadRepo: videoUploadRepoPDV, precisaComprimir: videoPrecisaComprimirPDV, mimeLeve: videoMimeLevePDV, enviarArquivo: videoEnviarArquivoPDV, comprimir: videoComprimirPDV, lerMeta: videoLerMetaPDV, perguntarPesado: videoPerguntarPesadoPDV };
 
 
         // ===== Tema festivo do site (Config > 🎨 Tema) =====
