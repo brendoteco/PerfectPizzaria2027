@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-16-foto-sem-erro-abertura -->
+<!-- VERSAO: 2026-12-17-videos-selo10 -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -8669,6 +8669,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     <!-- Toast Notification -->
     <div class="toast" id="toast" role="alert" aria-live="polite"></div>
 
+    <!-- Área de vídeos: faixa no FINAL da página, depois do
+         cardápio inteiro (17/12/2026). Nasce escondida; só
+         aparece se o PDV deixar ativada e houver vídeo. -->
+    <section id="videosSite" style="display:none;max-width:1100px;margin:0 auto;padding:8px 16px 28px;">
+        <h2 style="font-size:1.25rem;margin:0 0 12px;">🎬 Nossos vídeos</h2>
+        <div id="videosFaixaSite" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch;"></div>
+    </section>
+
     <footer class="footer">
         <div class="footer-content">
             <p id="footerTexto1">© 2024 Perfect Pizzaria - Todos os direitos reservados</p>
@@ -9838,6 +9846,87 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             return ativos;
         }
         window._testeCombosSite = { normalizar: normalizarCombosSite, ativos: combosAtivosHojeSite, render: renderCombosSite };
+        // ===== Área de vídeos (final da página) =====
+        // Pedido do Bruno em 17/12/2026: faixa de vídeos embaixo,
+        // depois do cardápio inteiro, sem tirar nada do cardápio
+        // digital; ele ativa/desativa e cadastra no PDV
+        // (Config > 🎬 Vídeos) e chega ao vivo pela config.
+        // O vídeo só carrega ao tocar (não pesa a abertura).
+        function videoPadraoSite() { return { id:'video-eucalipto', titulo:'Do Eucalipto à Pizza', url:'https://youtu.be/suKADDA9aSI', ativo:true }; }
+        function videoInfoSite(url) {
+            url = String(url || '').trim();
+            var m = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+            if (m) return { tipo:'youtube', id:m[1], capa:'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg', embed:'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&rel=0' };
+            m = url.match(/tiktok\.com\/[^#]*\/video\/(\d+)/i);
+            if (m) return { tipo:'tiktok', id:m[1], capa:'', embed:'https://www.tiktok.com/embed/v2/' + m[1] };
+            if (/^https:\/\/[^\s]+\.(mp4|webm)(\?|#|$)/i.test(url)) return { tipo:'arquivo', id:'', capa:'', embed:url };
+            return null;
+        }
+        function normalizarVideosSite(lista) {
+            if (!Array.isArray(lista)) return [videoPadraoSite()];
+            var vistos={}, out=[];
+            lista.forEach(function(x,i){ if(!x||typeof x!=='object')return;
+                var url=String(x.url||'').trim().slice(0,500); if(!videoInfoSite(url))return;
+                var id=String(x.id||('video-'+(i+1))).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,60)||('video-'+(i+1));
+                if(vistos[id])id=id+'-'+(i+1); vistos[id]=true;
+                out.push({id:id,titulo:String(x.titulo||'Vídeo').trim().slice(0,80)||'Vídeo',url:url,ativo:x.ativo!==false});
+            }); return out.slice(0,20);
+        }
+        function videosSite() { if (!Array.isArray(CONFIG.videos)) CONFIG.videos = [videoPadraoSite()]; return CONFIG.videos; }
+        function renderVideosSite() {
+            var sec = document.getElementById('videosSite');
+            var faixa = document.getElementById('videosFaixaSite');
+            if (!sec || !faixa) return [];
+            var ativos = (CONFIG.videosAtivo === false) ? [] : videosSite().filter(function(x){ return x.ativo !== false; });
+            sec.style.display = ativos.length ? '' : 'none';
+            faixa.innerHTML = ativos.map(function(x){
+                var info = videoInfoSite(x.url) || {};
+                var capa = info.capa
+                    ? '<img src="' + comboEscSite(info.capa) + '" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.style.display=\'none\'">'
+                    : '';
+                return '<button type="button" onclick="abrirVideoSite(\'' + x.id + '\')" aria-label="Assistir: ' + comboEscSite(x.titulo) + '" '
+                    + 'style="position:relative;flex:0 0 auto;width:150px;height:240px;border:none;border-radius:14px;overflow:hidden;cursor:pointer;padding:0;background:linear-gradient(160deg,#7b241c,#2c3e50);color:#fff;">'
+                    + capa
+                    + '<span style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.55));"></span>'
+                    + '<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:22px;">▶</span>'
+                    + '<span style="position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;font-weight:700;text-align:left;line-height:1.25;">' + comboEscSite(x.titulo) + '</span>'
+                    + '</button>';
+            }).join('');
+            return ativos;
+        }
+        function fecharVideoSite() {
+            var modal = document.getElementById('videoModalSite');
+            if (modal) modal.remove();
+            document.body.style.overflow = '';
+        }
+        function abrirVideoSite(id) {
+            var x = videosSite().filter(function(v){ return v.id === id; })[0];
+            if (!x) return;
+            var info = videoInfoSite(x.url);
+            if (!info) return;
+            fecharVideoSite();
+            var modal = document.createElement('div');
+            modal.id = 'videoModalSite';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-label', x.titulo);
+            modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+            var midia = info.tipo === 'arquivo'
+                ? '<video src="' + comboEscSite(info.embed) + '" controls autoplay playsinline style="width:min(420px,100%);max-height:78vh;border-radius:14px;background:#000;"></video>'
+                : '<iframe src="' + comboEscSite(info.embed) + '" title="' + comboEscSite(x.titulo) + '" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen style="width:min(420px,100%);height:min(78vh,720px);border:none;border-radius:14px;background:#000;"></iframe>';
+            modal.innerHTML = '<div style="width:min(420px,100%);display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">'
+                + '<strong style="color:#fff;font-size:16px;">🎬 ' + comboEscSite(x.titulo) + '</strong>'
+                + '<button type="button" onclick="fecharVideoSite()" aria-label="Fechar vídeo" style="background:#fff;color:#111;border:none;border-radius:50%;width:42px;height:42px;font-size:20px;font-weight:800;cursor:pointer;flex:0 0 auto;">✕</button></div>'
+                + midia;
+            modal.addEventListener('click', function(ev){ if (ev.target === modal) fecharVideoSite(); });
+            document.body.appendChild(modal);
+            document.body.style.overflow = 'hidden';
+        }
+        window.abrirVideoSite = abrirVideoSite;
+        window.fecharVideoSite = fecharVideoSite;
+        window._testeVideosSite = { normalizar: normalizarVideosSite, info: videoInfoSite, render: renderVideosSite };
+        try { renderVideosSite(); } catch (e) {}
+
         try { renderCombosSite(); } catch (e) {}
         function aplicarConfigLoja(dados) {
             if (!dados || typeof dados !== 'object') return;
@@ -9849,6 +9938,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (typeof dados.bancoPix === 'string' && dados.bancoPix.trim()) CONFIG.bancoPix = dados.bancoPix.trim();
             if (typeof dados.promocaoAtiva === 'boolean') CONFIG.promocaoAtiva = dados.promocaoAtiva;
             if (dados.combos !== undefined) { CONFIG.combos = normalizarCombosSite(dados.combos); try { renderCombosSite(); } catch (e) {} }
+            if (typeof dados.videosAtivo === 'boolean') CONFIG.videosAtivo = dados.videosAtivo;
+            if (dados.videos !== undefined || dados.videosQtd === 0) CONFIG.videos = normalizarVideosSite(dados.videosQtd === 0 ? [] : dados.videos);
+            if (dados.videosAtivo !== undefined || dados.videos !== undefined || dados.videosQtd !== undefined) { try { renderVideosSite(); } catch (e) {} }
             if (typeof dados.promocaoTexto === 'string' && dados.promocaoTexto.trim()) CONFIG.promocaoTexto = dados.promocaoTexto.trim();
             if (typeof dados.precoTresSaboresGrande === 'number' && !isNaN(dados.precoTresSaboresGrande) && dados.precoTresSaboresGrande > 0) {
                 CONFIG.precoTresSaboresGrande = dados.precoTresSaboresGrande;
@@ -26361,7 +26453,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-16-foto-sem-erro-abertura';
+ var SELO10_VERSAO_ATUAL='2026-12-17-videos-selo10';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
