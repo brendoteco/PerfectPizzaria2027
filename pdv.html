@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-16-convite-primeira-pizza -->
+<!-- PDV-VERSAO: 2026-12-17-videos-selo10 -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -5414,6 +5414,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 <button class="tab" onclick="showConfigTab('seguranca')">Segurança</button>
                 <button class="tab" onclick="showConfigTab('promocoes')">Promoções</button>
                 <button class="tab" onclick="showConfigTab('combos')">🍕 Combos</button>
+                <button class="tab" onclick="showConfigTab('videos')">🎬 Vídeos</button>
                 <button class="tab" onclick="showConfigTab('visitas')">📊 Visitas</button>
                 <button class="tab" onclick="showConfigTab('balcao')">🖼️ Balcão</button>
                 <button class="tab" onclick="showConfigTab('atacadoes')">🏪 Atacadões</button>
@@ -6027,6 +6028,31 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
                             <button type="button" class="btn-primary" style="width:auto;padding:11px 18px;" onclick="comboSalvarPDV()">💾 Salvar combo</button>
                             <button type="button" class="btn-primary" style="width:auto;padding:11px 18px;background:var(--surface-light);color:var(--text);" onclick="comboEditorFecharPDV()">Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <!-- Tab Vídeos (área de vídeos no final do Selo10) -->
+            <div class="tab-content" id="tab-videos">
+                <div class="settings-section">
+                    <div class="settings-title">🎬 Vídeos do site (Selo10)</div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Faixa de vídeos no <strong>final</strong> do cardápio digital, depois de tudo — não tira nada do cardápio. Cole o link do vídeo do YouTube ou do TikTok. Salvar aqui sincroniza com o outro celular e o site atualiza ao vivo em segundos, sem mexer no carrinho de quem está pedindo. Desativar aqui some a faixa do site na hora.</p>
+                    <div class="input-group"><label>Área de vídeos no site</label>
+                        <select class="input-field" id="videosAtivoPDV" onchange="videosAlternarAreaPDV(this.value)">
+                            <option value="sim">✅ Ativada — aparece no final do site</option>
+                            <option value="nao">⏸️ Desativada — some do site</option>
+                        </select></div>
+                    <button type="button" class="btn-primary" style="width:auto;padding:11px 16px;margin:8px 0;" onclick="videoNovoPDV()">➕ Adicionar vídeo</button>
+                    <div id="videosListaPDV"></div>
+                    <div id="videoEditorPDV" style="display:none;border:2px solid var(--primary);border-radius:14px;padding:14px;margin-top:14px;">
+                        <strong id="videoEditorTituloPDV" style="font-size:16px;display:block;margin-bottom:10px;">Editar vídeo</strong>
+                        <div class="input-group"><label>Título do vídeo</label><input type="text" class="input-field" id="videoEdTitulo" maxlength="80" placeholder="Ex: Do Eucalipto à Pizza"></div>
+                        <div class="input-group"><label>Link do vídeo (YouTube ou TikTok)</label><input type="url" class="input-field" id="videoEdUrl" placeholder="https://youtu.be/... ou https://www.tiktok.com/@.../video/..."></div>
+                        <div class="input-group"><label>Vídeo ativo no site</label>
+                            <select class="input-field" id="videoEdAtivo"><option value="sim">Sim — aparece no site</option><option value="nao">Não — escondido</option></select></div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+                            <button type="button" class="btn-primary" style="width:auto;padding:11px 18px;" onclick="videoSalvarPDV()">💾 Salvar vídeo</button>
+                            <button type="button" class="btn-primary" style="width:auto;padding:11px 18px;background:var(--surface-light);color:var(--text);" onclick="videoEditorFecharPDV()">Cancelar</button>
                         </div>
                     </div>
                 </div>
@@ -8134,7 +8160,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesIniciais: cfgSelo10.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesIniciais: cfgSelo10.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, combos: normalizarCombosPDV(cfgSelo10.combos), bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesIniciais: cfgSelo10.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesIniciais: cfgSelo10.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, combos: normalizarCombosPDV(cfgSelo10.combos), videosAtivo: videosPublicosPDV().videosAtivo, videos: videosPublicosPDV().videos, videosQtd: videosPublicosPDV().videosQtd, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -10090,6 +10116,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 custos: pdvSyncClone(custos),
                 precosCustom: (typeof lerPrecosCustom === 'function') ? lerPrecosCustom() : {},
                 metaLucro: (typeof metaLucroLer === 'function') ? metaLucroLer() : {},
+                videos: (typeof videosPublicosPDV === 'function') ? videosPublicosPDV() : {},
                 balcao: (typeof balcaoAjustes === 'function') ? balcaoAjustes() : {},
                 excluidos: {
                     itens: (typeof carregarItensExcluidos === 'function') ? carregarItensExcluidos() : {},
@@ -10185,6 +10212,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     try { gravarPrecosCustom(pdvSyncClone(dados)); aplicarPrecosCustom(); } catch (e) {}
                 } else if (area === 'metaLucro') {
                     try { localStorage.setItem(META_LUCRO_KEY, JSON.stringify(dados)); metaLucroInit(); } catch (e) {}
+                } else if (area === 'videos') {
+                    var cfgVideos = garantirSelo10Config();
+                    if (typeof dados.videosAtivo === 'boolean') cfgVideos.videosAtivo = dados.videosAtivo;
+                    if (dados.videos !== undefined || dados.videosQtd === 0) cfgVideos.videos = normalizarVideosPDV(dados.videosQtd === 0 ? [] : dados.videos);
+                    try { renderVideosConfigPDV(); } catch (e) {}
                 } else if (area === 'balcao') {
                     try { balcaoSalvarAjustes(pdvSyncClone(dados)); } catch (e) {}
                 } else if (area === 'excluidos') {
@@ -10498,7 +10530,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-16-convite-primeira-pizza';
+        var PDV_VERSAO_ATUAL = '2026-12-17-videos-selo10';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -13044,6 +13076,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (tabName === 'promocoes') { preencherConfigSelo10(); try { renderSimuladorCupomPDV(true); } catch (e) {} try { carregarCreditosConvitePDV(false); } catch (e) {} }
             if (tabName === 'visitas') { try { carregarEstatisticasVisitasPDV(); } catch (e) {} }
             if (tabName === 'combos') { try { renderCombosConfigPDV(); } catch (e) {} }
+            if (tabName === 'videos') { try { renderVideosConfigPDV(); } catch (e) {} }
             if (tabName === 'balcao') { try { balcaoRender(); } catch (e) {} }
             if (tabName === 'atacadoes') { try { renderAtacadoesPDV(); } catch (e) {} }
             if (tabName === 'seguranca' || tabName === 'taxas') { try { renderMotoboysConfig(); } catch (e) {} }
@@ -16797,7 +16830,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 comboCronometroAtivo: true, comboCronometroSegundos: 120,
                 comboCronometroTexto: '⚡ Corra! Essa oferta está acabando!',
                 selfieAtiva: true, selfieHoraInicio: '07:00', selfieHoraFim: '22:00',
-                selfiePremio: 'Guaraná Antarctica 1,5L', selfieInstagram: '@pizzariaperfect'
+                selfiePremio: 'Guaraná Antarctica 1,5L', selfieInstagram: '@pizzariaperfect',
+                videosAtivo: true, videos: [videoPadraoPDV()]
             };
         }
         function parseHoraCronometroPDV(v) {
@@ -17294,6 +17328,120 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             });
         }
         window._testeCombosPDV = { normalizar: normalizarCombosPDV, padrao: comboPadraoPDV };
+        // ===== Vídeos do site (Config > 🎬 Vídeos) =====
+        // Faixa "Nossos vídeos" no FINAL do Selo10, depois do
+        // cardápio inteiro (pedido do Bruno em 17/12/2026: não
+        // tirar nada do cardápio, área separada embaixo, com
+        // ativar/desativar em Configurações). Só link
+        // incorporável (YouTube/TikTok/mp4): sem servidor, sem
+        // pesar a abertura do site — o vídeo só carrega ao tocar.
+        // Sobe em selo10Site/config (videosAtivo/videos/videosQtd)
+        // e o site aplica ao vivo; entre celulares vai na área
+        // própria "videos" do pdvConfig (celular com versão
+        // antiga não apaga nem ressuscita a faixa).
+        function videoPadraoPDV() {
+            return { id: 'video-eucalipto', titulo: 'Do Eucalipto à Pizza', url: 'https://youtu.be/suKADDA9aSI', ativo: true };
+        }
+        function videoUrlValidaPDV(url) {
+            url = String(url || '').trim();
+            if (!/^https:\/\/[^\s]+$/i.test(url)) return false;
+            return /(?:youtube\.com|youtu\.be|tiktok\.com)\//i.test(url) || /\.(mp4|webm)(\?|#|$)/i.test(url);
+        }
+        function normalizarVideosPDV(lista) {
+            if (!Array.isArray(lista)) return [videoPadraoPDV()];
+            var vistos = {}, out = [];
+            lista.forEach(function (x, i) {
+                if (!x || typeof x !== 'object') return;
+                var url = String(x.url || '').trim().slice(0, 500);
+                if (!videoUrlValidaPDV(url)) return;
+                var id = String(x.id || ('video-' + (i + 1))).replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 60) || ('video-' + (i + 1));
+                if (vistos[id]) id = id + '-' + (i + 1); vistos[id] = true;
+                out.push({ id: id, titulo: String(x.titulo || 'Vídeo').trim().slice(0, 80) || 'Vídeo', url: url, ativo: x.ativo !== false });
+            });
+            return out.slice(0, 20);
+        }
+        function videosPublicosPDV() {
+            var c = garantirSelo10Config();
+            var lista = normalizarVideosPDV(c.videos);
+            // videosQtd: o Firebase apaga lista vazia; sem o total,
+            // remover todos os vídeos não chegaria ao site.
+            return { videosAtivo: c.videosAtivo !== false, videos: lista, videosQtd: lista.length };
+        }
+        var videoEditandoIdPDV = null;
+        function videosPDV() { var c = garantirSelo10Config(); return normalizarVideosPDV(c.videos); }
+        function renderVideosConfigPDV() {
+            var c = garantirSelo10Config();
+            var sel = document.getElementById('videosAtivoPDV');
+            if (sel && document.activeElement !== sel) sel.value = c.videosAtivo === false ? 'nao' : 'sim';
+            var el = document.getElementById('videosListaPDV'); if (!el) return;
+            var lista = videosPDV();
+            if (!lista.length) { el.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Nenhum vídeo. Toque em Adicionar vídeo — sem vídeo, a faixa não aparece no site.</p>'; return; }
+            el.innerHTML = lista.map(function (x, i) {
+                return '<div style="border:1px solid var(--surface-light);border-radius:12px;padding:12px;margin:10px 0;' + (x.ativo && c.videosAtivo !== false ? '' : 'opacity:.55;') + '">'
+                    + '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><strong>🎬 ' + comboEscPDV(x.titulo) + '</strong><span style="font-size:12px;color:var(--text-muted);">' + (i + 1) + 'º no site</span></div>'
+                    + '<div style="font-size:12px;color:var(--text-muted);margin:4px 0;word-break:break-all;">' + comboEscPDV(x.url) + '<br>' + (x.ativo ? '✅ ativo' : '⏸️ escondido') + (c.videosAtivo === false ? ' • faixa desativada' : '') + '</div>'
+                    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:8px 12px;background:var(--surface-light);color:var(--text);" onclick="videoMoverPDV(\'' + x.id + '\',-1)"' + (i === 0 ? ' disabled' : '') + '>⬆️</button>'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:8px 12px;background:var(--surface-light);color:var(--text);" onclick="videoMoverPDV(\'' + x.id + '\',1)"' + (i === lista.length - 1 ? ' disabled' : '') + '>⬇️</button>'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:8px 12px;" onclick="videoEditarPDV(\'' + x.id + '\')">✏️ Editar</button>'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:8px 12px;background:var(--surface-light);color:var(--text);" onclick="videoAlternarPDV(\'' + x.id + '\')">' + (x.ativo ? '⏸️ Esconder' : '▶️ Mostrar') + '</button>'
+                    + '<button type="button" class="btn-primary" style="width:auto;padding:8px 12px;background:var(--danger);" onclick="videoExcluirPDV(\'' + x.id + '\')">🗑️ Excluir</button>'
+                    + '</div></div>';
+            }).join('');
+        }
+        function videosAlternarAreaPDV(valor) {
+            var c = garantirSelo10Config();
+            c.videosAtivo = valor !== 'nao';
+            saveData(); renderVideosConfigPDV();
+            showToast(c.videosAtivo ? '🎬 Área de vídeos ativada! Aparece no final do site em segundos.' : '⏸️ Área de vídeos desativada. Some do site em segundos.');
+        }
+        function videoEditorAbrirPDV(x, titulo) {
+            videoEditandoIdPDV = x ? x.id : null;
+            var set = function (id, v) { var e = document.getElementById(id); if (e) e.value = v; };
+            document.getElementById('videoEditorTituloPDV').textContent = titulo;
+            set('videoEdTitulo', x ? x.titulo : ''); set('videoEdUrl', x ? x.url : '');
+            set('videoEdAtivo', !x || x.ativo ? 'sim' : 'nao');
+            var ed = document.getElementById('videoEditorPDV'); ed.style.display = '';
+            try { ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+        }
+        function videoNovoPDV() { videoEditorAbrirPDV(null, '➕ Novo vídeo'); }
+        function videoEditarPDV(id) { var x = videosPDV().filter(function (v) { return v.id === id; })[0]; if (x) videoEditorAbrirPDV(x, '✏️ Editar ' + x.titulo); }
+        function videoEditorFecharPDV() { videoEditandoIdPDV = null; var ed = document.getElementById('videoEditorPDV'); if (ed) ed.style.display = 'none'; }
+        function videoSalvarPDV() {
+            var val = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
+            var titulo = val('videoEdTitulo').trim(); if (titulo.length < 2) { showToast('Dê um título ao vídeo', 'error'); return; }
+            var url = val('videoEdUrl').trim();
+            if (!videoUrlValidaPDV(url)) { showToast('Link inválido — cole o link do YouTube ou do TikTok', 'error'); return; }
+            var c = garantirSelo10Config(); var lista = normalizarVideosPDV(c.videos);
+            var novo = normalizarVideosPDV([{ id: videoEditandoIdPDV || ('video-' + Date.now().toString(36)), titulo: titulo, url: url, ativo: val('videoEdAtivo') === 'sim' }])[0];
+            if (!novo) { showToast('Confira título e link do vídeo', 'error'); return; }
+            var idx = -1; lista.forEach(function (x, i) { if (x.id === novo.id) idx = i; });
+            if (idx >= 0) lista[idx] = novo; else lista.push(novo);
+            c.videos = lista; saveData(); renderVideosConfigPDV(); videoEditorFecharPDV();
+            showToast('🎬 Vídeo salvo! O site atualiza ao vivo em segundos.');
+        }
+        function videoAlternarPDV(id) {
+            var c = garantirSelo10Config(); c.videos = normalizarVideosPDV(c.videos).map(function (x) { if (x.id === id) x.ativo = !x.ativo; return x; });
+            saveData(); renderVideosConfigPDV(); showToast('Vídeo atualizado! O site muda ao vivo em segundos.');
+        }
+        function videoMoverPDV(id, dir) {
+            var c = garantirSelo10Config(); var lista = normalizarVideosPDV(c.videos);
+            var idx = -1; lista.forEach(function (x, i) { if (x.id === id) idx = i; });
+            var novo = idx + dir;
+            if (idx < 0 || novo < 0 || novo >= lista.length) return;
+            var tmp = lista[idx]; lista[idx] = lista[novo]; lista[novo] = tmp;
+            c.videos = lista; saveData(); renderVideosConfigPDV();
+            showToast('Ordem dos vídeos atualizada! O site muda ao vivo em segundos.');
+        }
+        function videoExcluirPDV(id) {
+            var x = videosPDV().filter(function (v) { return v.id === id; })[0]; if (!x) return;
+            showConfirm('Excluir vídeo?', 'Excluir "' + x.titulo + '"? Ele some do site.', function () {
+                var c = garantirSelo10Config(); c.videos = normalizarVideosPDV(c.videos).filter(function (y) { return y.id !== id; });
+                saveData(); renderVideosConfigPDV(); videoEditorFecharPDV(); showToast('Vídeo excluído');
+            });
+        }
+        window._testeVideosPDV = { normalizar: normalizarVideosPDV, publicos: videosPublicosPDV, urlValida: videoUrlValidaPDV };
+
         function selo10ConfigPadrao() {
             return {
                 whatsappNumero: '61999969637',
@@ -17338,6 +17486,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             Object.keys(padrao).forEach(function(k){ if (c[k] === undefined || c[k] === null) c[k] = padrao[k]; });
             c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(c.botoesFlutuantes);
             c.combos = normalizarCombosPDV(c.combos);
+            if (typeof c.videosAtivo !== 'boolean') c.videosAtivo = true;
+            c.videos = normalizarVideosPDV(c.videos);
             c.promoTresSaboresFora = normalizarPromoTresForaPDV(c.promoTresSaboresFora);
             if (typeof c.linkSiteWhatsAtivo !== 'boolean') c.linkSiteWhatsAtivo = true;
             if (typeof c.linkSiteWhatsTexto !== 'string' || !c.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = '🍕 Peça pelo nosso cardápio digital:';
@@ -17367,6 +17517,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (typeof dados.vozTexto === 'string' && dados.vozTexto.trim()) c.vozTexto = dados.vozTexto.trim().slice(0, 120);
             if (dados.botoesFlutuantes && typeof dados.botoesFlutuantes === 'object') c.botoesFlutuantes = normalizarBotoesFlutuantesPDV(dados.botoesFlutuantes);
             if (dados.combos !== undefined) { c.combos = normalizarCombosPDV(dados.combos); try { renderCombosConfigPDV(); } catch (e) {} }
+            if (typeof dados.videosAtivo === 'boolean') c.videosAtivo = dados.videosAtivo;
+            if (dados.videos !== undefined || dados.videosQtd === 0) { c.videos = normalizarVideosPDV(dados.videosQtd === 0 ? [] : dados.videos); try { renderVideosConfigPDV(); } catch (e) {} }
             if (dados.promoTresSaboresFora !== undefined) c.promoTresSaboresFora = normalizarPromoTresForaPDV(dados.promoTresSaboresFora);
             if (typeof dados.linkSiteWhatsAtivo === 'boolean') c.linkSiteWhatsAtivo = dados.linkSiteWhatsAtivo;
             if (typeof dados.linkSiteWhatsTexto === 'string' && dados.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = dados.linkSiteWhatsTexto.replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
