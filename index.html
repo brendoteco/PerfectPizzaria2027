@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-17-videos-leves-auto -->
+<!-- VERSAO: 2026-12-17-videos-segunda-area -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -7790,6 +7790,14 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         <div><strong>Sua pizza ainda está aqui 🍕</strong><small id="vendaRecuperacaoTexto">Seu carrinho ficou montado do seu jeito.</small></div>
         <button type="button" onclick="vendaContinuarCarrinho()">Continuar pedido</button>
     </div>
+    <!-- Segunda área de vídeos (17/12/2026 22:43): faixa EM CIMA,
+         entre o herói/botões/microfone e ⭐ Mais pedidas, sem tirar
+         nem mover nada. Nasce escondida (vazia/desativada no PDV);
+         só aparece quando o Bruno cadastra e ativa no PDV. -->
+    <section id="videosTopoSite" style="display:none;max-width:1100px;margin:0 auto;padding:8px 16px 4px;">
+        <h2 style="font-size:1.25rem;margin:0 0 12px;">🎬 Vídeos da Perfect</h2>
+        <div id="videosFaixaTopoSite" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch;"></div>
+    </section>
     <section class="venda-mais-pedidas" id="vendaMaisPedidas" aria-label="Pizzas mais pedidas">
         <h3>⭐ Mais pedidas</h3>
         <p class="venda-mp-sub">As queridinhas do Recanto — toque e peça a sua.</p>
@@ -9865,8 +9873,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (/^https:\/\/[^\s]+\.(mp4|webm|mov)(\?|#|$)/i.test(url)) return { tipo:'arquivo', id:'', capa:'', embed:url };
             return null;
         }
-        function normalizarVideosSite(lista) {
-            if (!Array.isArray(lista)) return [videoPadraoSite()];
+        function normalizarVideosSite(lista, comPadrao) {
+            if (lista && typeof lista === 'object' && !Array.isArray(lista)) lista = Object.keys(lista).sort(function(a,b){ return (Number(a)||0)-(Number(b)||0); }).map(function(k){ return lista[k]; });
+            if (!Array.isArray(lista)) return comPadrao === false ? [] : [videoPadraoSite()];
             var vistos={}, out=[];
             lista.forEach(function(x,i){ if(!x||typeof x!=='object')return;
                 var url=String(x.url||'').trim().slice(0,500); if(!videoInfoSite(url))return;
@@ -9876,6 +9885,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }); return out.slice(0,20);
         }
         function videosSite() { if (!Array.isArray(CONFIG.videos)) CONFIG.videos = [videoPadraoSite()]; return CONFIG.videos; }
+        function videosTopoSite() { if (!Array.isArray(CONFIG.videosTopo)) CONFIG.videosTopo = []; return CONFIG.videosTopo; }
         var videosObserverSite = null;
         var videosRazaoSite = {};
         var videosTimerSite = null;
@@ -9930,9 +9940,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // (1 em conexão fraca/economia de dados); os outros ficam no
         // primeiro frame. Card menos de 60% visível não toca.
         function atualizarAutoplayVideosSite() {
-            var faixa = document.getElementById('videosFaixaSite');
-            if (!faixa) return;
-            var cards = Array.prototype.slice.call(faixa.querySelectorAll('[data-auto-tipo]'));
+            // Limite global: as duas faixas juntas, máx. 2 tocando.
+            var cards = Array.prototype.slice.call(document.querySelectorAll('#videosFaixaTopoSite [data-auto-tipo], #videosFaixaSite [data-auto-tipo]'));
             var limite = (typeof document !== 'undefined' && document.hidden) ? 0 : videosLimiteSite();
             cards.sort(function (a, b) {
                 return (videosRazaoSite[b.getAttribute('data-auto-id')] || 0) - (videosRazaoSite[a.getAttribute('data-auto-id')] || 0);
@@ -9967,16 +9976,19 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             atualizarAutoplayVideosSite();
         }
         function retomarAutoplayVideoSite(card) { ativarAutoplayVideoSite(card); }
-        function renderVideosSite() {
-            var sec = document.getElementById('videosSite');
-            var faixa = document.getElementById('videosFaixaSite');
+        function renderFaixaVideosSite(area) {
+            var topo = area === 'topo';
+            var sec = document.getElementById(topo ? 'videosTopoSite' : 'videosSite');
+            var faixa = document.getElementById(topo ? 'videosFaixaTopoSite' : 'videosFaixaSite');
             if (!sec || !faixa) return [];
-            var ativos = (CONFIG.videosAtivo === false) ? [] : videosSite().filter(function(x){ return x.ativo !== false; });
-            // Ordem aleatória a cada abertura (pedido do Bruno: vídeos do Instagram passando aleatoriamente)
+            // Área de cima nasce vazia/desativada: só aparece com
+            // videosTopoAtivo ligado no PDV e vídeo cadastrado.
+            var areaAtiva = topo ? CONFIG.videosTopoAtivo === true : CONFIG.videosAtivo !== false;
+            var ativos = !areaAtiva ? [] : (topo ? videosTopoSite() : videosSite()).filter(function(x){ return x.ativo !== false; });
+            // Ordem aleatória a cada abertura (pedido do Bruno: vídeos passando aleatoriamente)
             ativos = ativos.slice();
             for (var i = ativos.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = ativos[i]; ativos[i] = ativos[j]; ativos[j] = tmp; }
             sec.style.display = ativos.length ? '' : 'none';
-            if (videosObserverSite) { try { videosObserverSite.disconnect(); } catch (e) {} videosObserverSite = null; }
             faixa.innerHTML = ativos.map(function(x){
                 var info = videoInfoSite(x.url) || {};
                 // Autoplay mudo sem clique (Bruno 17/12 22:23): arquivo e YouTube
@@ -9989,8 +10001,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     ? '<img src="' + comboEscSite(info.capa) + '" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.style.display=\'none\'">'
                     : '';
                 var selo = info.tipo === 'instagram' ? '📷 Instagram' : (info.tipo === 'tiktok' ? '🎵 TikTok' : '');
-                return '<div role="button" tabindex="0" onclick="abrirVideoSite(\'' + x.id + '\')" onkeydown="if(event.key===\'Enter\')abrirVideoSite(\'' + x.id + '\')" aria-label="Assistir: ' + comboEscSite(x.titulo) + '" '
-                    + (autoTipo ? 'data-auto-tipo="' + autoTipo + '" data-auto-id="' + x.id + '" data-auto-src="' + comboEscSite(autoSrc) + '" ' : '')
+                return '<div role="button" tabindex="0" onclick="abrirVideoSite(\'' + x.id + '\',\'' + area + '\')" onkeydown="if(event.key===\'Enter\')abrirVideoSite(\'' + x.id + '\',\'' + area + '\')" aria-label="Assistir: ' + comboEscSite(x.titulo) + '" '
+                    + (autoTipo ? 'data-auto-tipo="' + autoTipo + '" data-auto-id="' + area + ':' + x.id + '" data-auto-src="' + comboEscSite(autoSrc) + '" ' : '')
                     + 'style="position:relative;flex:0 0 auto;width:150px;height:240px;border:none;border-radius:14px;overflow:hidden;cursor:pointer;padding:0;background:linear-gradient(160deg,#7b241c,#2c3e50);color:#fff;">'
                     + capa
                     + '<span data-auto-alvo style="position:absolute;inset:0;"></span>'
@@ -10001,10 +10013,18 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     + '<span style="position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;font-weight:700;text-align:left;line-height:1.25;pointer-events:none;">' + comboEscSite(x.titulo) + '</span>'
                     + '</div>';
             }).join('');
+            return ativos;
+        }
+        function renderVideosSite() {
+            var baixo = renderFaixaVideosSite('baixo');
+            renderFaixaVideosSite('topo');
+            if (videosObserverSite) { try { videosObserverSite.disconnect(); } catch (e) {} videosObserverSite = null; }
             // Só carrega/toca quando o card entra na tela (não pesa a abertura);
             // fora da tela pausa (arquivo) ou desliga o player (YouTube).
+            // Um observador só pras DUAS faixas: o limite de 2 tocando
+            // vale pra página inteira, não por faixa.
             videosRazaoSite = {};
-            var cards = faixa.querySelectorAll('[data-auto-tipo]');
+            var cards = document.querySelectorAll('#videosFaixaTopoSite [data-auto-tipo], #videosFaixaSite [data-auto-tipo]');
             if (typeof IntersectionObserver === 'function') {
                 videosObserverSite = new IntersectionObserver(function(entradas){
                     entradas.forEach(function(en){
@@ -10021,15 +10041,18 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 videosDocSite = true;
                 document.addEventListener('visibilitychange', agendarAutoplayVideosSite);
             }
-            return ativos;
+            return baixo;
         }
         function fecharVideoSite() {
             var modal = document.getElementById('videoModalSite');
             if (modal) modal.remove();
             document.body.style.overflow = '';
         }
-        function abrirVideoSite(id) {
-            var x = videosSite().filter(function(v){ return v.id === id; })[0];
+        function abrirVideoSite(id, area) {
+            var lista = area === 'topo' ? videosTopoSite() : videosSite();
+            var x = lista.filter(function(v){ return v.id === id; })[0]
+                || videosTopoSite().filter(function(v){ return v.id === id; })[0]
+                || videosSite().filter(function(v){ return v.id === id; })[0];
             if (!x) return;
             var info = videoInfoSite(x.url);
             if (!info) return;
@@ -10053,7 +10076,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         window.abrirVideoSite = abrirVideoSite;
         window.fecharVideoSite = fecharVideoSite;
-        window._testeVideosSite = { normalizar: normalizarVideosSite, info: videoInfoSite, render: renderVideosSite };
+        window._testeVideosSite = { normalizar: normalizarVideosSite, info: videoInfoSite, render: renderVideosSite, renderFaixa: renderFaixaVideosSite, videos: videosSite, videosTopo: videosTopoSite };
         try { renderVideosSite(); } catch (e) {}
 
         try { renderCombosSite(); } catch (e) {}
@@ -10069,7 +10092,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (dados.combos !== undefined) { CONFIG.combos = normalizarCombosSite(dados.combos); try { renderCombosSite(); } catch (e) {} }
             if (typeof dados.videosAtivo === 'boolean') CONFIG.videosAtivo = dados.videosAtivo;
             if (dados.videos !== undefined || dados.videosQtd === 0) CONFIG.videos = normalizarVideosSite(dados.videosQtd === 0 ? [] : dados.videos);
-            if (dados.videosAtivo !== undefined || dados.videos !== undefined || dados.videosQtd !== undefined) { try { renderVideosSite(); } catch (e) {} }
+            if (typeof dados.videosTopoAtivo === 'boolean') CONFIG.videosTopoAtivo = dados.videosTopoAtivo;
+            if (dados.videosTopo !== undefined || dados.videosTopoQtd === 0) CONFIG.videosTopo = normalizarVideosSite(dados.videosTopoQtd === 0 ? [] : dados.videosTopo, false);
+            if (dados.videosAtivo !== undefined || dados.videos !== undefined || dados.videosQtd !== undefined || dados.videosTopoAtivo !== undefined || dados.videosTopo !== undefined || dados.videosTopoQtd !== undefined) { try { renderVideosSite(); } catch (e) {} }
             if (typeof dados.promocaoTexto === 'string' && dados.promocaoTexto.trim()) CONFIG.promocaoTexto = dados.promocaoTexto.trim();
             if (typeof dados.precoTresSaboresGrande === 'number' && !isNaN(dados.precoTresSaboresGrande) && dados.precoTresSaboresGrande > 0) {
                 CONFIG.precoTresSaboresGrande = dados.precoTresSaboresGrande;
@@ -26582,7 +26607,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-17-videos-leves-auto';
+ var SELO10_VERSAO_ATUAL='2026-12-17-videos-segunda-area';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
