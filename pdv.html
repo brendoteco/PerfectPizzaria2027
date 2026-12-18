@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-18-videos-iphone -->
+<!-- PDV-VERSAO: 2026-12-18-balcao-ao-vivo -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -6130,7 +6130,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <div class="tab-content" id="tab-balcao">
                 <div class="settings-section">
                     <div class="settings-title">🖼️ Cardápio de Balcão</div>
-                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Cartaz A4 para mostrar no balcão a quem não quer entrar no cardápio digital. Sabores, descrições e preços vêm sozinhos do cardápio deste PDV (o mesmo que publica no site): mudou o preço aqui, o cartaz já sai atualizado. Item desativado não aparece. Toque em qualquer texto do cartaz para ajustar à mão — salva sozinho neste aparelho e fica até você tocar em Restaurar padrão.</p>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Cartaz A4 para mostrar no balcão a quem não quer entrar no cardápio digital. Sabores, descrições e preços vêm sozinhos do cardápio deste PDV (o mesmo que publica no site): mudou o preço aqui, o cartaz já sai atualizado. Item desativado não aparece. Sabores, preços, bebidas, bordas e combo são automáticos e não se editam no cartaz — para mudar, altere no Cardápio/Config que o cartaz acompanha sozinho. Só os textos fixos (títulos, telefone, endereço) dá para tocar e ajustar à mão.</p>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
                         <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="balcaoBaixarPDF()">📄 Baixar PDF</button>
                         <button type="button" class="btn-primary" style="width:auto;padding:10px 14px;" onclick="balcaoBaixarImagem()">🖼️ Baixar imagem</button>
@@ -10568,7 +10568,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-18-videos-iphone';
+        var PDV_VERSAO_ATUAL = '2026-12-18-balcao-ao-vivo';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -13575,11 +13575,32 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (typeof SELO10_BASE !== 'undefined' && SELO10_BASE) return SELO10_BASE + '/';
             return location.origin + location.pathname.replace(/pdv\.html$/, '');
         }
+        // Campo que vem do cardapio/config vigente NAO aceita
+        // texto salvo por cima: era isso que congelava preco,
+        // sabor, bebida, borda e combo no cartaz (ajuste manual
+        // antigo, inclusive vindo do outro celular pela
+        // sincronizacao, vencia o valor novo). Ajuste manual
+        // continua so nos textos fixos do cartaz (titulos,
+        // telefone, endereco, rodape).
+        function balcaoLimparDinamicos(ajustes) {
+            var limpo = {};
+            Object.keys(ajustes || {}).forEach(function (k) {
+                if (/^(pizza:|bordaGrupo:|bebidaGrupo:)/.test(k)) return;
+                if (['comboTitulo','comboTexto','comboPreco','promoTitulo','promoTexto','promoPreco','horario','instagram','infoEntrega','benefConvite','benefNovo','benefAgenda','benefJogos','benefSelfie'].indexOf(k) >= 0) return;
+                limpo[k] = ajustes[k];
+            });
+            return limpo;
+        }
         function balcaoAjustes() {
-            try { return JSON.parse(localStorage.getItem(balcaoChave()) || '{}') || {}; } catch (e) { return {}; }
+            try { return balcaoLimparDinamicos(JSON.parse(localStorage.getItem(balcaoChave()) || '{}') || {}); } catch (e) { return {}; }
         }
         function balcaoSalvarAjustes(ajustes) {
-            try { localStorage.setItem(balcaoChave(), JSON.stringify(ajustes || {})); } catch (e) {}
+            try { localStorage.setItem(balcaoChave(), JSON.stringify(balcaoLimparDinamicos(ajustes || {}))); } catch (e) {}
+        }
+        // Valor vivo do PDV: aparece como esta, sem edicao no
+        // cartaz (muda no Cardapio/Config e o cartaz acompanha).
+        function balcaoVivo(texto) {
+            return '<span data-balcao-vivo="1">' + escapeHtml(texto) + '</span>';
         }
         function balcaoPreco(v) {
             var n = Number(v) || 0;
@@ -13593,7 +13614,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 return cardapio.filter(function (p) { return p.categoria === cat; })
                     .sort(function (a, b) { return ((a.num || 999) - (b.num || 999)) || String(a.nome).localeCompare(String(b.nome)); });
             }
-            var tradicionais = daCategoria('pizzas');
+            var tradicionais = cardapio.filter(function (p) { return ['chef','doces','bebidas'].indexOf(p.categoria) < 0; })
+                .sort(function (a, b) { return ((a.num || 999) - (b.num || 999)) || String(a.nome).localeCompare(String(b.nome)); });
             var chef = daCategoria('chef');
             var doces = daCategoria('doces');
             var numero = 0;
@@ -13653,6 +13675,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 bordasGrupos: bordasGrupos, bebidasGrupos: bebidasGrupos, beneficios: beneficios,
                 comboAtivo: (function(){ var l=normalizarCombosPDV(c.combos); return l.some(function(x){return x.ativo!==false;}); })(),
                 comboPreco: (function(){ var l=normalizarCombosPDV(c.combos).filter(function(x){return x.ativo!==false;}); return l.length ? l[0].preco : 100; })(),
+                comboNome: (function(){ var l=normalizarCombosPDV(c.combos).filter(function(x){return x.ativo!==false;}); return l.length ? l[0].nome : 'Combo Família'; })(),
+                comboTexto: (function(){ var l=normalizarCombosPDV(c.combos).filter(function(x){return x.ativo!==false;}); if (!l.length) return 'Pizza Grande + Guaraná Antarctica 1,5L + borda grátis'; return l[0].descricao || (l[0].itens && l[0].itens.length ? l[0].itens.join(' + ') : l[0].nome); })(),
                 promocaoAtiva: c.promocaoAtiva !== false && (function() {
                     var foraBalcao = normalizarPromoTresForaPDV(c.promoTresSaboresFora);
                     var elegiveisBalcao = cardapio.filter(function(p) {
@@ -13690,11 +13714,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             return '<div style="display:flex;align-items:flex-start;margin:0 0 1px 0;">'
                 + '<div style="flex:1;min-width:0;padding-right:4px;">'
                 + '<div style="font-family:\'Arial Narrow\',Arial,sans-serif;font-size:12px;font-weight:800;color:#fff;letter-spacing:.2px;line-height:1.08;">' + p._balcaoNumero + '. '
-                + balcaoCampo(ajustes, 'pizza:' + id + ':nome', String(p.nome || '').toUpperCase()) + '</div>'
+                + balcaoVivo(String(p.nome || '').toUpperCase()) + '</div>'
                 + '<div style="font-size:8.2px;line-height:1.07;color:#e9dcc4;margin-top:0;">'
-                + balcaoCampo(ajustes, 'pizza:' + id + ':desc', p.descricao || '') + '</div></div>'
-                + '<div style="' + preco + '">' + balcaoCampo(ajustes, 'pizza:' + id + ':media', balcaoPreco(p.preco)) + '</div>'
-                + '<div style="' + preco + '">' + balcaoCampo(ajustes, 'pizza:' + id + ':grande', balcaoPreco(p.precoGrande != null ? p.precoGrande : p.preco)) + '</div>'
+                + balcaoVivo(p.descricao || '') + '</div></div>'
+                + '<div style="' + preco + '">' + balcaoVivo(balcaoPreco(p.preco)) + '</div>'
+                + '<div style="' + preco + '">' + balcaoVivo(balcaoPreco(p.precoGrande != null ? p.precoGrande : p.preco)) + '</div>'
                 + '</div>';
         }
         function balcaoCabecalhoPrecos() {
@@ -13742,7 +13766,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 + '<div style="flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 38% 32%,#4be06a,#128c3e 75%);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,.55);"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z" fill="#fff"/></svg></div>'
                 + '<div><div style="font-size:13.5px;font-weight:800;color:#3ee06a;letter-spacing:.6px;line-height:1.15;">' + balcaoCampo(ajustes, 'pecaWhats', 'PEÇA PELO WHATSAPP') + '</div>'
                 + '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:21px;font-weight:700;color:#fff;line-height:1.1;text-shadow:0 1px 3px rgba(0,0,0,.8);white-space:nowrap;">' + balcaoCampo(ajustes, 'tel', tel) + '</div></div></div>'
-                + '<div style="margin:4px 0 0 43px;font-size:11.5px;font-weight:700;color:#f7e8c9;line-height:1.35;text-shadow:0 1px 2px rgba(0,0,0,.8);">🕐 ' + balcaoCampo(ajustes, 'horario', dados.horario) + '<br>📸 ' + balcaoCampo(ajustes, 'instagram', dados.instagram) + '</div>'
+                + '<div style="margin:4px 0 0 43px;font-size:11.5px;font-weight:700;color:#f7e8c9;line-height:1.35;text-shadow:0 1px 2px rgba(0,0,0,.8);">🕐 ' + balcaoVivo(dados.horario) + '<br>📸 ' + balcaoVivo(dados.instagram) + '</div>'
                 + '</div>'
                 + '<div style="flex:none;width:84px;text-align:center;">'
                 + '<div id="balcaoQr" style="width:70px;height:70px;background:#fff;border:2px solid #d9a441;border-radius:8px;margin:0 auto;padding:5px;box-sizing:border-box;"></div>'
@@ -13752,13 +13776,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 // ===== Ofertas: Combo Familia + Promocao do Dia =====
                 + ((dados.comboAtivo || dados.promocaoAtiva) ? '<div style="display:flex;gap:10px;margin-top:8px;">'
                     + (dados.comboAtivo ? '<div style="flex:1;text-align:center;padding:3px 10px 4px 10px;border:1.5px solid #d9a441;border-radius:12px;background:linear-gradient(180deg,rgba(122,62,20,.85),rgba(64,32,8,.9));box-shadow:inset 0 0 22px rgba(0,0,0,.5);">'
-                        + '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:14.5px;font-weight:700;color:#f7e8c9;letter-spacing:1.1px;">' + balcaoCampo(ajustes, 'comboTitulo', '🔥 COMBO FAMÍLIA') + '</div>'
-                        + '<div style="font-size:10.5px;font-weight:700;color:#fff;line-height:1.2;">' + balcaoCampo(ajustes, 'comboTexto', 'Pizza Grande + Guaraná Antarctica 1,5L + borda grátis') + '</div>'
-                        + '<div style="font-size:18px;font-weight:900;color:#ffd76a;line-height:1.1;text-shadow:0 2px 3px rgba(0,0,0,.7);">' + balcaoCampo(ajustes, 'comboPreco', balcaoPreco(dados.comboPreco)) + '</div></div>' : '')
+                        + '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:14.5px;font-weight:700;color:#f7e8c9;letter-spacing:1.1px;">' + balcaoVivo('🔥 ' + String(dados.comboNome || 'Combo Família').toUpperCase()) + '</div>'
+                        + '<div style="font-size:10.5px;font-weight:700;color:#fff;line-height:1.2;">' + balcaoVivo(dados.comboTexto || '') + '</div>'
+                        + '<div style="font-size:18px;font-weight:900;color:#ffd76a;line-height:1.1;text-shadow:0 2px 3px rgba(0,0,0,.7);">' + balcaoVivo(balcaoPreco(dados.comboPreco)) + '</div></div>' : '')
                     + (dados.promocaoAtiva ? '<div style="flex:1;text-align:center;padding:3px 10px 4px 10px;border:1.5px solid #d9a441;border-radius:12px;background:linear-gradient(180deg,rgba(23,69,31,.9),rgba(12,42,18,.92));box-shadow:inset 0 0 22px rgba(0,0,0,.5);">'
-                        + '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:14.5px;font-weight:700;color:#f7e8c9;letter-spacing:1.1px;">' + balcaoCampo(ajustes, 'promoTitulo', '⭐ PROMOÇÃO DO DIA') + '</div>'
-                        + '<div style="font-size:10.5px;font-weight:700;color:#fff;line-height:1.2;">' + balcaoCampo(ajustes, 'promoTexto', dados.promoTextoTres || 'Pizza Grande 3 Sabores') + '</div>'
-                        + '<div style="font-size:18px;font-weight:900;color:#ffd76a;line-height:1.1;text-shadow:0 2px 3px rgba(0,0,0,.7);">' + balcaoCampo(ajustes, 'promoPreco', balcaoPreco(dados.precoTresSabores)) + '</div></div>' : '')
+                        + '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:14.5px;font-weight:700;color:#f7e8c9;letter-spacing:1.1px;">' + balcaoVivo('⭐ PROMOÇÃO DO DIA') + '</div>'
+                        + '<div style="font-size:10.5px;font-weight:700;color:#fff;line-height:1.2;">' + balcaoVivo(dados.promoTextoTres || 'Pizza Grande 3 Sabores') + '</div>'
+                        + '<div style="font-size:18px;font-weight:900;color:#ffd76a;line-height:1.1;text-shadow:0 2px 3px rgba(0,0,0,.7);">' + balcaoVivo(balcaoPreco(dados.precoTresSabores)) + '</div></div>' : '')
                     + '</div>' : '')
                 + '<div style="text-align:center;margin-top:3px;font-size:10.5px;font-weight:700;color:#f7e8c9;text-shadow:0 1px 2px rgba(0,0,0,.8);">'
                 + balcaoCampo(ajustes, 'tamanhos', 'Média: até 6 fatias • 2 sabores | Grande: até 8 fatias • 3 sabores • Monte do seu jeito com adicionais pelo site') + '</div>'
@@ -13784,8 +13808,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     + '<div style="margin:-12px 0 7px 0;">' + balcaoFaixa(ajustes, 'secaoBordas', 'BORDA RECHEADA', true) + '</div>'
                     + dados.bordasGrupos.map(function (g) {
                         return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 4px 0;">'
-                            + '<span style="font-family:\'Arial Narrow\',Arial,sans-serif;font-size:12px;font-weight:800;color:#fff;letter-spacing:.1px;line-height:1.18;">' + balcaoCampo(ajustes, 'bordaGrupo:' + g.preco + ':nome', g.nomes.join(' • ').toUpperCase()) + '</span>'
-                            + '<span style="font-size:14.5px;font-weight:800;color:#f7e8c9;white-space:nowrap;">' + balcaoCampo(ajustes, 'bordaGrupo:' + g.preco + ':preco', balcaoPreco(g.preco)) + '</span></div>';
+                            + '<span style="font-family:\'Arial Narrow\',Arial,sans-serif;font-size:12px;font-weight:800;color:#fff;letter-spacing:.1px;line-height:1.18;">' + balcaoVivo(g.nomes.join(' • ').toUpperCase()) + '</span>'
+                            + '<span style="font-size:14.5px;font-weight:800;color:#f7e8c9;white-space:nowrap;">' + balcaoVivo(balcaoPreco(g.preco)) + '</span></div>';
                     }).join('')
                     + '</div>';
             }
@@ -13800,8 +13824,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         var texto = unico ? (nomes + ' — ' + balcaoPreco(precos[0]))
                             : g.itens.map(function (i) { return i.nome + ' ' + balcaoPreco(i.preco); }).join(' • ');
                         return '<div style="flex:1 1 46%;min-width:0;">'
-                            + '<div style="font-size:10px;font-weight:900;color:#e8b64c;letter-spacing:.8px;">' + balcaoCampo(ajustes, 'bebidaGrupo:' + g.tamanho + ':titulo', 'REFRIGERANTES ' + g.tamanho.toUpperCase()) + '</div>'
-                            + '<div style="font-size:11px;font-weight:700;color:#f3e5d8;line-height:1.22;">' + balcaoCampo(ajustes, 'bebidaGrupo:' + g.tamanho + ':texto', texto) + '</div></div>';
+                            + '<div style="font-size:10px;font-weight:900;color:#e8b64c;letter-spacing:.8px;">' + balcaoVivo('REFRIGERANTES ' + g.tamanho.toUpperCase()) + '</div>'
+                            + '<div style="font-size:11px;font-weight:700;color:#f3e5d8;line-height:1.22;">' + balcaoVivo(texto) + '</div></div>';
                     }).join('')
                     + '</div></div>';
             }
@@ -13815,11 +13839,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     + '<div style="font-size:10.5px;font-weight:900;color:#e8b64c;letter-spacing:1.4px;">' + balcaoCampo(ajustes, 'benefTitulo', '✨ TUDO ISSO NO SITE — APONTE A CÂMERA NO QR CODE ✨') + '</div>'
                     + '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:3px 18px;margin-top:4px;">'
                     + dados.beneficios.map(function (b) {
-                        return '<span style="font-size:11px;font-weight:700;color:#fff;line-height:1.28;">' + balcaoCampo(ajustes, b.chave, b.texto) + '</span>';
+                        return '<span style="font-size:11px;font-weight:700;color:#fff;line-height:1.28;">' + balcaoVivo(b.texto) + '</span>';
                     }).join('')
                     + '</div>'
                     + '<div style="margin-top:5px;padding-top:5px;border-top:1px solid rgba(217,164,65,.55);font-size:12px;font-weight:800;color:#f7e8c9;">'
-                    + balcaoCampo(ajustes, 'infoEntrega', infoEntrega) + '</div></div>';
+                    + balcaoVivo(infoEntrega) + '</div></div>';
             }
             html += '</div>'
                 // Fatia decorativa sobre o canto de Bebidas
@@ -13909,6 +13933,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // biblioteca de captura). Estilos do cartaz são todos
         // inline justamente para a foto sair igual à tela.
         function balcaoFotografar(callback, _tentativasQr) {
+            if (!_tentativasQr) { try { balcaoRender(); } catch (e) {} }
             var cartaz = document.getElementById('balcaoCartaz');
             if (!cartaz) { callback(null); return; }
             if (!balcaoQrPronto && (_tentativasQr || 0) < 10) {
@@ -14010,6 +14035,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             });
         }
         function balcaoImprimir() {
+            try { balcaoRender(); } catch (e) {}
             var cartaz = document.getElementById('balcaoCartaz');
             if (!cartaz) return;
             var clone = cartaz.cloneNode(true);
