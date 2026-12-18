@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-17-videos-selo10 -->
+<!-- VERSAO: 2026-12-17-videos-instagram -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -9857,6 +9857,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             url = String(url || '').trim();
             var m = url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
             if (m) return { tipo:'youtube', id:m[1], capa:'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg', embed:'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&rel=0' };
+            m = url.match(/instagram\.com\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i);
+            if (m) return { tipo:'instagram', id:m[2], capa:'', embed:'https://www.instagram.com/' + (m[1].toLowerCase() === 'reels' ? 'reel' : m[1].toLowerCase()) + '/' + m[2] + '/embed/' };
             m = url.match(/tiktok\.com\/[^#]*\/video\/(\d+)/i);
             if (m) return { tipo:'tiktok', id:m[1], capa:'', embed:'https://www.tiktok.com/embed/v2/' + m[1] };
             if (/^https:\/\/[^\s]+\.(mp4|webm)(\?|#|$)/i.test(url)) return { tipo:'arquivo', id:'', capa:'', embed:url };
@@ -9878,6 +9880,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var faixa = document.getElementById('videosFaixaSite');
             if (!sec || !faixa) return [];
             var ativos = (CONFIG.videosAtivo === false) ? [] : videosSite().filter(function(x){ return x.ativo !== false; });
+            // Ordem aleatória a cada abertura (pedido do Bruno: vídeos do Instagram passando aleatoriamente)
+            ativos = ativos.slice();
+            for (var i = ativos.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = ativos[i]; ativos[i] = ativos[j]; ativos[j] = tmp; }
             sec.style.display = ativos.length ? '' : 'none';
             faixa.innerHTML = ativos.map(function(x){
                 var info = videoInfoSite(x.url) || {};
@@ -9888,6 +9893,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     + 'style="position:relative;flex:0 0 auto;width:150px;height:240px;border:none;border-radius:14px;overflow:hidden;cursor:pointer;padding:0;background:linear-gradient(160deg,#7b241c,#2c3e50);color:#fff;">'
                     + capa
                     + '<span style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.55));"></span>'
+                    + (info.tipo === 'instagram' ? '<span style="position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;">📷 Instagram</span>' : '')
                     + '<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:22px;">▶</span>'
                     + '<span style="position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;font-weight:700;text-align:left;line-height:1.25;">' + comboEscSite(x.titulo) + '</span>'
                     + '</button>';
@@ -26453,7 +26459,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-17-videos-selo10';
+ var SELO10_VERSAO_ATUAL='2026-12-17-videos-instagram';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}

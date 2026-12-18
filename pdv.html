@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-17-videos-selo10 -->
+<!-- PDV-VERSAO: 2026-12-17-videos-instagram -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -6036,7 +6036,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <div class="tab-content" id="tab-videos">
                 <div class="settings-section">
                     <div class="settings-title">🎬 Vídeos do site (Selo10)</div>
-                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Faixa de vídeos no <strong>final</strong> do cardápio digital, depois de tudo — não tira nada do cardápio. Cole o link do vídeo do YouTube ou do TikTok. Salvar aqui sincroniza com o outro celular e o site atualiza ao vivo em segundos, sem mexer no carrinho de quem está pedindo. Desativar aqui some a faixa do site na hora.</p>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Faixa de vídeos no <strong>final</strong> do cardápio digital, depois de tudo — não tira nada do cardápio. Cole o link do vídeo do YouTube, do TikTok ou do Instagram (reel/post). Salvar aqui sincroniza com o outro celular e o site atualiza ao vivo em segundos, sem mexer no carrinho de quem está pedindo. Desativar aqui some a faixa do site na hora.</p>
                     <div class="input-group"><label>Área de vídeos no site</label>
                         <select class="input-field" id="videosAtivoPDV" onchange="videosAlternarAreaPDV(this.value)">
                             <option value="sim">✅ Ativada — aparece no final do site</option>
@@ -6047,7 +6047,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <div id="videoEditorPDV" style="display:none;border:2px solid var(--primary);border-radius:14px;padding:14px;margin-top:14px;">
                         <strong id="videoEditorTituloPDV" style="font-size:16px;display:block;margin-bottom:10px;">Editar vídeo</strong>
                         <div class="input-group"><label>Título do vídeo</label><input type="text" class="input-field" id="videoEdTitulo" maxlength="80" placeholder="Ex: Do Eucalipto à Pizza"></div>
-                        <div class="input-group"><label>Link do vídeo (YouTube ou TikTok)</label><input type="url" class="input-field" id="videoEdUrl" placeholder="https://youtu.be/... ou https://www.tiktok.com/@.../video/..."></div>
+                        <div class="input-group"><label>Link do vídeo (YouTube, TikTok ou Instagram)</label><input type="url" class="input-field" id="videoEdUrl" placeholder="https://youtu.be/... ou instagram.com/reel/... ou tiktok.com/@.../video/..."></div>
                         <div class="input-group"><label>Vídeo ativo no site</label>
                             <select class="input-field" id="videoEdAtivo"><option value="sim">Sim — aparece no site</option><option value="nao">Não — escondido</option></select></div>
                         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
@@ -10530,7 +10530,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-17-videos-selo10';
+        var PDV_VERSAO_ATUAL = '2026-12-17-videos-instagram';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -17333,7 +17333,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // cardápio inteiro (pedido do Bruno em 17/12/2026: não
         // tirar nada do cardápio, área separada embaixo, com
         // ativar/desativar em Configurações). Só link
-        // incorporável (YouTube/TikTok/mp4): sem servidor, sem
+        // incorporável (YouTube/TikTok/Instagram/mp4): sem servidor, sem
         // pesar a abertura do site — o vídeo só carrega ao tocar.
         // Sobe em selo10Site/config (videosAtivo/videos/videosQtd)
         // e o site aplica ao vivo; entre celulares vai na área
@@ -17345,7 +17345,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function videoUrlValidaPDV(url) {
             url = String(url || '').trim();
             if (!/^https:\/\/[^\s]+$/i.test(url)) return false;
-            return /(?:youtube\.com|youtu\.be|tiktok\.com)\//i.test(url) || /\.(mp4|webm)(\?|#|$)/i.test(url);
+            return /(?:youtube\.com|youtu\.be|tiktok\.com)\//i.test(url) || /instagram\.com\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]+/i.test(url) || /\.(mp4|webm)(\?|#|$)/i.test(url);
         }
         function normalizarVideosPDV(lista) {
             if (!Array.isArray(lista)) return [videoPadraoPDV()];
@@ -17411,7 +17411,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var val = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
             var titulo = val('videoEdTitulo').trim(); if (titulo.length < 2) { showToast('Dê um título ao vídeo', 'error'); return; }
             var url = val('videoEdUrl').trim();
-            if (!videoUrlValidaPDV(url)) { showToast('Link inválido — cole o link do YouTube ou do TikTok', 'error'); return; }
+            if (!videoUrlValidaPDV(url)) { showToast('Link inválido — cole o link do YouTube, do TikTok ou do Instagram', 'error'); return; }
             var c = garantirSelo10Config(); var lista = normalizarVideosPDV(c.videos);
             var novo = normalizarVideosPDV([{ id: videoEditandoIdPDV || ('video-' + Date.now().toString(36)), titulo: titulo, url: url, ativo: val('videoEdAtivo') === 'sim' }])[0];
             if (!novo) { showToast('Confira título e link do vídeo', 'error'); return; }
