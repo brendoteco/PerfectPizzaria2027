@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-17-videos-upload -->
+<!-- VERSAO: 2026-12-17-videos-autoplay -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -9851,7 +9851,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // depois do cardápio inteiro, sem tirar nada do cardápio
         // digital; ele ativa/desativa e cadastra no PDV
         // (Config > 🎬 Vídeos) e chega ao vivo pela config.
-        // O vídeo só carrega ao tocar (não pesa a abertura).
+        // Autoplay mudo no card quando entra na tela (17/12 22:23);
+        // tocar abre o modal grande com som.
         function videoPadraoSite() { return { id:'video-eucalipto', titulo:'Do Eucalipto à Pizza', url:'https://youtu.be/suKADDA9aSI', ativo:true }; }
         function videoInfoSite(url) {
             url = String(url || '').trim();
@@ -9875,6 +9876,45 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }); return out.slice(0,20);
         }
         function videosSite() { if (!Array.isArray(CONFIG.videos)) CONFIG.videos = [videoPadraoSite()]; return CONFIG.videos; }
+        var videosObserverSite = null;
+        function ativarAutoplayVideoSite(card) {
+            if (!card || card.getAttribute('data-auto-ativo') === '1') return;
+            var tipo = card.getAttribute('data-auto-tipo');
+            var src = card.getAttribute('data-auto-src');
+            if (!tipo || !src) return;
+            card.setAttribute('data-auto-ativo', '1');
+            var alvo = card.querySelector('[data-auto-alvo]');
+            if (!alvo) return;
+            if (tipo === 'arquivo') {
+                var v = document.createElement('video');
+                v.src = src; v.autoplay = true; v.muted = true; v.loop = true;
+                v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+                v.setAttribute('preload', 'metadata');
+                v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;';
+                alvo.appendChild(v);
+                var p = v.play(); if (p && p.catch) p.catch(function(){});
+            } else if (tipo === 'youtube') {
+                var f = document.createElement('iframe');
+                f.src = src; f.title = card.getAttribute('aria-label') || 'Vídeo';
+                f.setAttribute('allow', 'accelerometer; autoplay; encrypted-media; picture-in-picture');
+                f.setAttribute('loading', 'lazy');
+                f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:none;pointer-events:none;';
+                alvo.appendChild(f);
+            }
+        }
+        function pausarAutoplayVideoSite(card) {
+            if (!card) return;
+            var v = card.querySelector('video');
+            if (v) { try { v.pause(); } catch (e) {} }
+            var f = card.querySelector('iframe');
+            if (f) { f.remove(); card.setAttribute('data-auto-ativo', ''); }
+        }
+        function retomarAutoplayVideoSite(card) {
+            if (!card) return;
+            var v = card.querySelector('video');
+            if (v) { v.muted = true; var p = v.play(); if (p && p.catch) p.catch(function(){}); return; }
+            ativarAutoplayVideoSite(card);
+        }
         function renderVideosSite() {
             var sec = document.getElementById('videosSite');
             var faixa = document.getElementById('videosFaixaSite');
@@ -9884,20 +9924,45 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             ativos = ativos.slice();
             for (var i = ativos.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = ativos[i]; ativos[i] = ativos[j]; ativos[j] = tmp; }
             sec.style.display = ativos.length ? '' : 'none';
+            if (videosObserverSite) { try { videosObserverSite.disconnect(); } catch (e) {} videosObserverSite = null; }
             faixa.innerHTML = ativos.map(function(x){
                 var info = videoInfoSite(x.url) || {};
+                // Autoplay mudo sem clique (Bruno 17/12 22:23): arquivo e YouTube
+                // tocam sozinhos no card; Instagram/TikTok não permitem autoplay
+                // mudo confiável, ficam com capa e ▶ bem visível.
+                var autoTipo = '', autoSrc = '';
+                if (info.tipo === 'arquivo') { autoTipo = 'arquivo'; autoSrc = info.embed; }
+                else if (info.tipo === 'youtube') { autoTipo = 'youtube'; autoSrc = 'https://www.youtube-nocookie.com/embed/' + info.id + '?autoplay=1&mute=1&loop=1&playlist=' + info.id + '&controls=0&playsinline=1&rel=0'; }
                 var capa = info.capa
                     ? '<img src="' + comboEscSite(info.capa) + '" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.style.display=\'none\'">'
                     : '';
-                return '<button type="button" onclick="abrirVideoSite(\'' + x.id + '\')" aria-label="Assistir: ' + comboEscSite(x.titulo) + '" '
+                var selo = info.tipo === 'instagram' ? '📷 Instagram' : (info.tipo === 'tiktok' ? '🎵 TikTok' : '');
+                return '<div role="button" tabindex="0" onclick="abrirVideoSite(\'' + x.id + '\')" onkeydown="if(event.key===\'Enter\')abrirVideoSite(\'' + x.id + '\')" aria-label="Assistir: ' + comboEscSite(x.titulo) + '" '
+                    + (autoTipo ? 'data-auto-tipo="' + autoTipo + '" data-auto-src="' + comboEscSite(autoSrc) + '" ' : '')
                     + 'style="position:relative;flex:0 0 auto;width:150px;height:240px;border:none;border-radius:14px;overflow:hidden;cursor:pointer;padding:0;background:linear-gradient(160deg,#7b241c,#2c3e50);color:#fff;">'
                     + capa
-                    + '<span style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.55));"></span>'
-                    + (info.tipo === 'instagram' ? '<span style="position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;">📷 Instagram</span>' : '')
-                    + '<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:22px;">▶</span>'
-                    + '<span style="position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;font-weight:700;text-align:left;line-height:1.25;">' + comboEscSite(x.titulo) + '</span>'
-                    + '</button>';
+                    + '<span data-auto-alvo style="position:absolute;inset:0;"></span>'
+                    + '<span style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.55));pointer-events:none;"></span>'
+                    + (selo ? '<span style="position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;">' + selo + '</span>' : '')
+                    + (autoTipo ? '<span style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;">🔇 toque p/ som</span>'
+                                : '<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:22px;">▶</span>')
+                    + '<span style="position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;font-weight:700;text-align:left;line-height:1.25;pointer-events:none;">' + comboEscSite(x.titulo) + '</span>'
+                    + '</div>';
             }).join('');
+            // Só carrega/toca quando o card entra na tela (não pesa a abertura);
+            // fora da tela pausa (arquivo) ou desliga o player (YouTube).
+            var cards = faixa.querySelectorAll('[data-auto-tipo]');
+            if (typeof IntersectionObserver === 'function') {
+                videosObserverSite = new IntersectionObserver(function(entradas){
+                    entradas.forEach(function(en){
+                        if (en.isIntersecting) retomarAutoplayVideoSite(en.target);
+                        else pausarAutoplayVideoSite(en.target);
+                    });
+                }, { threshold: 0.25 });
+                cards.forEach(function(c){ videosObserverSite.observe(c); });
+            } else {
+                cards.forEach(function(c){ ativarAutoplayVideoSite(c); });
+            }
             return ativos;
         }
         function fecharVideoSite() {
@@ -26459,7 +26524,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-17-videos-upload';
+ var SELO10_VERSAO_ATUAL='2026-12-17-videos-autoplay';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
