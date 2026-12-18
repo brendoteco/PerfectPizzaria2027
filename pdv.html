@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-18-gorrinho-so-coroa -->
+<!-- PDV-VERSAO: 2026-12-18-videos-carregar -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -10568,7 +10568,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-18-gorrinho-so-coroa';
+        var PDV_VERSAO_ATUAL = '2026-12-18-videos-carregar';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -17654,6 +17654,57 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 };
             } catch (e) { fim(null, 'este aparelho não suporta deixar o vídeo leve'); }
         }
+
+        // Capa automática (18/12): captura um frame do vídeo e
+        // sobe .jpg de mesmo nome ao lado — o site mostra a foto
+        // na hora enquanto o vídeo carrega (card nunca vazio).
+        function videoGerarCapaPDV(blob, cb) {
+            var pronto = false;
+            function fim(capa) { if (!pronto) { pronto = true; cb(capa || null); } }
+            try {
+                var url = URL.createObjectURL(blob);
+                var v = document.createElement('video');
+                v.muted = true; v.playsInline = true; v.preload = 'auto';
+                var limite = setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} fim(null); }, 8000);
+                v.onloadeddata = function () { try { v.currentTime = Math.min(1, (v.duration || 2) / 4); } catch (e) {} };
+                v.onseeked = function () {
+                    try {
+                        var canvas = document.createElement('canvas');
+                        canvas.width = 300; canvas.height = 480;
+                        var ctx = canvas.getContext('2d');
+                        var vw = v.videoWidth || 300, vh = v.videoHeight || 480;
+                        var esc = Math.max(300 / vw, 480 / vh);
+                        ctx.drawImage(v, (300 - vw * esc) / 2, (480 - vh * esc) / 2, vw * esc, vh * esc);
+                        clearTimeout(limite); try { URL.revokeObjectURL(url); } catch (e) {}
+                        if (canvas.toBlob) canvas.toBlob(function (b) { fim(b); }, 'image/jpeg', 0.72);
+                        else fim(null);
+                    } catch (e) { clearTimeout(limite); fim(null); }
+                };
+                v.onerror = function () { clearTimeout(limite); try { URL.revokeObjectURL(url); } catch (e) {} fim(null); };
+                v.src = url;
+            } catch (e) { fim(null); }
+        }
+        function videoSubirCapaPDV(nomeFinal, blob, token, destino) {
+            // Melhor esforço: se a capa falhar, o vídeo já subiu e
+            // o site só não mostra foto (onerror esconde).
+            try {
+                videoGerarCapaPDV(blob, function (capa) {
+                    if (!capa) return;
+                    var leitor = new FileReader();
+                    leitor.onload = function () {
+                        var b64 = String(leitor.result || '').split(',')[1] || '';
+                        if (!b64) return;
+                        var xhr = new XMLHttpRequest();
+                        xhr.open('PUT', 'https://api.github.com/repos/' + destino.owner + '/' + destino.repo + '/contents/videos/' + nomeFinal.replace(/\.[^.]+$/, '.jpg'));
+                        xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+                        xhr.setRequestHeader('Accept', 'application/vnd.github+json');
+                        xhr.setRequestHeader('Content-Type', 'application/json');
+                        xhr.send(JSON.stringify({ message: 'Capa do video da faixa: ' + nomeFinal, content: b64, branch: destino.branch }));
+                    };
+                    leitor.readAsDataURL(capa);
+                });
+            } catch (e) {}
+        }
         function videoSubirArquivoPDV(input, arquivo, blob, ext, baseNome, token, prefixoStatus) {
             var nomeFinal = baseNome + '-' + Date.now().toString(36) + '.' + ext;
             var destino = videoUploadRepoPDV();
@@ -17677,6 +17728,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         var urlEl = document.getElementById('videoEdUrl'); if (urlEl) urlEl.value = urlPublica;
                         var titEl = document.getElementById('videoEdTitulo');
                         if (titEl && titEl.value.trim().length < 2) titEl.value = baseNome.replace(/-/g, ' ');
+                        videoSubirCapaPDV(nomeFinal, blob, token, destino);
                         videoUploadStatusPDV('✅ Vídeo enviado! Ele pode levar alguns minutos pra aparecer no site (publicação do GitHub). Salvando na faixa…', 100);
                         videoSalvarPDV();
                     } else {

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-18-gorrinho-so-coroa -->
+<!-- VERSAO: 2026-12-18-videos-carregar -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -9938,6 +9938,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     // Parado mostra o primeiro frame (poster), sem tocar.
                     if (v.paused && v.currentTime < 0.1) { try { v.currentTime = 0.1; } catch (e) {} }
                 });
+                var posterUrl = String(src).replace(/\.(mp4|webm|mov)(\?.*)?$/i, '.jpg');
+                if (posterUrl !== src) v.setAttribute('poster', posterUrl);
                 v.src = src;
                 alvo.appendChild(v);
                 return v;
@@ -10021,8 +10023,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 var autoTipo = '', autoSrc = '';
                 if (info.tipo === 'arquivo') { autoTipo = 'arquivo'; autoSrc = info.embed; }
                 else if (info.tipo === 'youtube') { autoTipo = 'youtube'; autoSrc = 'https://www.youtube-nocookie.com/embed/' + info.id + '?autoplay=1&mute=1&loop=1&playlist=' + info.id + '&controls=0&playsinline=1&rel=0'; }
-                var capa = info.capa
-                    ? '<img src="' + comboEscSite(info.capa) + '" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.style.display=\'none\'">'
+                // Capa na hora (18/12): arquivo tem foto .jpg de mesmo nome
+                // ao lado do vídeo — card nunca vazio enquanto carrega.
+                var capaUrl = info.capa || (info.tipo === 'arquivo' ? String(info.embed || '').replace(/\.(mp4|webm|mov)(\?.*)?$/i, '.jpg') : '');
+                var capa = capaUrl
+                    ? '<img src="' + comboEscSite(capaUrl) + '" alt="" loading="' + (topo ? 'eager' : 'lazy') + '" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.style.display=\'none\'">'
                     : '';
                 var selo = info.tipo === 'instagram' ? '📷 Instagram' : (info.tipo === 'tiktok' ? '🎵 TikTok' : '');
                 return '<div role="button" tabindex="0" onclick="abrirVideoSite(\'' + x.id + '\',\'' + area + '\')" onkeydown="if(event.key===\'Enter\')abrirVideoSite(\'' + x.id + '\',\'' + area + '\')" aria-label="Assistir: ' + comboEscSite(x.titulo) + '" '
@@ -10049,13 +10054,23 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // vale pra página inteira, não por faixa.
             videosRazaoSite = {};
             var cards = document.querySelectorAll('#videosFaixaTopoSite [data-auto-tipo], #videosFaixaSite [data-auto-tipo]');
+            // Área de cima é o começo da página: os 2 primeiros já
+            // começam a baixar ao abrir (preload auto), sem esperar
+            // rolar — tocar continua só quando visível, máx. 2.
+            try {
+                var topoCards = document.querySelectorAll('#videosFaixaTopoSite [data-auto-tipo="arquivo"]');
+                for (var pi = 0; pi < Math.min(2, topoCards.length); pi++) {
+                    var pv = criarPlayerVideoSite(topoCards[pi]);
+                    if (pv && pv.tagName === 'VIDEO') pv.setAttribute('preload', 'auto');
+                }
+            } catch (e) {}
             if (typeof IntersectionObserver === 'function') {
                 videosObserverSite = new IntersectionObserver(function(entradas){
                     entradas.forEach(function(en){
                         videosRazaoSite[en.target.getAttribute('data-auto-id')] = en.isIntersecting ? (en.intersectionRatio || 0) : 0;
                     });
                     agendarAutoplayVideosSite();
-                }, { threshold: [0, 0.1, 0.25, 0.5, 0.6, 0.75, 0.9, 1] });
+                }, { threshold: [0, 0.1, 0.25, 0.5, 0.6, 0.75, 0.9, 1], rootMargin: '300px 0px' });
                 cards.forEach(function(c){ videosObserverSite.observe(c); });
             } else {
                 cards.forEach(function(c, idx){ videosRazaoSite[c.getAttribute('data-auto-id')] = idx < 2 ? 1 : 0; });
