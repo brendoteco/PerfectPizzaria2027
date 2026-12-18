@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-17-videos-segunda-area -->
+<!-- VERSAO: 2026-12-18-temas-festivos -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -172,6 +172,20 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             --safe-right: env(safe-area-inset-right, 0px);
         }
         
+        /* Temas festivos (18/12/2026, pedido do Bruno): só cor e
+           enfeite. Normal = sem data-tema, visual de sempre idêntico.
+           Quem marca é o PDV (Config > 🎨 Tema); o site aplica ao
+           vivo, sem recarregar e sem mexer no carrinho. */
+        #temaEnfeite { display: none; position: fixed; top: var(--safe-top); left: 0; right: 0; z-index: 1001; text-align: center; font-size: 15px; letter-spacing: 14px; pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,0.7); }
+        body[data-tema="natal"] { --primary: #D62828; --primary-dark: #9D1B1B; --primary-light: #F87171; --accent: #F1C40F; --bg: #140B0B; --surface: #201414; --surface-light: #2C1C1C; --surface-hover: #382323; }
+        body[data-tema="natal"] .header { background: linear-gradient(135deg, rgba(20,60,35,0.98) 0%, rgba(60,12,12,0.98) 100%); border-bottom-color: #2E7D32; }
+        body[data-tema="natal"] .promo-banner { background: linear-gradient(90deg, #166534 0%, #B91C1C 100%); }
+        body[data-tema="natal"] #temaEnfeite { display: block; }
+        body[data-tema="ano-novo"] { --primary: #D97706; --primary-dark: #92400E; --primary-light: #FBBF24; --accent: #FDE68A; --bg: #0B1026; --surface: #141B36; --surface-light: #1E2748; --surface-hover: #27335C; }
+        body[data-tema="ano-novo"] .header { background: linear-gradient(135deg, rgba(15,23,64,0.98) 0%, rgba(60,40,5,0.98) 100%); border-bottom-color: #D97706; }
+        body[data-tema="ano-novo"] .promo-banner { background: linear-gradient(90deg, #1E3A8A 0%, #92400E 100%); }
+        body[data-tema="ano-novo"] #temaEnfeite { display: block; }
+
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
         
@@ -7631,6 +7645,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         </div>
     </div>
 
+    <!-- Enfeite do tema festivo (Natal/Ano Novo; vazio no Normal) -->
+    <div id="temaEnfeite" aria-hidden="true"></div>
+
     <!-- Promo Banner -->
     <div class="promo-banner" id="promoBanner">
         <i class="fas fa-fire"></i>
@@ -8720,6 +8737,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         horarioFechamento: { hora: 23, minuto: 30 },
         diasFuncionamento: [5, 6, 0],
         precoTresSaboresGrande: 79.90,
+        tema: 'normal', // tema festivo do site (PDV > Config > 🎨 Tema): normal | natal | ano-novo
         promoTresSaboresFora: [], // sabores fora da promocao 3 Sabores (PDV > Promoções)
         precoBaseMontarDoZero: 55.00, // Preço inicial da Pizza "Monte do Zero" (massa + molho), antes dos adicionais
         promocaoAtiva: true,
@@ -10080,6 +10098,22 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         try { renderVideosSite(); } catch (e) {}
 
         try { renderCombosSite(); } catch (e) {}
+        // ===== Tema festivo do site (PDV Config > 🎨 Tema) =====
+        // 3 temas só: normal (visual de sempre), natal e ano-novo.
+        // Muda cor/enfeite via data-tema no body; cardápio, vídeos,
+        // OPÇÕES, carrinho e fluxo não mudam. Começa em normal.
+        function normalizarTemaSite(t) { return (t === 'natal' || t === 'ano-novo') ? t : 'normal'; }
+        function aplicarTemaSite(t) {
+            var tema = normalizarTemaSite(t);
+            CONFIG.tema = tema;
+            if (tema === 'normal') document.body.removeAttribute('data-tema');
+            else document.body.setAttribute('data-tema', tema);
+            var e = document.getElementById('temaEnfeite');
+            if (e) e.textContent = tema === 'natal' ? '❄️🎄⭐🎄❄️' : (tema === 'ano-novo' ? '🎆✨🥂✨🎆' : '');
+            return tema;
+        }
+        window._testeTemaSite = { normalizar: normalizarTemaSite, aplicar: aplicarTemaSite };
+        try { aplicarTemaSite(CONFIG.tema); } catch (e) {}
         function aplicarConfigLoja(dados) {
             if (!dados || typeof dados !== 'object') return;
             if (typeof dados.whatsappNumero === 'string' && dados.whatsappNumero.replace(/\D/g, '').length >= 10) {
@@ -10095,6 +10129,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (typeof dados.videosTopoAtivo === 'boolean') CONFIG.videosTopoAtivo = dados.videosTopoAtivo;
             if (dados.videosTopo !== undefined || dados.videosTopoQtd === 0) CONFIG.videosTopo = normalizarVideosSite(dados.videosTopoQtd === 0 ? [] : dados.videosTopo, false);
             if (dados.videosAtivo !== undefined || dados.videos !== undefined || dados.videosQtd !== undefined || dados.videosTopoAtivo !== undefined || dados.videosTopo !== undefined || dados.videosTopoQtd !== undefined) { try { renderVideosSite(); } catch (e) {} }
+            if (dados.tema !== undefined) aplicarTemaSite(dados.tema);
             if (typeof dados.promocaoTexto === 'string' && dados.promocaoTexto.trim()) CONFIG.promocaoTexto = dados.promocaoTexto.trim();
             if (typeof dados.precoTresSaboresGrande === 'number' && !isNaN(dados.precoTresSaboresGrande) && dados.precoTresSaboresGrande > 0) {
                 CONFIG.precoTresSaboresGrande = dados.precoTresSaboresGrande;
@@ -26607,7 +26642,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-17-videos-segunda-area';
+ var SELO10_VERSAO_ATUAL='2026-12-18-temas-festivos';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}

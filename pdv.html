@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-17-videos-segunda-area -->
+<!-- PDV-VERSAO: 2026-12-18-temas-festivos -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -5415,6 +5415,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 <button class="tab" onclick="showConfigTab('promocoes')">Promoções</button>
                 <button class="tab" onclick="showConfigTab('combos')">🍕 Combos</button>
                 <button class="tab" onclick="showConfigTab('videos')">🎬 Vídeos</button>
+                <button class="tab" onclick="showConfigTab('tema')">🎨 Tema</button>
                 <button class="tab" onclick="showConfigTab('visitas')">📊 Visitas</button>
                 <button class="tab" onclick="showConfigTab('balcao')">🖼️ Balcão</button>
                 <button class="tab" onclick="showConfigTab('atacadoes')">🏪 Atacadões</button>
@@ -6069,6 +6070,19 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                             <button type="button" class="btn-primary" style="width:auto;padding:11px 18px;background:var(--surface-light);color:var(--text);" onclick="videoEditorFecharPDV()">Cancelar</button>
                         </div>
                     </div>
+                </div>
+            </div>
+            <!-- Tab Tema (tema festivo do Selo10) -->
+            <div class="tab-content" id="tab-tema">
+                <div class="settings-section">
+                    <div class="settings-title">🎨 Tema do site (Selo10)</div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Marque o tema e o site muda <strong>ao vivo em segundos</strong>, sem mexer no cardápio, nos preços nem no carrinho de quem está pedindo. <strong>Normal</strong> volta exatamente como era antes.</p>
+                    <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px;">
+                        <button type="button" id="temaBtnNormal" class="btn-primary" style="width:100%;padding:18px;font-size:18px;font-weight:800;background:linear-gradient(90deg,#1c1917,#44403c);color:#fff;" onclick="temaMarcarPDV('normal')">🍕 Normal</button>
+                        <button type="button" id="temaBtnNatal" class="btn-primary" style="width:100%;padding:18px;font-size:18px;font-weight:800;background:linear-gradient(90deg,#166534,#B91C1C);color:#fff;" onclick="temaMarcarPDV('natal')">🎄 Natal</button>
+                        <button type="button" id="temaBtnAnoNovo" class="btn-primary" style="width:100%;padding:18px;font-size:18px;font-weight:800;background:linear-gradient(90deg,#1E3A8A,#92400E);color:#fff;" onclick="temaMarcarPDV('ano-novo')">✨ Ano Novo</button>
+                    </div>
+                    <p id="temaStatusPDV" style="font-size:14px;font-weight:700;margin-top:14px;"></p>
                 </div>
             </div>
             <!-- Tab Visitas (estatísticas do site) -->
@@ -8174,7 +8188,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesIniciais: cfgSelo10.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesIniciais: cfgSelo10.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, combos: normalizarCombosPDV(cfgSelo10.combos), videosAtivo: videosPublicosPDV().videosAtivo, videos: videosPublicosPDV().videos, videosQtd: videosPublicosPDV().videosQtd, videosTopoAtivo: videosPublicosPDV().videosTopoAtivo, videosTopo: videosPublicosPDV().videosTopo, videosTopoQtd: videosPublicosPDV().videosTopoQtd, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesIniciais: cfgSelo10.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesIniciais: cfgSelo10.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, combos: normalizarCombosPDV(cfgSelo10.combos), videosAtivo: videosPublicosPDV().videosAtivo, videos: videosPublicosPDV().videos, videosQtd: videosPublicosPDV().videosQtd, videosTopoAtivo: videosPublicosPDV().videosTopoAtivo, videosTopo: videosPublicosPDV().videosTopo, videosTopoQtd: videosPublicosPDV().videosTopoQtd, tema: temaPublicoPDV(), bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -10131,6 +10145,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 precosCustom: (typeof lerPrecosCustom === 'function') ? lerPrecosCustom() : {},
                 metaLucro: (typeof metaLucroLer === 'function') ? metaLucroLer() : {},
                 videos: (typeof videosPublicosPDV === 'function') ? videosPublicosPDV() : {},
+                tema: { tema: (typeof temaPublicoPDV === 'function') ? temaPublicoPDV() : 'normal' },
                 balcao: (typeof balcaoAjustes === 'function') ? balcaoAjustes() : {},
                 excluidos: {
                     itens: (typeof carregarItensExcluidos === 'function') ? carregarItensExcluidos() : {},
@@ -10154,6 +10169,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             try {
                 if (area === 'geral') {
                     var senhaLocal = state.config ? state.config.senha : undefined;
+                    var temaLocal = (state.config && state.config.selo10) ? state.config.selo10.tema : undefined;
                     var dadosGeral = pdvSyncClone(dados);
                     // Firebase apaga lista vazia: sem o campo, vale
                     // "nenhum sabor fora" (liberou todas no outro
@@ -10161,6 +10177,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     if (dadosGeral.selo10 && dadosGeral.selo10.promoTresSaboresFora === undefined) dadosGeral.selo10.promoTresSaboresFora = [];
                     state.config = Object.assign({}, state.config, dadosGeral);
                     if (senhaLocal !== undefined) state.config.senha = senhaLocal;
+                    if (temaLocal !== undefined && state.config.selo10 && state.config.selo10.tema === undefined) state.config.selo10.tema = temaLocal;
+                    try { renderTemaConfigPDV(); } catch (e) {}
                     var set = function(id, v) { var el = document.getElementById(id); if (el && document.activeElement !== el) el.value = (v === undefined || v === null) ? '' : v; };
                     set('configNome', state.config.nome); set('configTel', state.config.telefone);
                     set('configEnd', state.config.endereco); set('configWhatsComanda', state.config.whatsappComanda);
@@ -10233,6 +10251,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     if (typeof dados.videosTopoAtivo === 'boolean') cfgVideos.videosTopoAtivo = dados.videosTopoAtivo;
                     if (dados.videosTopo !== undefined || dados.videosTopoQtd === 0) cfgVideos.videosTopo = normalizarVideosPDV(dados.videosTopoQtd === 0 ? [] : dados.videosTopo, false);
                     try { renderVideosConfigPDV(); } catch (e) {}
+                } else if (area === 'tema') {
+                    var cfgTema = garantirSelo10Config();
+                    if (dados.tema !== undefined) cfgTema.tema = normalizarTemaPDV(dados.tema);
+                    try { renderTemaConfigPDV(); } catch (e) {}
                 } else if (area === 'balcao') {
                     try { balcaoSalvarAjustes(pdvSyncClone(dados)); } catch (e) {}
                 } else if (area === 'excluidos') {
@@ -10546,7 +10568,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-17-videos-segunda-area';
+        var PDV_VERSAO_ATUAL = '2026-12-18-temas-festivos';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -13093,6 +13115,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (tabName === 'visitas') { try { carregarEstatisticasVisitasPDV(); } catch (e) {} }
             if (tabName === 'combos') { try { renderCombosConfigPDV(); } catch (e) {} }
             if (tabName === 'videos') { try { renderVideosConfigPDV(); } catch (e) {} }
+            if (tabName === 'tema') { try { renderTemaConfigPDV(); } catch (e) {} }
             if (tabName === 'balcao') { try { balcaoRender(); } catch (e) {} }
             if (tabName === 'atacadoes') { try { renderAtacadoesPDV(); } catch (e) {} }
             if (tabName === 'seguranca' || tabName === 'taxas') { try { renderMotoboysConfig(); } catch (e) {} }
@@ -17691,6 +17714,37 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         window._testeVideosPDV = { normalizar: normalizarVideosPDV, publicos: videosPublicosPDV, videos: videosPDV, area: videosAreaPDV, urlValida: videoUrlValidaPDV, uploadValidar: videoUploadValidarPDV, uploadRepo: videoUploadRepoPDV, precisaComprimir: videoPrecisaComprimirPDV, mimeLeve: videoMimeLevePDV };
 
 
+        // ===== Tema festivo do site (Config > 🎨 Tema) =====
+        // 3 temas só (pedido do Bruno em 18/12/2026): normal volta
+        // exatamente como era, natal e ano-novo mudam cor/enfeite
+        // no Selo10. Sobe em selo10Site/config (campo tema) e o site
+        // aplica ao vivo; entre celulares vai na área própria
+        // "tema" do pdvConfig (celular com versão antiga não apaga
+        // nem volta o tema). Começa em normal.
+        function normalizarTemaPDV(t) { return (t === 'natal' || t === 'ano-novo') ? t : 'normal'; }
+        function temaAtualPDV() { return normalizarTemaPDV(garantirSelo10Config().tema); }
+        function temaPublicoPDV() { return temaAtualPDV(); }
+        function temaRotuloPDV(t) { return t === 'natal' ? '🎄 Natal' : (t === 'ano-novo' ? '✨ Ano Novo' : '🍕 Normal'); }
+        function renderTemaConfigPDV() {
+            var atual = temaAtualPDV();
+            [['normal', 'temaBtnNormal'], ['natal', 'temaBtnNatal'], ['ano-novo', 'temaBtnAnoNovo']].forEach(function (par) {
+                var b = document.getElementById(par[1]); if (!b) return;
+                var marcado = atual === par[0];
+                b.textContent = (marcado ? '✅ ' : '') + temaRotuloPDV(par[0]);
+                b.style.outline = marcado ? '4px solid var(--primary)' : 'none';
+                b.style.opacity = marcado ? '1' : '0.75';
+            });
+            var st = document.getElementById('temaStatusPDV');
+            if (st) st.textContent = 'Tema marcado agora: ' + temaRotuloPDV(atual) + ' — o site já mostra assim.';
+        }
+        function temaMarcarPDV(t) {
+            var c = garantirSelo10Config();
+            c.tema = normalizarTemaPDV(t);
+            saveData(); renderTemaConfigPDV();
+            showToast('🎨 Tema ' + temaRotuloPDV(c.tema) + ' marcado! O site muda ao vivo em segundos.');
+        }
+        window._testeTemaPDV = { normalizar: normalizarTemaPDV, atual: temaAtualPDV, publico: temaPublicoPDV, marcar: temaMarcarPDV, render: renderTemaConfigPDV };
+
         function selo10ConfigPadrao() {
             return {
                 whatsappNumero: '61999969637',
@@ -17739,6 +17793,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             c.videos = normalizarVideosPDV(c.videos);
             if (typeof c.videosTopoAtivo !== 'boolean') c.videosTopoAtivo = false;
             c.videosTopo = normalizarVideosPDV(c.videosTopo, false);
+            c.tema = normalizarTemaPDV(c.tema);
             c.promoTresSaboresFora = normalizarPromoTresForaPDV(c.promoTresSaboresFora);
             if (typeof c.linkSiteWhatsAtivo !== 'boolean') c.linkSiteWhatsAtivo = true;
             if (typeof c.linkSiteWhatsTexto !== 'string' || !c.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = '🍕 Peça pelo nosso cardápio digital:';
@@ -17773,6 +17828,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (typeof dados.videosTopoAtivo === 'boolean') c.videosTopoAtivo = dados.videosTopoAtivo;
             if (dados.videosTopo !== undefined || dados.videosTopoQtd === 0) c.videosTopo = normalizarVideosPDV(dados.videosTopoQtd === 0 ? [] : dados.videosTopo, false);
             if (dados.videosAtivo !== undefined || dados.videos !== undefined || dados.videosQtd !== undefined || dados.videosTopoAtivo !== undefined || dados.videosTopo !== undefined || dados.videosTopoQtd !== undefined) { try { renderVideosConfigPDV(); } catch (e) {} }
+            if (dados.tema !== undefined) { c.tema = normalizarTemaPDV(dados.tema); try { renderTemaConfigPDV(); } catch (e) {} }
             if (dados.promoTresSaboresFora !== undefined) c.promoTresSaboresFora = normalizarPromoTresForaPDV(dados.promoTresSaboresFora);
             if (typeof dados.linkSiteWhatsAtivo === 'boolean') c.linkSiteWhatsAtivo = dados.linkSiteWhatsAtivo;
             if (typeof dados.linkSiteWhatsTexto === 'string' && dados.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = dados.linkSiteWhatsTexto.replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
