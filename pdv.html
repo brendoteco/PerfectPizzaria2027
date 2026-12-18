@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-17-videos-autoplay -->
+<!-- PDV-VERSAO: 2026-12-17-videos-sem-travar -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -6048,7 +6048,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <strong id="videoEditorTituloPDV" style="font-size:16px;display:block;margin-bottom:10px;">Editar vídeo</strong>
                         <div class="input-group"><label>Título do vídeo</label><input type="text" class="input-field" id="videoEdTitulo" maxlength="80" placeholder="Ex: Do Eucalipto à Pizza"></div>
                         <div class="input-group"><label>Link do vídeo (YouTube, TikTok ou Instagram)</label><input type="url" class="input-field" id="videoEdUrl" placeholder="https://youtu.be/... ou instagram.com/reel/... ou tiktok.com/@.../video/..."></div>
-                        <div class="input-group"><label>Ou envie o vídeo do celular (até 25 MB)</label>
+                        <div class="input-group"><label>Ou envie o vídeo do celular (até 25 MB — o ideal é até 10 MB pra não travar no site)</label>
                             <label class="btn-primary" style="display:inline-block;width:auto;padding:11px 16px;cursor:pointer;">📁 Enviar vídeo do celular<input type="file" id="videoEdArquivo" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" style="display:none;" onchange="videoEnviarArquivoPDV(this)"></label>
                             <div id="videoUploadStatusPDV" style="font-size:13px;margin-top:8px;color:var(--text-muted);"></div>
                             <div id="videoUploadBarraPDV" style="display:none;height:10px;border-radius:6px;background:var(--surface-light);margin-top:6px;overflow:hidden;"><div id="videoUploadProgressoPDV" style="height:100%;width:0;background:var(--primary);transition:width .3s;"></div></div>
@@ -10535,7 +10535,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-17-videos-autoplay';
+        var PDV_VERSAO_ATUAL = '2026-12-17-videos-sem-travar';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -17479,11 +17479,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 var aviso = 'Pra enviar vídeo do celular, este aparelho precisa do token de publicar (o mesmo do "Publicar no Selo10", colado na página admin do Selo10). Sem o token, cole o link do YouTube/TikTok/Instagram aqui em cima.';
                 videoUploadStatusPDV('⚠️ ' + aviso, null); showToast(aviso, 'error'); input.value = ''; return;
             }
+            var avisoPesado = arquivo.size > 10 * 1024 * 1024
+                ? '⚠️ Vídeo pesado (' + Math.round(arquivo.size / 1048576) + ' MB): pode travar no celular do cliente. O ideal é até 10 MB (mais curto). Enviando mesmo assim…'
+                : '';
+            if (avisoPesado) showToast(avisoPesado, 'error');
             var ext = (arquivo.name.match(/\.(mp4|webm|mov)$/i) || [, 'mp4'])[1].toLowerCase();
             var baseNome = arquivo.name.replace(/\.[^.]+$/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).toLowerCase() || 'video';
             var nomeFinal = baseNome + '-' + Date.now().toString(36) + '.' + ext;
             var destino = videoUploadRepoPDV();
-            videoUploadStatusPDV('📤 Lendo o vídeo do celular…', 2);
+            videoUploadStatusPDV(avisoPesado ? avisoPesado + ' Lendo o vídeo…' : '📤 Lendo o vídeo do celular…', 2);
             var leitor = new FileReader();
             leitor.onerror = function () { videoUploadStatusPDV('⚠️ Não consegui ler o arquivo. Tente de novo.', null); showToast('Não consegui ler o arquivo', 'error'); input.value = ''; };
             leitor.onload = function () {

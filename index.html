@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-17-videos-autoplay -->
+<!-- VERSAO: 2026-12-17-videos-sem-travar -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -9877,44 +9877,96 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         function videosSite() { if (!Array.isArray(CONFIG.videos)) CONFIG.videos = [videoPadraoSite()]; return CONFIG.videos; }
         var videosObserverSite = null;
-        function ativarAutoplayVideoSite(card) {
-            if (!card || card.getAttribute('data-auto-ativo') === '1') return;
+        var videosRazaoSite = {};
+        var videosTimerSite = null;
+        var videosDocSite = false;
+        function videosLimiteSite() {
+            try {
+                var c = navigator.connection;
+                if (c && (c.saveData || /2g/.test(c.effectiveType || ''))) return 1;
+            } catch (e) {}
+            return 2;
+        }
+        function criarPlayerVideoSite(card) {
             var tipo = card.getAttribute('data-auto-tipo');
             var src = card.getAttribute('data-auto-src');
-            if (!tipo || !src) return;
-            card.setAttribute('data-auto-ativo', '1');
             var alvo = card.querySelector('[data-auto-alvo]');
-            if (!alvo) return;
+            if (!tipo || !src || !alvo) return null;
             if (tipo === 'arquivo') {
-                var v = document.createElement('video');
-                v.src = src; v.autoplay = true; v.muted = true; v.loop = true;
+                var v = card.querySelector('video');
+                if (v) return v;
+                v = document.createElement('video');
+                v.muted = true; v.loop = true;
                 v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
                 v.setAttribute('preload', 'metadata');
                 v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;';
+                v.addEventListener('loadedmetadata', function () {
+                    // Parado mostra o primeiro frame (poster), sem tocar.
+                    if (v.paused && v.currentTime < 0.1) { try { v.currentTime = 0.1; } catch (e) {} }
+                });
+                v.src = src;
                 alvo.appendChild(v);
-                var p = v.play(); if (p && p.catch) p.catch(function(){});
-            } else if (tipo === 'youtube') {
-                var f = document.createElement('iframe');
-                f.src = src; f.title = card.getAttribute('aria-label') || 'Vídeo';
-                f.setAttribute('allow', 'accelerometer; autoplay; encrypted-media; picture-in-picture');
-                f.setAttribute('loading', 'lazy');
-                f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:none;pointer-events:none;';
-                alvo.appendChild(f);
+                return v;
             }
+            var f = card.querySelector('iframe');
+            if (f) return f;
+            f = document.createElement('iframe');
+            f.src = src; f.title = card.getAttribute('aria-label') || 'Vídeo';
+            f.setAttribute('allow', 'accelerometer; autoplay; encrypted-media; picture-in-picture');
+            f.setAttribute('loading', 'lazy');
+            f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:none;pointer-events:none;';
+            alvo.appendChild(f);
+            return f;
         }
         function pausarAutoplayVideoSite(card) {
             if (!card) return;
             var v = card.querySelector('video');
-            if (v) { try { v.pause(); } catch (e) {} }
+            if (v) { try { v.pause(); } catch (e) {} v.setAttribute('preload', 'metadata'); }
             var f = card.querySelector('iframe');
-            if (f) { f.remove(); card.setAttribute('data-auto-ativo', ''); }
+            if (f) f.remove();
+            card.setAttribute('data-auto-ativo', '');
         }
-        function retomarAutoplayVideoSite(card) {
+        // Sem travar (17/12 22:31): só os 2 cards mais visíveis tocam
+        // (1 em conexão fraca/economia de dados); os outros ficam no
+        // primeiro frame. Card menos de 60% visível não toca.
+        function atualizarAutoplayVideosSite() {
+            var faixa = document.getElementById('videosFaixaSite');
+            if (!faixa) return;
+            var cards = Array.prototype.slice.call(faixa.querySelectorAll('[data-auto-tipo]'));
+            var limite = (typeof document !== 'undefined' && document.hidden) ? 0 : videosLimiteSite();
+            cards.sort(function (a, b) {
+                return (videosRazaoSite[b.getAttribute('data-auto-id')] || 0) - (videosRazaoSite[a.getAttribute('data-auto-id')] || 0);
+            });
+            var tocando = 0;
+            cards.forEach(function (card) {
+                var razao = videosRazaoSite[card.getAttribute('data-auto-id')] || 0;
+                var deveTocar = razao >= 0.6 && tocando < limite;
+                if (deveTocar) {
+                    tocando++;
+                    card.setAttribute('data-auto-ativo', '1');
+                    var player = criarPlayerVideoSite(card);
+                    if (player && player.tagName === 'VIDEO') {
+                        player.muted = true;
+                        player.setAttribute('preload', 'auto');
+                        var p = player.play(); if (p && p.catch) p.catch(function () {});
+                    }
+                } else {
+                    // Visível pela metade: só o primeiro frame, sem baixar o vídeo todo.
+                    if (razao >= 0.1 && card.getAttribute('data-auto-tipo') === 'arquivo') criarPlayerVideoSite(card);
+                    pausarAutoplayVideoSite(card);
+                }
+            });
+        }
+        function agendarAutoplayVideosSite() {
+            if (videosTimerSite) clearTimeout(videosTimerSite);
+            videosTimerSite = setTimeout(atualizarAutoplayVideosSite, 120);
+        }
+        function ativarAutoplayVideoSite(card) {
             if (!card) return;
-            var v = card.querySelector('video');
-            if (v) { v.muted = true; var p = v.play(); if (p && p.catch) p.catch(function(){}); return; }
-            ativarAutoplayVideoSite(card);
+            videosRazaoSite[card.getAttribute('data-auto-id')] = 1;
+            atualizarAutoplayVideosSite();
         }
+        function retomarAutoplayVideoSite(card) { ativarAutoplayVideoSite(card); }
         function renderVideosSite() {
             var sec = document.getElementById('videosSite');
             var faixa = document.getElementById('videosFaixaSite');
@@ -9938,7 +9990,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     : '';
                 var selo = info.tipo === 'instagram' ? '📷 Instagram' : (info.tipo === 'tiktok' ? '🎵 TikTok' : '');
                 return '<div role="button" tabindex="0" onclick="abrirVideoSite(\'' + x.id + '\')" onkeydown="if(event.key===\'Enter\')abrirVideoSite(\'' + x.id + '\')" aria-label="Assistir: ' + comboEscSite(x.titulo) + '" '
-                    + (autoTipo ? 'data-auto-tipo="' + autoTipo + '" data-auto-src="' + comboEscSite(autoSrc) + '" ' : '')
+                    + (autoTipo ? 'data-auto-tipo="' + autoTipo + '" data-auto-id="' + x.id + '" data-auto-src="' + comboEscSite(autoSrc) + '" ' : '')
                     + 'style="position:relative;flex:0 0 auto;width:150px;height:240px;border:none;border-radius:14px;overflow:hidden;cursor:pointer;padding:0;background:linear-gradient(160deg,#7b241c,#2c3e50);color:#fff;">'
                     + capa
                     + '<span data-auto-alvo style="position:absolute;inset:0;"></span>'
@@ -9951,17 +10003,23 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }).join('');
             // Só carrega/toca quando o card entra na tela (não pesa a abertura);
             // fora da tela pausa (arquivo) ou desliga o player (YouTube).
+            videosRazaoSite = {};
             var cards = faixa.querySelectorAll('[data-auto-tipo]');
             if (typeof IntersectionObserver === 'function') {
                 videosObserverSite = new IntersectionObserver(function(entradas){
                     entradas.forEach(function(en){
-                        if (en.isIntersecting) retomarAutoplayVideoSite(en.target);
-                        else pausarAutoplayVideoSite(en.target);
+                        videosRazaoSite[en.target.getAttribute('data-auto-id')] = en.isIntersecting ? (en.intersectionRatio || 0) : 0;
                     });
-                }, { threshold: 0.25 });
+                    agendarAutoplayVideosSite();
+                }, { threshold: [0, 0.1, 0.25, 0.5, 0.6, 0.75, 0.9, 1] });
                 cards.forEach(function(c){ videosObserverSite.observe(c); });
             } else {
-                cards.forEach(function(c){ ativarAutoplayVideoSite(c); });
+                cards.forEach(function(c, idx){ videosRazaoSite[c.getAttribute('data-auto-id')] = idx < 2 ? 1 : 0; });
+                atualizarAutoplayVideosSite();
+            }
+            if (!videosDocSite && typeof document !== 'undefined' && document.addEventListener) {
+                videosDocSite = true;
+                document.addEventListener('visibilitychange', agendarAutoplayVideosSite);
             }
             return ativos;
         }
@@ -26524,7 +26582,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-17-videos-autoplay';
+ var SELO10_VERSAO_ATUAL='2026-12-17-videos-sem-travar';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
