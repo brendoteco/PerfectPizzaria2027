@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-18-videos-carregar -->
+<!-- VERSAO: 2026-12-18-videos-iphone -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -9930,13 +9930,18 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 var v = card.querySelector('video');
                 if (v) return v;
                 v = document.createElement('video');
-                v.muted = true; v.loop = true;
+                // iPhone/Safari (18/12): autoplay mudo só com muted +
+                // playsinline como PROPRIEDADE e atributo, antes do src;
+                // webkit-playsinline pros iOS antigos.
+                v.muted = true; v.defaultMuted = true; v.loop = true;
+                try { v.playsInline = true; } catch (e) {}
                 v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+                v.setAttribute('webkit-playsinline', ''); v.setAttribute('autoplay', '');
                 v.setAttribute('preload', 'metadata');
                 v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;';
                 v.addEventListener('loadedmetadata', function () {
                     // Parado mostra o primeiro frame (poster), sem tocar.
-                    if (v.paused && v.currentTime < 0.1) { try { v.currentTime = 0.1; } catch (e) {} }
+                    if (v.paused && card.getAttribute('data-auto-ativo') !== '1' && v.currentTime < 0.1) { try { v.currentTime = 0.1; } catch (e) {} }
                 });
                 var posterUrl = String(src).replace(/\.(mp4|webm|mov)(\?.*)?$/i, '.jpg');
                 if (posterUrl !== src) v.setAttribute('poster', posterUrl);
@@ -9954,6 +9959,24 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             alvo.appendChild(f);
             return f;
         }
+        function tocarVideoMudoSite(card, v) {
+            if (!v) return;
+            v.muted = true; v.defaultMuted = true;
+            try { v.playsInline = true; } catch (e) {}
+            v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+            v.setAttribute('webkit-playsinline', '');
+            v.setAttribute('preload', 'auto');
+            var seloPlay = card ? card.querySelector('[data-auto-play]') : null;
+            var p;
+            try { p = v.play(); } catch (e) { p = null; }
+            if (p && p.then) p.then(function () {
+                if (seloPlay) seloPlay.style.display = 'none';
+            }).catch(function () {
+                // iOS bloqueou (ex.: Modo de Baixo Consumo): fica a capa
+                // com ▶ bem visível; tocar no card abre o modal com som.
+                if (seloPlay) seloPlay.style.display = 'flex';
+            });
+        }
         function pausarAutoplayVideoSite(card) {
             if (!card) return;
             var v = card.querySelector('video');
@@ -9961,6 +9984,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var f = card.querySelector('iframe');
             if (f) f.remove();
             card.setAttribute('data-auto-ativo', '');
+            var seloPlay = card.querySelector('[data-auto-play]');
+            if (seloPlay) seloPlay.style.display = 'none';
         }
         // Sem travar (17/12 22:31): só os 2 cards mais visíveis tocam
         // (1 em conexão fraca/economia de dados); os outros ficam no
@@ -9981,9 +10006,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     card.setAttribute('data-auto-ativo', '1');
                     var player = criarPlayerVideoSite(card);
                     if (player && player.tagName === 'VIDEO') {
-                        player.muted = true;
-                        player.setAttribute('preload', 'auto');
-                        var p = player.play(); if (p && p.catch) p.catch(function () {});
+                        tocarVideoMudoSite(card, player);
+                        // iOS às vezes só libera com dados carregados:
+                        // retenta uma vez no canplay se ainda pausado.
+                        if (!player._canplayRetrySite) {
+                            player._canplayRetrySite = true;
+                            player.addEventListener('canplay', function () {
+                                if (player.paused && card.getAttribute('data-auto-ativo') === '1') tocarVideoMudoSite(card, player);
+                            });
+                        }
                     }
                 } else {
                     // Visível pela metade: só o primeiro frame, sem baixar o vídeo todo.
@@ -10037,6 +10068,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     + '<span data-auto-alvo style="position:absolute;inset:0;"></span>'
                     + '<span style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.55));pointer-events:none;"></span>'
                     + (selo ? '<span style="position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;">' + selo + '</span>' : '')
+                    + (autoTipo ? '<span data-auto-play style="position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;font-size:22px;pointer-events:none;">▶</span>' : '')
                     + (autoTipo ? '<span style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;">🔇 toque p/ som</span>'
                                 : '<span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:22px;">▶</span>')
                     + '<span style="position:absolute;left:8px;right:8px;bottom:8px;font-size:13px;font-weight:700;text-align:left;line-height:1.25;pointer-events:none;">' + comboEscSite(x.titulo) + '</span>'
@@ -10079,6 +10111,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (!videosDocSite && typeof document !== 'undefined' && document.addEventListener) {
                 videosDocSite = true;
                 document.addEventListener('visibilitychange', agendarAutoplayVideosSite);
+                document.addEventListener('touchstart', function () { agendarAutoplayVideosSite(); }, { passive: true });
             }
             return baixo;
         }
@@ -10103,7 +10136,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             modal.setAttribute('aria-label', x.titulo);
             modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
             var midia = info.tipo === 'arquivo'
-                ? '<video src="' + comboEscSite(info.embed) + '" controls autoplay playsinline style="width:min(420px,100%);max-height:78vh;border-radius:14px;background:#000;"></video>'
+                ? '<video src="' + comboEscSite(info.embed) + '" controls autoplay playsinline webkit-playsinline preload="auto" style="width:min(420px,100%);max-height:78vh;border-radius:14px;background:#000;"></video>'
                 : '<iframe src="' + comboEscSite(info.embed) + '" title="' + comboEscSite(x.titulo) + '" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen style="width:min(420px,100%);height:min(78vh,720px);border:none;border-radius:14px;background:#000;"></iframe>';
             modal.innerHTML = '<div style="width:min(420px,100%);display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">'
                 + '<strong style="color:#fff;font-size:16px;">🎬 ' + comboEscSite(x.titulo) + '</strong>'
@@ -10112,6 +10145,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             modal.addEventListener('click', function(ev){ if (ev.target === modal) fecharVideoSite(); });
             document.body.appendChild(modal);
             document.body.style.overflow = 'hidden';
+            var mv = modal.querySelector('video');
+            if (mv) { try { mv.playsInline = true; } catch (e) {}
+                var mp; try { mp = mv.play(); } catch (e) { mp = null; }
+                if (mp && mp.catch) mp.catch(function () { /* controles ficam: cliente toca no ▶ */ });
+            }
         }
         window.abrirVideoSite = abrirVideoSite;
         window.fecharVideoSite = fecharVideoSite;
