@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-18-balcao-bonito -->
+<!-- VERSAO: 2026-12-18-um-toque -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -7756,6 +7756,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         .venda-recuperacao strong{font-size:17px;display:block}
         .venda-recuperacao small{opacity:.92;font-size:13.5px}
         .venda-recuperacao button{margin-left:auto;background:#fff;color:#145A32;border:none;border-radius:11px;padding:12px 16px;font-weight:900;font-size:15px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+        .venda-um-toque{max-width:860px;margin:0 auto 14px;padding:0 12px}
+        .venda-um-toque-btn{width:100%;background:linear-gradient(135deg,#FF6B35,#E85A04);color:#fff;border:none;border-radius:18px;padding:18px 16px;cursor:pointer;touch-action:manipulation;box-shadow:0 12px 30px rgba(232,90,4,.5);text-align:center;font-family:inherit}
+        .venda-um-toque-btn:active{transform:scale(.985)}
+        .venda-um-toque-btn.adicionada{background:linear-gradient(135deg,#1E8449,#145A32)}
+        .venda-um-toque-titulo{display:block;font-size:clamp(20px,5.6vw,27px);font-weight:900;line-height:1.15}
+        .venda-um-toque-preco{color:#FFD23F}
+        .venda-um-toque-sabores{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+        .venda-um-toque-sabores span{background:rgba(255,255,255,.96);color:#7C2D12;border-radius:999px;padding:8px 14px;font-size:15.5px;font-weight:900}
+        .venda-um-toque-sub{display:block;margin-top:11px;font-size:14px;font-weight:700;opacity:.95}
         .venda-mais-pedidas{max-width:1100px;margin:4px auto 8px;padding:0 14px}
         .venda-mais-pedidas h3{font-size:22px;margin:8px 2px 4px;color:var(--text,#fff)}
         .venda-mais-pedidas .venda-mp-sub{color:var(--text-muted,#bbb);font-size:14px;margin:0 2px 12px}
@@ -7813,6 +7822,16 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         <div><strong>Sua pizza ainda está aqui 🍕</strong><small id="vendaRecuperacaoTexto">Seu carrinho ficou montado do seu jeito.</small></div>
         <button type="button" onclick="vendaContinuarCarrinho()">Continuar pedido</button>
     </div>
+    <!-- PEDIR EM 1 TOQUE (18/12/2026): Grande 3 Sabores já
+         montada abaixo do herói, sem tirar nada. Liga/desliga e
+         os 3 sabores vêm do PDV (Config > Promoções), ao vivo. -->
+    <section class="venda-um-toque" id="vendaUmToque" aria-label="Pedir em 1 toque" style="display:none;">
+        <button type="button" class="venda-um-toque-btn" id="vendaUmToqueBtn" onclick="vendaUmToque(this)">
+            <span class="venda-um-toque-titulo">⚡ PEDIR EM 1 TOQUE<br>Grande 3 Sabores já montada <span class="venda-um-toque-preco" id="vendaUmToquePreco">R$ 79,90</span></span>
+            <span class="venda-um-toque-sabores" id="vendaUmToqueSabores"></span>
+            <span class="venda-um-toque-sub">Um toque e ela entra no carrinho — troca o sabor lá se quiser 🍕</span>
+        </button>
+    </section>
     <!-- Segunda área de vídeos (17/12/2026 22:43): faixa EM CIMA,
          entre o herói/botões/microfone e ⭐ Mais pedidas, sem tirar
          nem mover nada. Nasce escondida (vazia/desativada no PDV);
@@ -8745,6 +8764,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         precoTresSaboresGrande: 79.90,
         tema: 'normal', // tema festivo do site (PDV > Config > 🎨 Tema): normal | natal | ano-novo
         promoTresSaboresFora: [], // sabores fora da promocao 3 Sabores (PDV > Promoções)
+        umToqueAtivo: true, // botão Pedir em 1 toque (PDV > Promoções)
+        umToqueSabores: [{ nome: 'Calabresa' }, { nome: 'Da Vovó' }, { nome: 'Frango/Cream' }], // 3 sabores já montados (PDV > Promoções)
         precoBaseMontarDoZero: 55.00, // Preço inicial da Pizza "Monte do Zero" (massa + molho), antes dos adicionais
         promocaoAtiva: true,
         promocaoTexto: "🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 79,90 exceto califórnia!",
@@ -9189,7 +9210,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     vozAtivo: dados.vozAtivo, vozTexto: dados.vozTexto,
                     mostrarHorarioAgendado: dados.mostrarHorarioAgendado, bloquearEventoHorario: dados.bloquearEventoHorario,
                     botoesFlutuantes: dados.botoesFlutuantes,
-                    promoTresSaboresFora: dados.promoTresSaboresFora
+                    promoTresSaboresFora: dados.promoTresSaboresFora,
+                    umToqueAtivo: dados.umToqueAtivo, umToqueSabores: dados.umToqueSabores
                 });
                 if (chave !== configBordasVersao || chaveLoja !== configLojaVersao) {
                     if (chave !== configBordasVersao) {
@@ -10196,6 +10218,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (dados.promoTresSaboresFora !== undefined) {
                 CONFIG.promoTresSaboresFora = normalizarPromoTresFora(dados.promoTresSaboresFora);
             }
+            if (typeof dados.umToqueAtivo === 'boolean') CONFIG.umToqueAtivo = dados.umToqueAtivo;
+            if (dados.umToqueSabores !== undefined) CONFIG.umToqueSabores = normalizarPromoTresFora(dados.umToqueSabores).slice(0, 3);
             if (typeof dados.cupomAtivo === 'boolean') CONFIG.cupomAtivo = dados.cupomAtivo;
             if (typeof dados.cupomCodigo === 'string' && dados.cupomCodigo.trim()) CONFIG.cupomCodigo = dados.cupomCodigo.trim().toUpperCase();
             if (typeof dados.cupomDesconto === 'number' && !isNaN(dados.cupomDesconto) && dados.cupomDesconto > 0 && dados.cupomDesconto < 1) {
@@ -26307,8 +26331,120 @@ function closeLastOrdersModal() {
                     }
                 }
                 vendaRenderCampeas();
+                vendaRenderUmToque();
             } catch (e) { console.warn('[Primeira tela] atualização falhou:', e); }
         }
+
+
+        // ===== PEDIR EM 1 TOQUE (18/12/2026) =====
+        // Grande 3 Sabores já montada: um toque cai no carrinho
+        // pelo mesmo formato da promoção normal (preço fixo ao
+        // vivo, Sem Borda). Sabores configurados no PDV; sabor
+        // desativado/fora da promoção é trocado sozinho por uma
+        // campeã elegível — nunca vende sabor fora da promoção.
+        function vendaUmToqueSabores() {
+            var elegiveis = (typeof promoTresPizzasElegiveis === 'function')
+                ? promoTresPizzasElegiveis() : vendaPizzasAtivas();
+            var escolhidos = [], usados = {};
+            var config = (typeof CONFIG !== 'undefined' && Array.isArray(CONFIG.umToqueSabores))
+                ? CONFIG.umToqueSabores : [];
+            config.forEach(function (entrada) {
+                if (escolhidos.length >= 3 || !entrada) return;
+                var pizza = elegiveis.filter(function (p) {
+                    return (entrada.id !== undefined && entrada.id !== null && entrada.id !== '' &&
+                            p.pdvId !== undefined && String(p.pdvId) === String(entrada.id)) ||
+                        (!!entrada.nome && vendaNorm(p.nome) === vendaNorm(entrada.nome));
+                })[0];
+                if (pizza && !usados[vendaNorm(pizza.nome)]) {
+                    usados[vendaNorm(pizza.nome)] = true;
+                    escolhidos.push(pizza);
+                }
+            });
+            if (escolhidos.length < 3) {
+                vendaCampeas().concat(elegiveis).forEach(function (p) {
+                    if (escolhidos.length >= 3) return;
+                    if (elegiveis.indexOf(p) < 0 || usados[vendaNorm(p.nome)]) return;
+                    usados[vendaNorm(p.nome)] = true;
+                    escolhidos.push(p);
+                });
+            }
+            return escolhidos.slice(0, 3);
+        }
+        function vendaRenderUmToque() {
+            var secao = document.getElementById('vendaUmToque');
+            if (!secao) return;
+            var ativo = !(typeof CONFIG !== 'undefined' && CONFIG.umToqueAtivo === false) &&
+                typeof promoTresDisponivel === 'function' && promoTresDisponivel();
+            var sabores = ativo ? vendaUmToqueSabores() : [];
+            if (!ativo || sabores.length < 3) { secao.style.display = 'none'; return; }
+            secao.style.display = '';
+            var precoEl = document.getElementById('vendaUmToquePreco');
+            if (precoEl) {
+                var html = vendaPrecoHtml(precoNumero(CONFIG.precoTresSaboresGrande), 'pizza');
+                if (precoEl.innerHTML !== html) precoEl.innerHTML = html;
+            }
+            var caixa = document.getElementById('vendaUmToqueSabores');
+            if (caixa) {
+                var assinatura = sabores.map(function (p) { return p.nome; }).join('|');
+                if (caixa.getAttribute('data-sabores') !== assinatura) {
+                    caixa.setAttribute('data-sabores', assinatura);
+                    caixa.innerHTML = sabores.map(function (p) {
+                        return '<span>' + String(p.nome || '').replace(/</g, '&lt;') + '</span>';
+                    }).join('');
+                }
+            }
+            var btn = document.getElementById('vendaUmToqueBtn');
+            if (btn) btn.setAttribute('aria-label',
+                'Pedir em 1 toque: Pizza Grande 3 Sabores ' +
+                sabores.map(function (p) { return p.nome; }).join(', ') +
+                ' por ' + vendaMoeda(CONFIG.precoTresSaboresGrande));
+        }
+        window.vendaUmToque = function (btn) {
+            if (btn && btn.dataset.adicionando === '1') return false;
+            if (typeof promoTresDisponivel !== 'function' || !promoTresDisponivel()) {
+                try { showToast('🚫 Promoção 3 Sabores indisponível no momento.', 'error'); } catch (e) {}
+                vendaRenderUmToque();
+                return false;
+            }
+            var sabores = vendaUmToqueSabores();
+            if (sabores.length < 3) {
+                try { showToast('🚫 Promoção 3 Sabores indisponível no momento.', 'error'); } catch (e) {}
+                return false;
+            }
+            var nomes = sabores.map(function (p) { return p.nome; });
+            var borda = (typeof BORDAS !== 'undefined' && BORDAS[0]) ? BORDAS[0]
+                : { nome: 'Sem Borda Recheada', preco: 0 };
+            AppState.currentAdicionais = [];
+            AppState.cart.push({
+                id: Utils.generateId(),
+                nome: 'Pizza Grande - ' + nomes.join(' + '),
+                preco: precoNumero(CONFIG.precoTresSaboresGrande) + (Number(borda.preco) || 0),
+                imagem: sabores[0].imagem,
+                qty: 1,
+                obs: '',
+                isMultiFlavors: true,
+                isThreeFlavors: true,
+                isPrecoFixo: true,
+                flavors: nomes,
+                tamanho: 'Grande',
+                borda: borda.nome,
+                bordaPreco: Number(borda.preco) || 0
+            });
+            saveCart();
+            renderCart();
+            try { animateCartButton(); } catch (e) {}
+            try { showToast('🍕 Grande 3 Sabores adicionada!'); } catch (e) {}
+            if (btn) {
+                btn.dataset.adicionando = '1';
+                btn.classList.add('adicionada');
+                setTimeout(function () {
+                    btn.classList.remove('adicionada');
+                    delete btn.dataset.adicionando;
+                }, 1400);
+            }
+            if (typeof abrirCarrinhoSeguro === 'function') abrirCarrinhoSeguro();
+            return true;
+        };
 
         window.vendaPedirAgora = function () {
             var oferta = vendaOferta();
@@ -26334,8 +26470,13 @@ function closeLastOrdersModal() {
             if (typeof abrirCarrinhoSeguro === 'function') abrirCarrinhoSeguro();
         };
 
+        window.vendaAtualizar = vendaAtualizar;
         vendaMoverBanners();
         vendaAtualizar();
+        // Cardápio/config chegam logo depois da abertura:
+        // atualiza a primeira tela (incl. 1 toque) sem esperar
+        // o ciclo de 10s, sem recarregar nem tocar no carrinho.
+        [700, 1800, 3500].forEach(function (ms) { setTimeout(vendaAtualizar, ms); });
         vendaBuscarStats();
         // Acompanha config/cardápio do recheck de 60s (e o relógio
         // do horário) sem recarregar e sem tocar no carrinho.
@@ -26343,6 +26484,7 @@ function closeLastOrdersModal() {
         window._testeVendaPrimeiraTela = {
             oferta: vendaOferta, menorTaxa: vendaMenorTaxa,
             campeas: vendaCampeas, horarioTexto: vendaHorarioTexto,
+            umToqueSabores: vendaUmToqueSabores, renderUmToque: vendaRenderUmToque,
             atualizar: vendaAtualizar
         };
     })();
@@ -26701,7 +26843,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-18-gorrinho-so-coroa';
+ var SELO10_VERSAO_ATUAL='2026-12-18-um-toque';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
