@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-18-um-toque -->
+<!-- VERSAO: 2026-12-18-trocar-terco -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -3858,6 +3858,33 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             gap: 6px;
         }
         
+
+        /* Trocar sabor por terço (18/12/2026) */
+        .tercos-box{margin:8px 0 4px;background:rgba(255,107,53,.08);border:1px solid rgba(255,107,53,.35);border-radius:14px;padding:10px}
+        .tercos-titulo{font-size:13px;font-weight:800;color:var(--accent);margin-bottom:8px}
+        .tercos-linha{display:flex;gap:10px;align-items:center}
+        .tercos-pizza{flex:0 0 92px;width:92px;height:92px}
+        .tercos-pizza path{cursor:pointer;stroke:#1e1e1e;stroke-width:2.5;touch-action:manipulation}
+        .tercos-pizza path:active{opacity:.75}
+        .tercos-lista{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0}
+        .terco-btn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--surface-light,#2a2a2a);color:var(--text);border:1px solid rgba(255,255,255,.14);border-radius:11px;padding:10px 11px;font-size:14.5px;font-weight:800;cursor:pointer;touch-action:manipulation;font-family:inherit}
+        .terco-btn:active{transform:scale(.98)}
+        .terco-bolinha{flex:0 0 16px;width:16px;height:16px;border-radius:50%;border:2px solid rgba(0,0,0,.35)}
+        .terco-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .terco-trocar{font-size:12px;color:var(--accent);font-weight:900;white-space:nowrap}
+        .terco-modal{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:12050;display:flex;align-items:flex-end;justify-content:center}
+        .terco-modal-caixa{background:linear-gradient(180deg,#232323,#161616);width:100%;max-width:520px;max-height:88dvh;border-radius:22px 22px 0 0;padding:18px 16px calc(16px + var(--safe-bottom,0px));display:flex;flex-direction:column;box-shadow:0 -12px 40px rgba(0,0,0,.6)}
+        .terco-modal-titulo{font-size:19px;font-weight:900;color:var(--text);margin-bottom:4px}
+        .terco-modal-sub{font-size:13.5px;color:var(--text-muted);margin-bottom:12px}
+        .terco-modal-lista{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+        .terco-opcao{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface-light,#2a2a2a);color:var(--text);border:1px solid rgba(255,255,255,.13);border-radius:14px;padding:10px 12px;cursor:pointer;touch-action:manipulation;font-family:inherit}
+        .terco-opcao:active{transform:scale(.985)}
+        .terco-opcao.atual{border-color:var(--accent);background:rgba(241,196,15,.12)}
+        .terco-opcao img{flex:0 0 52px;width:52px;height:52px;border-radius:50%;object-fit:cover;background:#333}
+        .terco-opcao-nome{flex:1;font-size:16px;font-weight:800;min-width:0}
+        .terco-opcao-marca{font-size:12.5px;color:var(--accent);font-weight:900;white-space:nowrap}
+        .terco-modal-fechar{margin-top:12px;width:100%;background:none;border:1px solid rgba(255,255,255,.25);color:var(--text);border-radius:13px;padding:14px;font-size:15.5px;font-weight:800;cursor:pointer;font-family:inherit}
+
         .cart-item-size {
             font-size: 12px;
             color: var(--accent);
@@ -13284,6 +13311,98 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
     }
 
+
+    // ===== TROCAR SABOR POR TERÇO (18/12/2026) =====
+    // Grande 3 Sabores no carrinho (1 toque ou caminho normal):
+    // pizza visual em 3 terços clicáveis; tocar num terço abre a
+    // lista grande de sabores elegíveis da promoção e troca só
+    // aquele terço. Preço fixo mantido, resto do carrinho intacto.
+    var TERCOS_CORES = ['#E85A04', '#F1C40F', '#27AE60'];
+    var TERCOS_PATHS = [
+        'M50,50 L50,2 A48,48 0 0 1 91.57,74 Z',
+        'M50,50 L91.57,74 A48,48 0 0 1 8.43,74 Z',
+        'M50,50 L8.43,74 A48,48 0 0 1 50,2 Z'
+    ];
+    function tercosHtml(item, index) {
+        if (!item || !item.isPrecoFixo || !Array.isArray(item.flavors) || item.flavors.length !== 3) return '';
+        var fatias = item.flavors.map(function (nome, t) {
+            return '<path d="' + TERCOS_PATHS[t] + '" fill="' + TERCOS_CORES[t] + '" ' +
+                'onclick="abrirTrocarTerco(' + index + ',' + t + ')" role="button" ' +
+                'aria-label="Trocar o terço de ' + Utils.escapeHtml(nome) + '"><title>' +
+                Utils.escapeHtml(nome) + '</title></path>';
+        }).join('');
+        var botoes = item.flavors.map(function (nome, t) {
+            return '<button type="button" class="terco-btn" onclick="abrirTrocarTerco(' + index + ',' + t + ')">' +
+                '<span class="terco-bolinha" style="background:' + TERCOS_CORES[t] + '"></span>' +
+                '<span class="terco-nome">' + Utils.escapeHtml(nome) + '</span>' +
+                '<span class="terco-trocar">✏️ Trocar</span></button>';
+        }).join('');
+        return '<div class="tercos-box"><div class="tercos-titulo">🍕 Toque num terço pra trocar o sabor</div>' +
+            '<div class="tercos-linha"><svg class="tercos-pizza" viewBox="0 0 100 100" aria-hidden="false">' + fatias + '</svg>' +
+            '<div class="tercos-lista">' + botoes + '</div></div></div>';
+    }
+    function fecharTrocarTerco() {
+        var m = document.getElementById('tercoModal');
+        if (m) m.remove();
+    }
+    window.fecharTrocarTerco = fecharTrocarTerco;
+    window.abrirTrocarTerco = function (index, terco) {
+        var item = AppState.cart[index];
+        if (!item || !Array.isArray(item.flavors) || item.flavors.length !== 3) return false;
+        var atual = item.flavors[terco];
+        var elegiveis = (typeof promoTresPizzasElegiveis === 'function') ? promoTresPizzasElegiveis() : [];
+        fecharTrocarTerco();
+        var modal = document.createElement('div');
+        modal.className = 'terco-modal';
+        modal.id = 'tercoModal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        var opcoes = elegiveis.map(function (p) {
+            var ehAtual = promoTresNorm(p.nome) === promoTresNorm(atual);
+            var jaNaPizza = item.flavors.some(function (n, i) {
+                return i !== terco && promoTresNorm(n) === promoTresNorm(p.nome);
+            });
+            return '<button type="button" class="terco-opcao' + (ehAtual ? ' atual' : '') + '" ' +
+                'onclick="trocarTerco(' + index + ',' + terco + ',\'' +
+                String(p.nome).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\')">' +
+                (p.imagem ? '<img src="' + p.imagem + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '') +
+                '<span class="terco-opcao-nome">' + Utils.escapeHtml(p.nome) + '</span>' +
+                (ehAtual ? '<span class="terco-opcao-marca">✓ neste terço</span>'
+                    : (jaNaPizza ? '<span class="terco-opcao-marca">já está na pizza</span>' : '')) +
+                '</button>';
+        }).join('');
+        modal.innerHTML = '<div class="terco-modal-caixa">' +
+            '<div class="terco-modal-titulo">Trocar o terço de ' + Utils.escapeHtml(atual) + '</div>' +
+            '<div class="terco-modal-sub">Escolha o sabor que entra neste terço — o preço continua o mesmo 🍕</div>' +
+            '<div class="terco-modal-lista">' + (opcoes || '<p>Nenhum sabor disponível agora.</p>') + '</div>' +
+            '<button type="button" class="terco-modal-fechar" onclick="fecharTrocarTerco()">Cancelar</button></div>';
+        modal.addEventListener('click', function (e) { if (e.target === modal) fecharTrocarTerco(); });
+        document.body.appendChild(modal);
+        return true;
+    };
+    window.trocarTerco = function (index, terco, nome) {
+        var item = AppState.cart[index];
+        if (!item || !Array.isArray(item.flavors) || item.flavors.length !== 3) return false;
+        var pizza = ((typeof promoTresPizzasElegiveis === 'function') ? promoTresPizzasElegiveis() : [])
+            .filter(function (p) { return promoTresNorm(p.nome) === promoTresNorm(nome); })[0];
+        if (!pizza) {
+            try { showToast('🚫 Esse sabor não está na promoção 3 Sabores.', 'error'); } catch (e) {}
+            return false;
+        }
+        item.flavors[terco] = pizza.nome;
+        item.nome = 'Pizza Grande - ' + item.flavors.join(' + ');
+        if (terco === 0 && pizza.imagem) item.imagem = pizza.imagem;
+        if (Array.isArray(item.flavorIds) && item.flavorIds.length === 3) {
+            item.flavorIds[terco] = (pizza.pdvId !== undefined && pizza.pdvId !== null) ? pizza.pdvId : pizza.id;
+        }
+        fecharTrocarTerco();
+        saveCart();
+        renderCart();
+        try { showToast('🍕 Terço trocado para ' + pizza.nome + '!'); } catch (e) {}
+        return true;
+    };
+    window._testeTercos = { html: tercosHtml, abrir: window.abrirTrocarTerco, trocar: window.trocarTerco };
+
     function renderCart() {
         ncSyncGuarana();
         const cartItems = document.getElementById('cartItems');
@@ -13376,6 +13495,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <div class="cart-item-details">
                 <div class="cart-item-title">${item.isMultiFlavors ? (item.isMontarPizza ? 'Pizza Personalizada' : 'Pizza Multi-Sabores') : (item.isPromo ? ((item.comboDetails && item.comboDetails.nome) || 'COMBO PROMOCIONAL') : item.nome)}</div>
                 ${flavorsHtml}
+                ${tercosHtml(item, index)}
                 ${promoHtml}
                 ${item.tamanho ? `<div class="cart-item-size"><i class="fas fa-ruler"></i> ${item.tamanho}</div>` : ''}
                 ${bordaHtml}
@@ -26843,7 +26963,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-18-um-toque';
+ var SELO10_VERSAO_ATUAL='2026-12-18-trocar-terco';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
