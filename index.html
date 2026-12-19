@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-19-editar-pedido -->
+<!-- VERSAO: 2026-12-19-dois-botoes -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -7805,6 +7805,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         .venda-um-toque-sabores{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
         .venda-um-toque-sabores span{background:rgba(255,255,255,.96);color:#7C2D12;border-radius:999px;padding:8px 14px;font-size:15.5px;font-weight:900}
         .venda-um-toque-sub{display:block;margin-top:11px;font-size:14px;font-weight:700;opacity:.95}
+        .venda-meio-meio-btn{background:linear-gradient(135deg,#C0392B,#922B21);box-shadow:0 12px 30px rgba(192,57,43,.5)}
+        .venda-meio-meio-btn .venda-um-toque-sabores span{color:#7B241C}
+        .venda-whats-primeira{max-width:860px;margin:0 auto 14px;padding:0 12px}
+        .venda-whats-primeira-btn{width:100%;background:linear-gradient(135deg,#25D366,#128C4B);color:#fff;border:none;border-radius:18px;padding:18px 16px;cursor:pointer;touch-action:manipulation;box-shadow:0 12px 30px rgba(37,211,102,.45);text-align:center;font-family:inherit}
+        .venda-whats-primeira-btn:active{transform:scale(.985)}
         .venda-mais-pedidas{max-width:1100px;margin:4px auto 8px;padding:0 14px}
         .venda-mais-pedidas h3{font-size:22px;margin:8px 2px 4px;color:var(--text,#fff)}
         .venda-mais-pedidas .venda-mp-sub{color:var(--text-muted,#bbb);font-size:14px;margin:0 2px 12px}
@@ -7870,6 +7875,23 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <span class="venda-um-toque-titulo">⚡ PEDIR EM 1 TOQUE<br>Grande 3 Sabores já montada <span class="venda-um-toque-preco" id="vendaUmToquePreco">R$ 79,90</span></span>
             <span class="venda-um-toque-sabores" id="vendaUmToqueSabores"></span>
             <span class="venda-um-toque-sub">Um toque e ela entra no carrinho — troca o sabor lá se quiser 🍕</span>
+        </button>
+    </section>
+    <!-- DOIS BOTÕES (19/12/2026, prévia aprovada): Grande meio a
+         meio pronta em 1 toque + Pedir pelo WhatsApp, logo abaixo
+         do 1 toque 3 Sabores, sem tirar nada. Liga/desliga e os
+         2 sabores vêm do PDV (Config > Promoções), ao vivo. -->
+    <section class="venda-um-toque" id="vendaMeioMeio" aria-label="Meio a meio pronta" style="display:none;">
+        <button type="button" class="venda-um-toque-btn venda-meio-meio-btn" id="vendaMeioMeioBtn" onclick="vendaMeioMeio(this)">
+            <span class="venda-um-toque-titulo">⚡ MEIO A MEIO PRONTA<br>Grande já montada <span class="venda-um-toque-preco" id="vendaMeioMeioPreco"></span></span>
+            <span class="venda-um-toque-sabores" id="vendaMeioMeioSabores"></span>
+            <span class="venda-um-toque-sub">Um toque e ela entra no carrinho — troca o sabor lá se quiser 🍕</span>
+        </button>
+    </section>
+    <section class="venda-whats-primeira" id="vendaWhatsPrimeira" aria-label="Pedir pelo WhatsApp" style="display:none;">
+        <button type="button" class="venda-whats-primeira-btn" id="vendaWhatsPrimeiraBtn" onclick="vendaPedirWhatsApp(this)">
+            <span class="venda-um-toque-titulo">💬 Pedir pelo WhatsApp</span>
+            <span class="venda-um-toque-sub">Abre a conversa com a mensagem já escrita</span>
         </button>
     </section>
     <!-- Segunda área de vídeos (17/12/2026 22:43): faixa EM CIMA,
@@ -8806,6 +8828,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         promoTresSaboresFora: [], // sabores fora da promocao 3 Sabores (PDV > Promoções)
         umToqueAtivo: true, // botão Pedir em 1 toque (PDV > Promoções)
         umToqueSabores: [{ nome: 'Calabresa' }, { nome: 'Da Vovó' }, { nome: 'Frango/Cream' }], // 3 sabores já montados (PDV > Promoções)
+        meioMeioAtivo: true, // botão Meio a meio pronta (PDV > Promoções)
+        meioMeioSabores: [{ nome: 'Calabresa' }, { nome: 'Frango Catupiry' }], // 2 sabores já montados (PDV > Promoções)
+        whatsPrimeiraTelaAtivo: true, // botão Pedir pelo WhatsApp na primeira tela (PDV > Promoções)
         precoBaseMontarDoZero: 55.00, // Preço inicial da Pizza "Monte do Zero" (massa + molho), antes dos adicionais
         promocaoAtiva: true,
         promocaoTexto: "🔥 Promoção do dia: Pizza Grande 3 Sabores por apenas R$ 79,90 exceto califórnia!",
@@ -9250,7 +9275,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     mostrarHorarioAgendado: dados.mostrarHorarioAgendado, bloquearEventoHorario: dados.bloquearEventoHorario,
                     botoesFlutuantes: dados.botoesFlutuantes,
                     promoTresSaboresFora: dados.promoTresSaboresFora,
-                    umToqueAtivo: dados.umToqueAtivo, umToqueSabores: dados.umToqueSabores
+                    umToqueAtivo: dados.umToqueAtivo, umToqueSabores: dados.umToqueSabores,
+                    meioMeioAtivo: dados.meioMeioAtivo, meioMeioSabores: dados.meioMeioSabores,
+                    whatsPrimeiraTelaAtivo: dados.whatsPrimeiraTelaAtivo
                 });
                 if (chave !== configBordasVersao || chaveLoja !== configLojaVersao) {
                     if (chave !== configBordasVersao) {
@@ -10259,6 +10286,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             if (typeof dados.umToqueAtivo === 'boolean') CONFIG.umToqueAtivo = dados.umToqueAtivo;
             if (dados.umToqueSabores !== undefined) CONFIG.umToqueSabores = normalizarPromoTresFora(dados.umToqueSabores).slice(0, 3);
+            if (typeof dados.meioMeioAtivo === 'boolean') CONFIG.meioMeioAtivo = dados.meioMeioAtivo;
+            if (dados.meioMeioSabores !== undefined) CONFIG.meioMeioSabores = normalizarPromoTresFora(dados.meioMeioSabores).slice(0, 2);
+            if (typeof dados.whatsPrimeiraTelaAtivo === 'boolean') CONFIG.whatsPrimeiraTelaAtivo = dados.whatsPrimeiraTelaAtivo;
+            try { if (typeof window.vendaAtualizar === 'function') window.vendaAtualizar(); } catch (e) {}
             if (typeof dados.cupomAtivo === 'boolean') CONFIG.cupomAtivo = dados.cupomAtivo;
             if (typeof dados.cupomCodigo === 'string' && dados.cupomCodigo.trim()) CONFIG.cupomCodigo = dados.cupomCodigo.trim().toUpperCase();
             if (typeof dados.cupomDesconto === 'number' && !isNaN(dados.cupomDesconto) && dados.cupomDesconto > 0 && dados.cupomDesconto < 1) {
@@ -26673,6 +26704,7 @@ function closeLastOrdersModal() {
                 }
                 vendaRenderCampeas();
                 vendaRenderUmToque();
+                vendaRenderDoisBotoes();
             } catch (e) { console.warn('[Primeira tela] atualização falhou:', e); }
         }
 
@@ -26787,6 +26819,134 @@ function closeLastOrdersModal() {
             return true;
         };
 
+
+        // ===== DOIS BOTÕES (19/12/2026) =====
+        // 1) Grande meio a meio pronta: um toque cai no carrinho
+        //    pelo mesmo formato do modal meio a meio (preço pela
+        //    regra vigente: vale o sabor mais caro; Sem Borda).
+        //    Sabores do PDV; sabor desativado é trocado sozinho
+        //    por uma campeã ativa — nunca vende sabor desligado.
+        // 2) Pedir pelo WhatsApp: abre a conversa da loja com a
+        //    mensagem já escrita (número ao vivo da config).
+        function vendaMeioMeioSabores() {
+            var ativas = vendaPizzasAtivas();
+            var escolhidos = [], usados = {};
+            var config = (typeof CONFIG !== 'undefined' && Array.isArray(CONFIG.meioMeioSabores))
+                ? CONFIG.meioMeioSabores : [];
+            config.forEach(function (entrada) {
+                if (escolhidos.length >= 2 || !entrada) return;
+                var pizza = ativas.filter(function (p) {
+                    return (entrada.id !== undefined && entrada.id !== null && entrada.id !== '' &&
+                            p.pdvId !== undefined && String(p.pdvId) === String(entrada.id)) ||
+                        (!!entrada.nome && vendaNorm(p.nome) === vendaNorm(entrada.nome));
+                })[0];
+                if (pizza && !usados[vendaNorm(pizza.nome)]) {
+                    usados[vendaNorm(pizza.nome)] = true;
+                    escolhidos.push(pizza);
+                }
+            });
+            if (escolhidos.length < 2) {
+                vendaCampeas().concat(ativas).forEach(function (p) {
+                    if (escolhidos.length >= 2 || usados[vendaNorm(p.nome)]) return;
+                    usados[vendaNorm(p.nome)] = true;
+                    escolhidos.push(p);
+                });
+            }
+            return escolhidos.slice(0, 2);
+        }
+        function vendaMeioMeioPreco(sabores) {
+            return Math.max.apply(null, sabores.map(function (p) {
+                return precoNumero(p.precoGrande);
+            }));
+        }
+        function vendaRenderDoisBotoes() {
+            var secaoMeio = document.getElementById('vendaMeioMeio');
+            if (secaoMeio) {
+                var ativoMeio = !(typeof CONFIG !== 'undefined' && CONFIG.meioMeioAtivo === false);
+                var sabores = ativoMeio ? vendaMeioMeioSabores() : [];
+                if (!ativoMeio || sabores.length < 2) secaoMeio.style.display = 'none';
+                else {
+                    secaoMeio.style.display = '';
+                    var precoEl = document.getElementById('vendaMeioMeioPreco');
+                    if (precoEl) {
+                        var html = vendaPrecoHtml(vendaMeioMeioPreco(sabores), 'pizza');
+                        if (precoEl.innerHTML !== html) precoEl.innerHTML = html;
+                    }
+                    var caixa = document.getElementById('vendaMeioMeioSabores');
+                    if (caixa) {
+                        var assinatura = sabores.map(function (p) { return p.nome; }).join('|');
+                        if (caixa.getAttribute('data-sabores') !== assinatura) {
+                            caixa.setAttribute('data-sabores', assinatura);
+                            caixa.innerHTML = sabores.map(function (p) {
+                                return '<span>' + String(p.nome || '').replace(/</g, '&lt;') + '</span>';
+                            }).join('');
+                        }
+                    }
+                    var btn = document.getElementById('vendaMeioMeioBtn');
+                    if (btn) btn.setAttribute('aria-label',
+                        'Meio a meio pronta: Pizza Grande ' +
+                        sabores.map(function (p) { return p.nome; }).join(' e ') +
+                        ' por ' + vendaMoeda(vendaMeioMeioPreco(sabores)));
+                }
+            }
+            var secaoWhats = document.getElementById('vendaWhatsPrimeira');
+            if (secaoWhats) {
+                secaoWhats.style.display =
+                    (typeof CONFIG !== 'undefined' && CONFIG.whatsPrimeiraTelaAtivo === false) ? 'none' : '';
+            }
+        }
+        window.vendaMeioMeio = function (btn) {
+            if (btn && btn.dataset.adicionando === '1') return false;
+            var sabores = vendaMeioMeioSabores();
+            if (sabores.length < 2) {
+                try { showToast('🚫 Meio a meio indisponível no momento.', 'error'); } catch (e) {}
+                vendaRenderDoisBotoes();
+                return false;
+            }
+            var nomes = sabores.map(function (p) { return p.nome; });
+            var borda = (typeof BORDAS !== 'undefined' && BORDAS[0]) ? BORDAS[0]
+                : { nome: 'Sem Borda Recheada', preco: 0 };
+            AppState.currentAdicionais = [];
+            AppState.cart.push({
+                id: Utils.generateId(),
+                nome: 'Pizza Grande - ' + nomes.join(' / '),
+                preco: vendaMeioMeioPreco(sabores) + (Number(borda.preco) || 0),
+                imagem: sabores[0].imagem,
+                qty: 1,
+                obs: '',
+                isMultiFlavors: true,
+                isThreeFlavors: false,
+                isPrecoFixo: false,
+                flavors: nomes,
+                flavorIds: sabores.map(function (p) { return p.id; }),
+                cardapioId: sabores[0].id,
+                tamanho: 'Grande',
+                borda: borda.nome,
+                bordaPreco: Number(borda.preco) || 0
+            });
+            saveCart();
+            renderCart();
+            try { animateCartButton(); } catch (e) {}
+            try { showToast('🍕 Grande meio a meio adicionada!'); } catch (e) {}
+            if (btn) {
+                btn.dataset.adicionando = '1';
+                btn.classList.add('adicionada');
+                setTimeout(function () {
+                    btn.classList.remove('adicionada');
+                    delete btn.dataset.adicionando;
+                }, 1400);
+            }
+            if (typeof abrirCarrinhoSeguro === 'function') abrirCarrinhoSeguro();
+            return true;
+        };
+        window.vendaPedirWhatsApp = function () {
+            var numero = String((typeof CONFIG !== 'undefined' && CONFIG.whatsappNumero) || '61999969637')
+                .replace(/\D/g, '').replace(/^55/, '');
+            var texto = 'Olá, Perfect Pizzaria! 🍕 Quero fazer um pedido.';
+            window.open('https://wa.me/55' + numero + '?text=' + encodeURIComponent(texto), '_blank');
+            return true;
+        };
+
         window.vendaPedirAgora = function () {
             var oferta = vendaOferta();
             if (oferta.tipo === 'promo' && typeof abrirPromocaoDoDia === 'function') abrirPromocaoDoDia();
@@ -26826,6 +26986,8 @@ function closeLastOrdersModal() {
             oferta: vendaOferta, menorTaxa: vendaMenorTaxa,
             campeas: vendaCampeas, horarioTexto: vendaHorarioTexto,
             umToqueSabores: vendaUmToqueSabores, renderUmToque: vendaRenderUmToque,
+            meioMeioSabores: vendaMeioMeioSabores, meioMeioPreco: vendaMeioMeioPreco,
+            renderDoisBotoes: vendaRenderDoisBotoes,
             atualizar: vendaAtualizar
         };
     })();
@@ -27184,7 +27346,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-19-editar-pedido';
+ var SELO10_VERSAO_ATUAL='2026-12-19-dois-botoes';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}

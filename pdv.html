@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-19-editar-pedido -->
+<!-- PDV-VERSAO: 2026-12-19-dois-botoes -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -5851,6 +5851,32 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     </div>
                 </div>
                 <div class="settings-section">
+                    <div class="settings-title">⚡ Meio a meio pronta + WhatsApp na primeira tela</div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Dois botões grandes na primeira tela do site, abaixo do Pedir em 1 toque: a <strong>Grande meio a meio já montada</strong> com os 2 sabores que você escolher aqui (um toque e ela entra no carrinho pelo preço do sabor mais caro, sem borda — o cliente troca o sabor no carrinho se quiser; sabor desativado é trocado sozinho no site por uma das mais pedidas) e o <strong>Pedir pelo WhatsApp</strong>, que abre a conversa com a mensagem já escrita. Salve em <strong>Salvar Promoções</strong> no fim desta aba: sincroniza com o outro celular e o site atualiza ao vivo em segundos.</p>
+                    <div class="input-group">
+                        <label>Botão Meio a meio pronta ativo</label>
+                        <select class="input-field" id="cfgMeioMeioAtivo">
+                            <option value="sim">Sim — mostra no site</option>
+                            <option value="nao">Não — esconde do site</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>1ª metade já montada</label>
+                        <select class="input-field" id="cfgMeioMeioSabor1"></select>
+                    </div>
+                    <div class="input-group">
+                        <label>2ª metade já montada</label>
+                        <select class="input-field" id="cfgMeioMeioSabor2"></select>
+                    </div>
+                    <div class="input-group">
+                        <label>Botão Pedir pelo WhatsApp ativo</label>
+                        <select class="input-field" id="cfgWhatsPrimeiraTelaAtivo">
+                            <option value="sim">Sim — mostra no site</option>
+                            <option value="nao">Não — esconde do site</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="settings-section">
                     <div class="settings-title">🎁 Convide e ganhe</div>
                     <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">O cliente manda o código dele para um amigo. Quando o amigo (cliente novo) pede uma pizza com o código, quem convidou ganha desconto numa pizza. Desligando aqui, o convite some do site e nenhum crédito novo é ganho — mas crédito já ganho continua podendo ser usado pelo cliente.</p>
                     <div class="input-group">
@@ -8211,7 +8237,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesIniciais: cfgSelo10.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesIniciais: cfgSelo10.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), umToqueAtivo: umToquePublicoPDV().umToqueAtivo, umToqueSabores: umToquePublicoPDV().umToqueSabores, linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, combos: normalizarCombosPDV(cfgSelo10.combos), videosAtivo: videosPublicosPDV().videosAtivo, videos: videosPublicosPDV().videos, videosQtd: videosPublicosPDV().videosQtd, videosTopoAtivo: videosPublicosPDV().videosTopoAtivo, videosTopo: videosPublicosPDV().videosTopo, videosTopoQtd: videosPublicosPDV().videosTopoQtd, tema: temaPublicoPDV(), bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesIniciais: cfgSelo10.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesIniciais: cfgSelo10.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), umToqueAtivo: umToquePublicoPDV().umToqueAtivo, umToqueSabores: umToquePublicoPDV().umToqueSabores, meioMeioAtivo: doisBotoesPublicoPDV().meioMeioAtivo, meioMeioSabores: doisBotoesPublicoPDV().meioMeioSabores, whatsPrimeiraTelaAtivo: doisBotoesPublicoPDV().whatsPrimeiraTelaAtivo, linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, combos: normalizarCombosPDV(cfgSelo10.combos), videosAtivo: videosPublicosPDV().videosAtivo, videos: videosPublicosPDV().videos, videosQtd: videosPublicosPDV().videosQtd, videosTopoAtivo: videosPublicosPDV().videosTopoAtivo, videosTopo: videosPublicosPDV().videosTopo, videosTopoQtd: videosPublicosPDV().videosTopoQtd, tema: temaPublicoPDV(), bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -10170,6 +10196,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 videos: (typeof videosPublicosPDV === 'function') ? videosPublicosPDV() : {},
                 tema: { tema: (typeof temaPublicoPDV === 'function') ? temaPublicoPDV() : 'normal' },
                 umToque: (typeof umToquePublicoPDV === 'function') ? umToquePublicoPDV() : {},
+                doisBotoes: (typeof doisBotoesPublicoPDV === 'function') ? doisBotoesPublicoPDV() : {},
                 balcao: (typeof balcaoAjustes === 'function') ? balcaoAjustes() : {},
                 excluidos: {
                     itens: (typeof carregarItensExcluidos === 'function') ? carregarItensExcluidos() : {},
@@ -10195,6 +10222,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     var senhaLocal = state.config ? state.config.senha : undefined;
                     var temaLocal = (state.config && state.config.selo10) ? state.config.selo10.tema : undefined;
                     var umToqueLocal = (state.config && state.config.selo10) ? { ativo: state.config.selo10.umToqueAtivo, sabores: state.config.selo10.umToqueSabores } : null;
+                    var doisBotoesLocal = (state.config && state.config.selo10) ? { meioAtivo: state.config.selo10.meioMeioAtivo, meioSabores: state.config.selo10.meioMeioSabores, whatsAtivo: state.config.selo10.whatsPrimeiraTelaAtivo } : null;
                     var dadosGeral = pdvSyncClone(dados);
                     // Firebase apaga lista vazia: sem o campo, vale
                     // "nenhum sabor fora" (liberou todas no outro
@@ -10204,6 +10232,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     if (senhaLocal !== undefined) state.config.senha = senhaLocal;
                     if (temaLocal !== undefined && state.config.selo10 && state.config.selo10.tema === undefined) state.config.selo10.tema = temaLocal;
                     if (umToqueLocal && state.config.selo10 && state.config.selo10.umToqueSabores === undefined) { state.config.selo10.umToqueAtivo = umToqueLocal.ativo; state.config.selo10.umToqueSabores = umToqueLocal.sabores; }
+                    if (doisBotoesLocal && state.config.selo10 && state.config.selo10.meioMeioSabores === undefined) { state.config.selo10.meioMeioAtivo = doisBotoesLocal.meioAtivo; state.config.selo10.meioMeioSabores = doisBotoesLocal.meioSabores; state.config.selo10.whatsPrimeiraTelaAtivo = doisBotoesLocal.whatsAtivo; }
                     try { renderTemaConfigPDV(); } catch (e) {}
                     var set = function(id, v) { var el = document.getElementById(id); if (el && document.activeElement !== el) el.value = (v === undefined || v === null) ? '' : v; };
                     set('configNome', state.config.nome); set('configTel', state.config.telefone);
@@ -10286,6 +10315,12 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     if (typeof dados.umToqueAtivo === 'boolean') cfgUmToque.umToqueAtivo = dados.umToqueAtivo;
                     if (dados.umToqueSabores !== undefined) cfgUmToque.umToqueSabores = normalizarUmToqueSaboresPDV(dados.umToqueSabores);
                     try { renderUmToqueConfigPDV(); } catch (e) {}
+                } else if (area === 'doisBotoes') {
+                    var cfgDois = garantirSelo10Config();
+                    if (typeof dados.meioMeioAtivo === 'boolean') cfgDois.meioMeioAtivo = dados.meioMeioAtivo;
+                    if (dados.meioMeioSabores !== undefined) cfgDois.meioMeioSabores = normalizarMeioMeioSaboresPDV(dados.meioMeioSabores);
+                    if (typeof dados.whatsPrimeiraTelaAtivo === 'boolean') cfgDois.whatsPrimeiraTelaAtivo = dados.whatsPrimeiraTelaAtivo;
+                    try { renderDoisBotoesConfigPDV(); } catch (e) {}
                 } else if (area === 'balcao') {
                     try { balcaoSalvarAjustes(pdvSyncClone(dados)); } catch (e) {}
                 } else if (area === 'excluidos') {
@@ -10299,7 +10334,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 // comandas/pedido em andamento).
                 ['renderPizzas','renderBebidas','renderCardapioList','renderBebidasConfig','renderBordasConfig',
                  'renderBordaChips','renderTaxasConfig','initTaxaGrid','renderPedidoTaxaGrid','balcaoRender',
-                 'renderPromoTresForaConfigPDV','renderUmToqueConfigPDV',
+                 'renderPromoTresForaConfigPDV','renderUmToqueConfigPDV','renderDoisBotoesConfigPDV',
                  'renderCustosFixos','renderIngredientes','renderFichas','atualizarDashCustos','updateStats'
                 ].forEach(function(fn) { try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {} });
             } finally {
@@ -10599,7 +10634,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-19-editar-pedido';
+        var PDV_VERSAO_ATUAL = '2026-12-19-dois-botoes';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -17319,6 +17354,72 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             render: renderUmToqueConfigPDV
         };
 
+        // ===== Meio a meio pronta + WhatsApp (Config > Promoções) =====
+        // Dois botões na primeira tela do site. Liga/desliga de
+        // cada um + 2 sabores do meio a meio aqui; sobe em
+        // selo10Site/config e entre celulares na área própria
+        // "doisBotoes" do pdvConfig (celular com versão antiga
+        // não apaga nem volta a escolha).
+        function meioMeioSaboresPadraoPDV() {
+            return [{ nome: 'Calabresa' }, { nome: 'Frango Catupiry' }];
+        }
+        function normalizarMeioMeioSaboresPDV(dados) {
+            var lista = normalizarPromoTresForaPDV(dados).slice(0, 2);
+            return lista.length ? lista : meioMeioSaboresPadraoPDV();
+        }
+        function meioMeioAtualizadoPDV(dados) {
+            return normalizarMeioMeioSaboresPDV(dados).map(function (entrada) {
+                var pizza = (state.CARDAPIO || []).filter(function (p) {
+                    return (entrada.id !== undefined && String(p.id) === String(entrada.id)) ||
+                        promoTresNormPDV(p.nome) === promoTresNormPDV(entrada.nome);
+                })[0];
+                return pizza ? { id: pizza.id, nome: pizza.nome } : entrada;
+            });
+        }
+        function doisBotoesPublicoPDV() {
+            var c = garantirSelo10Config();
+            return {
+                meioMeioAtivo: c.meioMeioAtivo !== false,
+                meioMeioSabores: meioMeioAtualizadoPDV(c.meioMeioSabores),
+                whatsPrimeiraTelaAtivo: c.whatsPrimeiraTelaAtivo !== false
+            };
+        }
+        function renderDoisBotoesConfigPDV() {
+            var c = garantirSelo10Config();
+            var ativo = document.getElementById('cfgMeioMeioAtivo');
+            if (ativo && document.activeElement !== ativo) ativo.value = c.meioMeioAtivo === false ? 'nao' : 'sim';
+            var whats = document.getElementById('cfgWhatsPrimeiraTelaAtivo');
+            if (whats && document.activeElement !== whats) whats.value = c.whatsPrimeiraTelaAtivo === false ? 'nao' : 'sim';
+            var pizzas = (state.CARDAPIO || []).filter(function (p) {
+                return p && p.categoria !== 'bebidas' && itemAtivo(p) && Number(p.precoGrande || p.preco) > 0;
+            }).slice().sort(function (a, b) { return ((a.num || 999) - (b.num || 999)) || String(a.nome).localeCompare(String(b.nome)); });
+            var atuais = meioMeioAtualizadoPDV(c.meioMeioSabores);
+            [1, 2].forEach(function (n) {
+                var sel = document.getElementById('cfgMeioMeioSabor' + n);
+                if (!sel) return;
+                var escolhido = atuais[n - 1] || {};
+                var valorAtual = (document.activeElement === sel && sel.value) ? sel.value
+                    : (escolhido.id !== undefined ? String(escolhido.id) : '');
+                sel.innerHTML = pizzas.map(function (p) {
+                    return '<option value="' + String(p.id).replace(/"/g, '') + '">' +
+                        escapeHtml(p.nome) + '</option>';
+                }).join('');
+                if (valorAtual && pizzas.some(function (p) { return String(p.id) === valorAtual; })) sel.value = valorAtual;
+                else if (escolhido.nome) {
+                    var porNome = pizzas.filter(function (p) {
+                        return promoTresNormPDV(p.nome) === promoTresNormPDV(escolhido.nome);
+                    })[0];
+                    if (porNome) sel.value = String(porNome.id);
+                }
+            });
+        }
+        window._testeDoisBotoesPDV = {
+            normalizar: normalizarMeioMeioSaboresPDV,
+            atualizado: meioMeioAtualizadoPDV,
+            publico: doisBotoesPublicoPDV,
+            render: renderDoisBotoesConfigPDV
+        };
+
         // ===== Link do site na mensagem do WhatsApp =====
         // Bruno configura no PDV (Config > Promoções): liga/desliga,
         // texto e link. Link vazio = automático: cada sistema usa o
@@ -17948,6 +18049,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 promoTresSaboresFora: [],
                 umToqueAtivo: true,
                 umToqueSabores: [{ nome: 'Calabresa' }, { nome: 'Da Vovó' }, { nome: 'Frango/Cream' }],
+                meioMeioAtivo: true,
+                meioMeioSabores: [{ nome: 'Calabresa' }, { nome: 'Frango Catupiry' }],
+                whatsPrimeiraTelaAtivo: true,
                 cupomAtivo: false,
                 cupomCodigo: 'PIZZA10',
                 cupomDesconto: 0.10,
@@ -17990,6 +18094,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             c.promoTresSaboresFora = normalizarPromoTresForaPDV(c.promoTresSaboresFora);
             if (typeof c.umToqueAtivo !== 'boolean') c.umToqueAtivo = true;
             c.umToqueSabores = normalizarUmToqueSaboresPDV(c.umToqueSabores);
+            if (typeof c.meioMeioAtivo !== 'boolean') c.meioMeioAtivo = true;
+            c.meioMeioSabores = normalizarMeioMeioSaboresPDV(c.meioMeioSabores);
+            if (typeof c.whatsPrimeiraTelaAtivo !== 'boolean') c.whatsPrimeiraTelaAtivo = true;
             if (typeof c.linkSiteWhatsAtivo !== 'boolean') c.linkSiteWhatsAtivo = true;
             if (typeof c.linkSiteWhatsTexto !== 'string' || !c.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = '🍕 Peça pelo nosso cardápio digital:';
             if (typeof c.linkSiteWhatsUrl !== 'string') c.linkSiteWhatsUrl = '';
@@ -18028,6 +18135,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (typeof dados.umToqueAtivo === 'boolean') c.umToqueAtivo = dados.umToqueAtivo;
             if (dados.umToqueSabores !== undefined) c.umToqueSabores = normalizarUmToqueSaboresPDV(dados.umToqueSabores);
             if (dados.umToqueAtivo !== undefined || dados.umToqueSabores !== undefined) { try { renderUmToqueConfigPDV(); } catch (e) {} }
+            if (typeof dados.meioMeioAtivo === 'boolean') c.meioMeioAtivo = dados.meioMeioAtivo;
+            if (dados.meioMeioSabores !== undefined) c.meioMeioSabores = normalizarMeioMeioSaboresPDV(dados.meioMeioSabores);
+            if (typeof dados.whatsPrimeiraTelaAtivo === 'boolean') c.whatsPrimeiraTelaAtivo = dados.whatsPrimeiraTelaAtivo;
+            if (dados.meioMeioAtivo !== undefined || dados.meioMeioSabores !== undefined || dados.whatsPrimeiraTelaAtivo !== undefined) { try { renderDoisBotoesConfigPDV(); } catch (e) {} }
             if (typeof dados.linkSiteWhatsAtivo === 'boolean') c.linkSiteWhatsAtivo = dados.linkSiteWhatsAtivo;
             if (typeof dados.linkSiteWhatsTexto === 'string' && dados.linkSiteWhatsTexto.trim()) c.linkSiteWhatsTexto = dados.linkSiteWhatsTexto.replace(/%0A/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
             if (typeof dados.linkSiteWhatsUrl === 'string') c.linkSiteWhatsUrl = dados.linkSiteWhatsUrl.trim();
@@ -18067,6 +18178,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             promoTresForaRascunhoPDV = promoTresForaAtualizadaPDV(c.promoTresSaboresFora);
             renderPromoTresForaConfigPDV();
             renderUmToqueConfigPDV();
+            renderDoisBotoesConfigPDV();
             set('cfgConvitePercentual', String(Math.round((c.convitePercentual || 0.30) * 100)));
             var dec = function(n) { return String(n).replace('.', ','); };
             set('cfgJogoGuaranaAtivo', c.jogoGuaranaAtivo === false ? 'nao' : 'sim');
@@ -18168,6 +18280,17 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             c.umToqueAtivo = val('cfgUmToqueAtivo') === 'sim';
             c.umToqueSabores = umToquePizzas.map(function (p) { return { id: p.id, nome: p.nome }; });
+            var meioMeioIds = [val('cfgMeioMeioSabor1'), val('cfgMeioMeioSabor2')];
+            var meioMeioPizzas = meioMeioIds.map(function (id) {
+                return (state.CARDAPIO || []).filter(function (p) { return String(p.id) === String(id); })[0];
+            });
+            if (meioMeioPizzas.some(function (p) { return !p; }) ||
+                new Set(meioMeioIds).size !== 2) {
+                showToast('Meio a meio pronta: escolha 2 sabores diferentes.', 'error'); return;
+            }
+            c.meioMeioAtivo = val('cfgMeioMeioAtivo') === 'sim';
+            c.meioMeioSabores = meioMeioPizzas.map(function (p) { return { id: p.id, nome: p.nome }; });
+            c.whatsPrimeiraTelaAtivo = val('cfgWhatsPrimeiraTelaAtivo') === 'sim';
             c.convitePercentual = convPct / 100;
             Object.keys(cronometros.valores).forEach(function(k) { c[k] = cronometros.valores[k]; });
             atualizarRotulosCodigosBonusPDV();
