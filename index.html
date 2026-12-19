@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-19-dois-botoes -->
+<!-- VERSAO: 2026-12-19-botao-voltar -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -27346,7 +27346,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-19-dois-botoes';
+ var SELO10_VERSAO_ATUAL='2026-12-19-botao-voltar';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
@@ -27373,6 +27373,181 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
  setInterval(verificar,15*60*1000);
  setTimeout(verificar,90000);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)verificar();});
+})();
+</script>
+<script>
+/* ==========================================
+   BOTÃO VOLTAR DO CELULAR (19/12/2026)
+   Cada tela/modal aberto (carrinho, checkout,
+   modal de sabor, OPÇÕES, vídeo e os demais
+   modais) entra no histórico do navegador:
+   voltar fecha só a tela de cima e volta pra
+   anterior, sem sair do site nem perder o
+   carrinho. Voltar na primeira tela (nenhuma
+   aberta) sai normal, como sempre.
+   Fechar no ✕/botão também consome a entrada
+   do histórico, pra o próximo voltar não ficar
+   morto. Nada do fluxo muda: quem fecha cada
+   tela continua sendo a função de sempre dela.
+   ========================================== */
+(function () {
+    'use strict';
+    if (!window.history || !history.pushState || !window.addEventListener) return;
+    function el(id) { return document.getElementById(id); }
+    function tem(id, classe) { var e = el(id); return !!(e && e.classList.contains(classe)); }
+    function tirar(id, classe) { var e = el(id); if (e) e.classList.remove(classe); }
+    function chamar(nome, arg) {
+        try { if (typeof window[nome] === 'function') { window[nome](arg); return true; } } catch (e) {}
+        return false;
+    }
+    // Ordem = de baixo pra cima quando várias abrem juntas.
+    var CAMADAS = [
+        { chave: 'opcoes', aberta: function () { return document.body.classList.contains('flutuantes-agrupados-abertos'); },
+          fechar: function () { if (!chamar('alternarBotoesFlutuantes', false)) document.body.classList.remove('flutuantes-agrupados-abertos'); } },
+        { chave: 'carrinho', aberta: function () { return tem('cartSidebar', 'active'); },
+          fechar: function () { if (!chamar('fecharCarrinhoSeguro')) { tirar('cartSidebar', 'active'); tirar('cartOverlay', 'active'); } } },
+        { chave: 'produto', aberta: function () { return tem('productModal', 'active'); },
+          fechar: function () { if (!chamar('closeModal')) tirar('productModal', 'active'); } },
+        { chave: 'multiSabores', aberta: function () { return tem('multiFlavorsModal', 'active'); },
+          fechar: function () { if (!chamar('closeMultiFlavorsModal')) tirar('multiFlavorsModal', 'active'); } },
+        { chave: 'montarPizza', aberta: function () { return tem('montarPizzaModal', 'active'); },
+          fechar: function () { if (!chamar('closeMontarPizzaModal')) tirar('montarPizzaModal', 'active'); } },
+        { chave: 'combo', aberta: function () { return tem('comboConfigModal', 'active'); },
+          fechar: function () { if (!chamar('closeComboConfigModal')) tirar('comboConfigModal', 'active'); } },
+        { chave: 'adicionais', aberta: function () { return tem('adicionaisModal', 'active'); },
+          fechar: function () { if (!chamar('closeAdicionaisModal')) tirar('adicionaisModal', 'active'); } },
+        { chave: 'promo', aberta: function () { return tem('promoModalOverlay', 'active'); },
+          fechar: function () { if (!chamar('closePromoModal')) tirar('promoModalOverlay', 'active'); } },
+        { chave: 'fidelidade', aberta: function () { return tem('fidelityModal', 'active'); },
+          fechar: function () { if (!chamar('closeFidelityModal')) tirar('fidelityModal', 'active'); } },
+        { chave: 'ultimosPedidos', aberta: function () { return tem('lastOrdersModal', 'active'); },
+          fechar: function () { if (!chamar('closeLastOrdersModal')) tirar('lastOrdersModal', 'active'); } },
+        { chave: 'selfie', aberta: function () { return tem('selfiePromoModal', 'active'); },
+          fechar: function () { if (!chamar('closeSelfiePromoModal')) tirar('selfiePromoModal', 'active'); } },
+        { chave: 'jogoGuarana', aberta: function () { return tem('cronoModalOverlay', 'crono-open'); },
+          fechar: function () { if (!chamar('cronoFecharModal')) tirar('cronoModalOverlay', 'crono-open'); } },
+        { chave: 'jogoPizza', aberta: function () { return tem('pzModalOverlay', 'crono-open'); },
+          fechar: function () { if (!chamar('pzFecharModal')) tirar('pzModalOverlay', 'crono-open'); } },
+        { chave: 'premio', aberta: function () { return tem('premioEscolhaModal', 'crono-open'); },
+          fechar: function () { if (!chamar('fecharEscolhaPremio')) tirar('premioEscolhaModal', 'crono-open'); } },
+        { chave: 'parabens', aberta: function () { return tem('modalParabensDesconto', 'ativo'); },
+          fechar: function () { if (!chamar('fecharModalParabensDesconto')) tirar('modalParabensDesconto', 'ativo'); } },
+        { chave: 'ncModal', aberta: function () { return tem('nc-modal-overlay', 'nc-modal-open'); },
+          fechar: function () { tirar('nc-modal-overlay', 'nc-modal-open'); } },
+        { chave: 'checkout', aberta: function () { return tem('confirmacaoOverlay', 'active'); },
+          fechar: function () { if (!chamar('fecharConfirmacao')) tirar('confirmacaoOverlay', 'active'); } },
+        { chave: 'convite', aberta: function () { return tem('conviteModal', 'active'); },
+          fechar: function () { if (!chamar('fecharPainelConvite')) tirar('conviteModal', 'active'); } },
+        { chave: 'upsellBorda', aberta: function () { return tem('upsellBordaOverlay', 'ativo'); },
+          fechar: function () { if (!chamar('fecharUpsellBorda')) tirar('upsellBordaOverlay', 'ativo'); } },
+        { chave: 'voz', aberta: function () { return tem('vozOverlay', 'ativo'); },
+          fechar: function () { if (!chamar('vozCancelar')) tirar('vozOverlay', 'ativo'); } },
+        { chave: 'sabor', aberta: function () { return !!el('tercoModal'); },
+          fechar: function () { if (!chamar('fecharTrocarTerco')) { var m = el('tercoModal'); if (m) m.remove(); } } },
+        { chave: 'video', aberta: function () { return !!el('videoModalSite'); },
+          fechar: function () { if (!chamar('fecharVideoSite')) { var m = el('videoModalSite'); if (m) m.remove(); } } },
+        { chave: 'confirmacao', aberta: function () { return tem('confirmGenericoOverlay', 'active'); },
+          fechar: function () {
+              var nao = el('confirmGenericoNao');
+              if (nao && nao.onclick) nao.click(); else tirar('confirmGenericoOverlay', 'active');
+          } }
+    ];
+    var porChave = {};
+    CAMADAS.forEach(function (c) { porChave[c.chave] = c; });
+    var pilha = [];      // telas abertas, de baixo pra cima
+    var entradas = 0;    // entradas nossas no histórico na posição atual
+    var ignorar = 0;     // popstate que nós mesmos provocamos ao fechar no ✕
+    var agendado = null;
+    var ultimoTopo = null;
+    function abertasAgora() {
+        var abertas = [];
+        CAMADAS.forEach(function (c) { try { if (c.aberta()) abertas.push(c.chave); } catch (e) {} });
+        return abertas;
+    }
+    function travarRolagemSePrecisa() {
+        var trava = pilha.some(function (k) { return k !== 'opcoes'; });
+        if (trava) document.body.style.overflow = 'hidden';
+    }
+    function sincronizar() {
+        var abertas = abertasAgora();
+        var nova = pilha.filter(function (k) { return abertas.indexOf(k) !== -1; });
+        abertas.forEach(function (k) { if (nova.indexOf(k) === -1) nova.push(k); });
+        var diff = nova.length - entradas;
+        pilha = nova;
+        if (diff > 0) {
+            for (var i = nova.length - diff; i < nova.length; i++) {
+                try { history.pushState({ ppVoltar: nova[i], ppProfundidade: i + 1 }, ''); } catch (e) {}
+            }
+            entradas = nova.length;
+        } else if (diff < 0) {
+            // Fechou no ✕/botão: consome a(s) entrada(s) pra o
+            // próximo voltar do celular não ficar morto.
+            entradas = nova.length;
+            ignorar++;
+            try { history.go(diff); } catch (e) { ignorar--; }
+        } else if (nova.length && ultimoTopo !== nova[nova.length - 1]) {
+            // Troca de tela na mesma profundidade (ex.: modal do
+            // produto -> carrinho): reaproveita a entrada atual.
+            try { history.replaceState({ ppVoltar: nova[nova.length - 1], ppProfundidade: nova.length }, ''); } catch (e) {}
+        }
+        ultimoTopo = nova.length ? nova[nova.length - 1] : null;
+        travarRolagemSePrecisa();
+        return pilha.slice();
+    }
+    function agendar() {
+        if (agendado) return;
+        agendado = setTimeout(function () { agendado = null; sincronizar(); }, 30);
+    }
+    window.addEventListener('popstate', function (ev) {
+        if (ignorar > 0) { ignorar--; return; }
+        var destino = (ev.state && typeof ev.state.ppProfundidade === 'number') ? ev.state.ppProfundidade : 0;
+        if (destino >= pilha.length) return; // avançar / entrada que não é nossa
+        entradas = destino;
+        while (pilha.length > destino) {
+            var chave = pilha.pop();
+            var camada = porChave[chave];
+            if (camada) {
+                try { camada.fechar(); } catch (e) {}
+                // Se a função da tela não fechou, fecha na mão pra
+                // o voltar não entrar em loop reabrindo entrada.
+                try { if (camada.aberta()) camada.fechar(); } catch (e) {}
+            }
+        }
+        travarRolagemSePrecisa();
+        agendar();
+    });
+    if (window.MutationObserver && document.body) {
+        var ids = {};
+        ['cartSidebar','productModal','multiFlavorsModal','montarPizzaModal','comboConfigModal',
+         'adicionaisModal','promoModalOverlay','fidelityModal','lastOrdersModal','selfiePromoModal',
+         'cronoModalOverlay','pzModalOverlay','premioEscolhaModal','modalParabensDesconto',
+         'nc-modal-overlay','confirmacaoOverlay','conviteModal','upsellBordaOverlay','vozOverlay',
+         'confirmGenericoOverlay'].forEach(function (id) { ids[id] = true; });
+        var observador = new MutationObserver(function (mutacoes) {
+            for (var i = 0; i < mutacoes.length; i++) {
+                var m = mutacoes[i];
+                if (m.type === 'attributes') {
+                    if (m.target === document.body || ids[m.target.id]) { agendar(); return; }
+                } else {
+                    var nos = [].concat([].slice.call(m.addedNodes || []), [].slice.call(m.removedNodes || []));
+                    for (var j = 0; j < nos.length; j++) {
+                        if (nos[j] && (nos[j].id === 'tercoModal' || nos[j].id === 'videoModalSite')) { agendar(); return; }
+                    }
+                }
+            }
+        });
+        observador.observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+    }
+    // Rede de segurança: se alguma abertura escapar do observador,
+    // a conferência periódica põe no histórico do mesmo jeito.
+    setInterval(sincronizar, 800);
+    sincronizar();
+    window._testeBotaoVoltar = {
+        pilha: function () { return pilha.slice(); },
+        entradas: function () { return entradas; },
+        sincronizar: sincronizar,
+        abertas: abertasAgora
+    };
 })();
 </script>
 </body>
