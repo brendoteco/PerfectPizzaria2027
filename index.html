@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-18-sabores-carrinho -->
+<!-- VERSAO: 2026-12-19-editar-pedido -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -4118,6 +4118,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             opacity: 1; 
             visibility: visible; 
         }
+        .confirmacao-overlay:not(.active) { pointer-events: none; }
+        .toast:not(.show) { pointer-events: none; }
         
         @media (max-height: 700px) {
             .modal-overlay {
@@ -4342,6 +4344,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             opacity: 1; 
             visibility: visible; 
         }
+        .confirmacao-overlay:not(.active) { pointer-events: none; }
+        .toast:not(.show) { pointer-events: none; }
         
         @media (max-height: 800px) {
             .confirmacao-overlay {
@@ -8725,7 +8729,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <i class="fab fa-whatsapp"></i> Abrir WhatsApp e enviar
                 </a>
             </div>
-            <button class="btn-editar-pedido" onclick="editarPedido()">
+            <button type="button" class="btn-editar-pedido" id="btnEditarPedido" onclick="editarPedido()">
                 <i class="fas fa-edit"></i> Editar Pedido
             </button>
         </div>
@@ -21969,13 +21973,27 @@ function closeLastOrdersModal() {
         });
 
         editarPedido = function () {
-            fecharConfirmacao();
+            // Volta pro carrinho sem perder nada: fecha o checkout e
+            // ABRE o carrinho explicitamente (toggle podia fechar o
+            // carrinho que ja estava aberto atras do checkout).
+            try { fecharConfirmacao(); } catch (e) {}
             editMode = true;
-            abrirCarrinho();
+            try { renderCart(); } catch (e) {}
+            if (typeof definirCarrinhoAberto === 'function') definirCarrinhoAberto(true);
+            else abrirCarrinho();
+            document.body.style.overflow = 'hidden';
             mostrarAtalhos();
+            const itens = document.getElementById('cartItems');
+            if (itens) itens.scrollTop = 0;
             showToast('✏️ Adicione mais pizza ou bebida, ou ajuste as quantidades.');
         };
         window.editarPedido = editarPedido;
+        // Clique direto no botao (alem do onclick): garante o toque
+        // mesmo se algum overlay invisivel estiver por cima.
+        const btnEditar = document.getElementById('btnEditarPedido');
+        if (btnEditar) btnEditar.addEventListener('click', function (ev) {
+            ev.preventDefault(); ev.stopPropagation(); editarPedido();
+        });
 
         // Ao fechar o carrinho manualmente (X / fundo), sai do modo edição
         const _toggleCart = toggleCart;
@@ -27166,7 +27184,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-18-sabores-carrinho';
+ var SELO10_VERSAO_ATUAL='2026-12-19-editar-pedido';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
