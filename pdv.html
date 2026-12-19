@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-19-preco-nuvem -->
+<!-- PDV-VERSAO: 2026-12-19-preco-protecao -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -10127,7 +10127,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         var pdvSync = {
             pronto: false, aplicando: false, editandoAviso: false,
             hashes: {}, aplicadoEm: {}, pendentes: {}, fila: {},
-            nuvemHashes: {}, ultimoAvisoRemotoEm: 0,
+            nuvemHashes: {}, nuvemEm: {}, ultimoAvisoRemotoEm: 0,
             remotoAguardando: null, timerPush: null, iniciou: false
         };
         function pdvSyncEh2027() {
@@ -10379,7 +10379,28 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (!db) { pdvSyncAvisarPendente(); return; }
             var registro = { dados: dados, em: em, origem: pdvSyncAparelho(), versao: 1 };
             var terminou = false;
-            var promessa = db.ref(pdvSyncNo() + '/' + area).set(registro);
+            /* PROTECAO 19/12: transacao — aparelho desatualizado nao
+               sobrescreve registro mais novo da nuvem. So grava se a
+               nuvem continua na base que este aparelho leu (em <=
+               nuvemEm conhecido) ou se o conteudo ja e igual. Se a
+               nuvem avancou, aborta: o ouvinte aplica o mais novo
+               aqui e a tela corrige sozinha. */
+            var baseEm = pdvSync.nuvemEm[area] || 0;
+            var hashNovo = pdvSyncHash(dados);
+            var promessa = db.ref(pdvSyncNo() + '/' + area).transaction(function(atual) {
+                if (atual && atual.dados !== undefined && (atual.em || 0) > baseEm && pdvSyncHash(atual.dados) !== hashNovo) return undefined;
+                return registro;
+            }).then(function(res) {
+                if (res && res.committed === false) {
+                    var snap = res.snapshot && res.snapshot.val();
+                    if (snap && snap.dados !== undefined) {
+                        pdvSync.nuvemHashes[area] = pdvSyncHash(snap.dados);
+                        pdvSync.nuvemEm[area] = snap.em || 0;
+                    }
+                    var e = new Error('nuvem-mais-nova'); e.__nuvemMaisNova = true; throw e;
+                }
+                return res;
+            });
             var relogio = setTimeout(function() {
                 if (!terminou) pdvSyncAvisarPendente(); // offline: fica na fila, avisa
             }, 8000);
@@ -10389,9 +10410,16 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 var m = pdvSyncMetaLer();
                 if (m.pendentes && m.pendentes[area] && m.pendentes[area].em === em) { delete m.pendentes[area]; pdvSyncMetaGravar(m); }
                 pdvSync.aplicadoEm[area] = em;
-                pdvSync.nuvemHashes[area] = pdvSyncHash(dados);
+                pdvSync.nuvemHashes[area] = pdvSyncHash(dados); pdvSync.nuvemEm[area] = em;
             }).catch(function(err) {
                 terminou = true; clearTimeout(relogio);
+                if (err && err.__nuvemMaisNova) {
+                    // Nuvem tinha dado mais novo: nao e falha nem pendencia.
+                    delete pdvSync.pendentes[area];
+                    var mN = pdvSyncMetaLer();
+                    if (mN.pendentes && mN.pendentes[area]) { delete mN.pendentes[area]; pdvSyncMetaGravar(mN); }
+                    return;
+                }
                 console.warn('[pdvSync] Falha ao sincronizar ' + area + ':', err);
                 pdvSyncAvisarPendente();
             });
@@ -10431,12 +10459,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 // Antes da primeira leitura da nuvem nada sobe (a mescla
                 // do cardápio publicado ao abrir não pode desfazer o
                 // outro celular); fica marcado como pendente.
-                var meta = pdvSyncMetaLer();
-                meta.pendentes = meta.pendentes || {};
-                Object.keys(pdvSync.fila).forEach(function(area) {
-                    meta.pendentes[area] = { em: Date.now(), hash: pdvSync.hashes[area] };
-                });
-                pdvSyncMetaGravar(meta);
+                /* PROTECAO 19/12: mudanca detectada ANTES da primeira
+                   leitura da nuvem (abertura/mescla/normalizacao) NAO
+                   vira 'edicao offline pendente' com relogio novo.
+                   Era isso que fazia aparelho com preco velho (Coca 16)
+                   vencer a nuvem mais nova (18) e sobrescrever tudo.
+                   Pendente de verdade so nasce em pdvSyncEnviarArea,
+                   apos o usuario editar com a nuvem ja lida. */
                 return;
             }
             pdvSyncAgendarEnvio();
@@ -10459,7 +10488,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     if (primeira && temDadosLocais) pdvSync.fila[area] = true; // migração inicial
                     return;
                 }
-                pdvSync.nuvemHashes[area] = pdvSyncHash(reg.dados);
+                pdvSync.nuvemHashes[area] = pdvSyncHash(reg.dados); pdvSync.nuvemEm[area] = reg.em || 0;
                 /* Na primeira leitura ao abrir, registro da nuvem vale mesmo
                    se veio deste aparelho: versao antiga em cache pode ter
                    voltado o preco local ao padrao (Coca 18->16) e, sem
@@ -10644,7 +10673,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-19-preco-nuvem';
+        var PDV_VERSAO_ATUAL = '2026-12-19-preco-protecao';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
