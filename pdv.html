@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-19-botao-voltar -->
+<!-- PDV-VERSAO: 2026-12-19-preco-salvo -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -6928,26 +6928,28 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (!state.CARDAPIO || state.CARDAPIO.length === 0) {
                 state.CARDAPIO = JSON.parse(JSON.stringify(DEFAULT_CARDAPIO));
             } else {
-                // Sincronizar o DEFAULT_CARDAPIO (nome, descrição, categoria e preços) no cardápio salvo
+                // Padrao de fabrica so completa item novo/ausente: nunca
+                // sobrescreve nome/preco salvo (Coca 2L editada p/ 17
+                // voltava a 16 ao reabrir o PDV).
                 DEFAULT_CARDAPIO.forEach(defaultPizza => {
                     const salva = state.CARDAPIO.find(p => p.id === defaultPizza.id);
-                    if (salva) {
-                        salva.nome = defaultPizza.nome;
-                        salva.categoria = defaultPizza.categoria;
-                        salva.num = defaultPizza.num;
-                        salva.descricao = defaultPizza.descricao;
-                        salva.preco = defaultPizza.preco;
-                        salva.precoGrande = defaultPizza.precoGrande;
-                    } else {
+                    if (!salva) {
                         state.CARDAPIO.push({ ...defaultPizza });
+                    } else {
+                        if (salva.nome == null || salva.nome === '') salva.nome = defaultPizza.nome;
+                        if (salva.categoria == null || salva.categoria === '') salva.categoria = defaultPizza.categoria;
+                        if (salva.num == null) salva.num = defaultPizza.num;
+                        if (salva.descricao == null) salva.descricao = defaultPizza.descricao;
+                        if (salva.preco == null || isNaN(salva.preco)) salva.preco = defaultPizza.preco;
+                        if (salva.precoGrande == null || isNaN(salva.precoGrande)) salva.precoGrande = defaultPizza.precoGrande;
                     }
                 });
-                // Sincronizar preços das bordas padrão 
+                // Bordas: idem, preco salvo nunca volta ao padrao
                 if (Array.isArray(state.bordas)) {
                     DEFAULT_BORDAS.forEach(db => {
                         const b = state.bordas.find(x => x.id === db.id);
-                        if (b) b.preco = db.preco;
-                        else state.bordas.push({ ...db });
+                        if (!b) state.bordas.push({ ...db });
+                        else if (b.preco == null || isNaN(b.preco)) b.preco = db.preco;
                     });
                 }
             }
@@ -10634,7 +10636,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-19-botao-voltar';
+        var PDV_VERSAO_ATUAL = '2026-12-19-preco-salvo';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -20765,6 +20767,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     const nomeAntesBebida = bebida.nome;
                     bebida.nome = nome;
                     bebida.preco = preco;
+                    bebida.precoGrande = preco;
                     bebida.custo = custo;
                     bebida.descricao = descricao;
                     bebida.imagem = imagem;
