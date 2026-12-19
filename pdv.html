@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-19-preco-salvo -->
+<!-- PDV-VERSAO: 2026-12-19-preco-nuvem -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -6955,6 +6955,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             
             aplicarPrecosCustom(); // preços editados em Custos > Fichas têm prioridade
+            (state.CARDAPIO||[]).forEach(function(p){ if(p && p.categoria==='bebidas' && typeof p.preco==='number') p.precoGrande=p.preco; });
             ordenarCardapio();
 
             if (!state.selectedBorda) {
@@ -10252,6 +10253,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         // depois; a correção volta para a nuvem.
                         if (mesclarFotosLista(cardapioRemoto, state.CARDAPIO) > 0) pdvSync.fila.cardapio = true;
                         state.CARDAPIO = cardapioRemoto;
+                        state.CARDAPIO.forEach(function(p){ if(p && p.categoria==='bebidas' && typeof p.preco==='number') p.precoGrande=p.preco; });
                         aplicarRegistroFotosCardapio(state.CARDAPIO);
                         try { aplicarPrecosCustom(); } catch (e) {}
                         try { ordenarCardapio(); } catch (e) {}
@@ -10458,7 +10460,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     return;
                 }
                 pdvSync.nuvemHashes[area] = pdvSyncHash(reg.dados);
-                if (reg.origem === pdvSyncAparelho()) { pdvSync.aplicadoEm[area] = reg.em || 0; return; }
+                /* Na primeira leitura ao abrir, registro da nuvem vale mesmo
+                   se veio deste aparelho: versao antiga em cache pode ter
+                   voltado o preco local ao padrao (Coca 18->16) e, sem
+                   reaplicar a nuvem, o 16 ficava para sempre. Edicao
+                   offline pendente mais nova continua vencendo abaixo.
+                   Eco durante o uso (nao-primeira) segue ignorado. */
+                if (!primeira && reg.origem === pdvSyncAparelho()) { pdvSync.aplicadoEm[area] = reg.em || 0; return; }
                 if (!primeira && (reg.em || 0) <= (pdvSync.aplicadoEm[area] || 0)) return;
                 var hashNuvem = pdvSyncHash(reg.dados);
                 if (hashNuvem === pdvSyncHash(fotoLocal[area])) { pdvSync.aplicadoEm[area] = reg.em || 0; return; }
@@ -10636,7 +10644,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-19-preco-salvo';
+        var PDV_VERSAO_ATUAL = '2026-12-19-preco-nuvem';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -11199,7 +11207,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             setInterval(function() { comandasSyncDescarregarFila(false); }, 5000);
             setInterval(comandasSyncReconciliar, 30000);
             setInterval(comandasSyncVerificarVersao, 15 * 60 * 1000);
-            setTimeout(comandasSyncVerificarVersao, 90000);
+            setTimeout(comandasSyncVerificarVersao, 12000);
             try { window.addEventListener('online', function() { comandasSyncDescarregarFila(true); comandasSyncReconciliar(); }); } catch (e) {}
             try { document.addEventListener('visibilitychange', function() {
                 if (!document.hidden) { comandasSyncReconciliar(); comandasSyncVerificarVersao(); }
