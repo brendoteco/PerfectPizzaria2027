@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-18-trocar-terco-ajuste -->
+<!-- VERSAO: 2026-12-18-sabores-carrinho -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -3800,7 +3800,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         
         .cart-item {
             display: flex;
-            gap: 18px;
+            flex-wrap: wrap;
+            gap: 14px 18px;
             padding: 18px;
             background: linear-gradient(135deg, var(--bg) 0%, #141414 100%);
             border-radius: 16px;
@@ -3860,12 +3861,20 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         
 
         /* Trocar sabor por terço (18/12/2026) */
-        .tercos-box{margin:8px auto 4px;width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;background:rgba(255,107,53,.08);border:1px solid rgba(255,107,53,.35);border-radius:14px;padding:10px}
+        .tercos-box{flex:1 1 100%;margin:2px 0 4px;width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;background:rgba(255,107,53,.08);border:1px solid rgba(255,107,53,.35);border-radius:14px;padding:12px}
         .tercos-titulo{font-size:13px;font-weight:800;color:var(--accent);margin-bottom:8px;text-align:center;line-height:1.3}
         .tercos-linha{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%}
-        .tercos-pizza{flex:0 0 auto;width:118px;height:118px;max-width:60%;display:block;margin:0 auto}
-        .tercos-pizza path{cursor:pointer;stroke:#1e1e1e;stroke-width:2.5;touch-action:manipulation}
-        .tercos-pizza path:active{opacity:.75}
+        .tercos-pizza{flex:0 0 auto;width:172px;height:172px;max-width:62%;display:block;margin:0 auto}
+        .tercos-pizza path,.tercos-pizza circle{cursor:pointer;stroke:#1e1e1e;stroke-width:2.5;touch-action:manipulation}
+        .tercos-pizza path:active,.tercos-pizza circle:active{opacity:.75}
+        .sabores-qtd{display:flex;gap:7px;width:100%;margin-bottom:10px}
+        .sabores-qtd-btn{flex:1;background:var(--surface-light,#2a2a2a);color:var(--text);border:1px solid rgba(255,255,255,.18);border-radius:11px;padding:10px 4px;font-size:14px;font-weight:900;cursor:pointer;touch-action:manipulation;font-family:inherit}
+        .sabores-qtd-btn.ativa{background:var(--accent);color:#1e1e1e;border-color:var(--accent)}
+        .sabores-qtd-btn:active{transform:scale(.98)}
+        .terco-linha-btn{display:flex;gap:7px;width:100%;min-width:0}
+        .terco-linha-btn .terco-btn{flex:1 1 auto;min-width:0}
+        .terco-remover{flex:0 0 44px;background:var(--surface-light,#2a2a2a);color:#E74C3C;border:1px solid rgba(231,76,60,.45);border-radius:11px;font-size:16px;font-weight:900;cursor:pointer;touch-action:manipulation;font-family:inherit}
+        .terco-opcao-preco{display:block;font-size:12.5px;color:var(--text-muted);font-weight:700;margin-top:2px}
         .tercos-lista{width:100%;display:flex;flex-direction:column;gap:7px;min-width:0}
         .terco-btn{display:flex;align-items:center;gap:8px;width:100%;max-width:100%;box-sizing:border-box;text-align:left;background:var(--surface-light,#2a2a2a);color:var(--text);border:1px solid rgba(255,255,255,.14);border-radius:11px;padding:10px 11px;font-size:14px;font-weight:800;cursor:pointer;touch-action:manipulation;font-family:inherit}
         .terco-btn:active{transform:scale(.98)}
@@ -9028,8 +9037,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     function promoTresItemCarrinhoInvalido(item) {
         if (!item || item.isPromo || item.comboDetails) return [];
         var sabores = Array.isArray(item.flavors) ? item.flavors : [];
-        var ehPromo = item.isPrecoFixo === true ||
-            (/grande/i.test(String(item.tamanho || '')) && sabores.length === 3);
+        var ehPromo = item.isPrecoFixo === true;
         return ehPromo ? promoTresSaboresInvalidos(sabores) : [];
     }
     function promoTresCarrinhoInvalido() {
@@ -13312,32 +13320,171 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     }
 
 
-    // ===== TROCAR SABOR POR TERÇO (18/12/2026) =====
-    // Grande 3 Sabores no carrinho (1 toque ou caminho normal):
-    // pizza visual em 3 terços clicáveis; tocar num terço abre a
-    // lista grande de sabores elegíveis da promoção e troca só
-    // aquele terço. Preço fixo mantido, resto do carrinho intacto.
+    // ===== SABORES NO CARRINHO: 1, 2 OU 3 (18/12/2026) =====
+    // Toda pizza do carrinho (1, 2 ou 3 sabores) pode trocar cada
+    // parte e aumentar/diminuir a quantidade de sabores direto no
+    // carrinho: pizza visual dividida clicável (inteira / meio a
+    // meio / terços) + botões 1 | 2 | 3 sabores. Média até 2,
+    // Grande até 3 (regra vigente). Preço pela regra atual:
+    // 2 sabores (e 3 fora da promoção) vale o sabor mais caro;
+    // Grande 3 Sabores da promoção é o preço fixo. Borda,
+    // adicionais, observação e quantidade ficam como estavam.
+    // Combo e pizza montada do zero têm fluxo próprio e não entram.
     var TERCOS_CORES = ['#E85A04', '#F1C40F', '#27AE60'];
-    var TERCOS_PATHS = [
-        'M50,50 L50,2 A48,48 0 0 1 91.57,74 Z',
-        'M50,50 L91.57,74 A48,48 0 0 1 8.43,74 Z',
-        'M50,50 L8.43,74 A48,48 0 0 1 50,2 Z'
-    ];
+    var SABORES_PATHS = {
+        2: ['M50,2 A48,48 0 0 0 50,98 Z', 'M50,2 A48,48 0 0 1 50,98 Z'],
+        3: ['M50,50 L50,2 A48,48 0 0 1 91.57,74 Z',
+            'M50,50 L91.57,74 A48,48 0 0 1 8.43,74 Z',
+            'M50,50 L8.43,74 A48,48 0 0 1 50,2 Z']
+    };
+    function saboresCarrinhoAtivas() {
+        return ((typeof CARDAPIO !== 'undefined' && Array.isArray(CARDAPIO)) ? CARDAPIO : [])
+            .filter(function (p) {
+                return p && p.categoria !== 'bebidas' && p.ativo !== false && p.ativa !== false &&
+                    precoNumero(p.precoGrande) > 0 && precoNumero(p.preco) > 0;
+            });
+    }
+    function saborCarrinhoResolver(nome, id) {
+        var lista = (typeof CARDAPIO !== 'undefined' && Array.isArray(CARDAPIO)) ? CARDAPIO : [];
+        var achada = null;
+        if (id !== undefined && id !== null && id !== '') {
+            achada = lista.filter(function (p) {
+                return p && (String(p.id) === String(id) ||
+                    (p.pdvId !== undefined && p.pdvId !== null && String(p.pdvId) === String(id)));
+            })[0];
+        }
+        if (!achada && nome) {
+            achada = lista.filter(function (p) {
+                return p && p.categoria !== 'bebidas' && promoTresNorm(p.nome) === promoTresNorm(nome);
+            })[0];
+        }
+        return achada || null;
+    }
+    // Pizzas elegíveis ao editor de sabores; devolve as pizzas dos
+    // sabores atuais ou null (bebida, combo, do zero, sem tamanho).
+    function saboresCarrinhoDoItem(item) {
+        if (!item || item.isPromo || item.comboDetails || item.isNcGuarana ||
+            item.isMontarDoZero || item.isBordaUpsell || item.categoria === 'bebidas') return null;
+        var tamanho = String(item.tamanho || '');
+        if (!/^(m[eé]dia|grande)$/i.test(tamanho.trim())) return null;
+        var nomes = Array.isArray(item.flavors) ? item.flavors.filter(Boolean) : [];
+        if (!nomes.length || nomes.length > 3) return null;
+        var pizzas = nomes.map(function (nome, i) {
+            var id = Array.isArray(item.flavorIds) ? item.flavorIds[i]
+                : (i === 0 ? item.cardapioId : null);
+            return saborCarrinhoResolver(nome, id);
+        });
+        if (pizzas.some(function (p) { return !p; })) return null;
+        return pizzas;
+    }
+    function saboresCarrinhoMax(item) {
+        return /grande/i.test(String(item.tamanho || '')) ? 3 : 2;
+    }
+    function saborCarrinhoPreco(item, pizza) {
+        return /grande/i.test(String(item.tamanho || ''))
+            ? precoNumero(pizza.precoGrande) : precoNumero(pizza.preco);
+    }
+    // Regra vigente: Grande 3 da promoção (todos participantes) =
+    // preço fixo; item que já era da promoção mantém o fixo com 2
+    // sabores participantes (igual pular o 3º sabor no modal).
+    // Fora disso, vale o sabor mais caro.
+    function saboresCarrinhoPreco(item, pizzas) {
+        var grande = /grande/i.test(String(item.tamanho || ''));
+        var todosNaPromo = pizzas.every(function (p) { return !promoTresSaborFora(p); });
+        if (grande && pizzas.length >= 2 && (pizzas.length === 3 || item.isPrecoFixo) &&
+            todosNaPromo && typeof promoTresDisponivel === 'function' && promoTresDisponivel()) {
+            return { pizza: precoNumero(CONFIG.precoTresSaboresGrande), fixo: true };
+        }
+        var maior = 0;
+        pizzas.forEach(function (p) {
+            var preco = saborCarrinhoPreco(item, p);
+            if (preco > maior) maior = preco;
+        });
+        return { pizza: maior, fixo: false };
+    }
+    function aplicarSaboresCarrinho(index, pizzas, mensagem) {
+        var item = AppState.cart[index];
+        var atuais = saboresCarrinhoDoItem(item);
+        if (!atuais || !Array.isArray(pizzas) || !pizzas.length ||
+            pizzas.length > saboresCarrinhoMax(item)) return false;
+        var vistos = {}, repetido = false;
+        pizzas.forEach(function (p) {
+            var chave = promoTresNorm(p.nome);
+            if (vistos[chave]) repetido = true;
+            vistos[chave] = true;
+        });
+        if (repetido) {
+            try { showToast('🍕 Esse sabor já está na pizza. Escolha outro.', 'error'); } catch (e) {}
+            return false;
+        }
+        var preco = saboresCarrinhoPreco(item, pizzas);
+        var nomes = pizzas.map(function (p) { return p.nome; });
+        item.flavors = nomes;
+        item.flavorIds = pizzas.map(function (p) { return p.id; });
+        item.isMultiFlavors = nomes.length > 1;
+        item.isThreeFlavors = nomes.length === 3;
+        item.isPrecoFixo = preco.fixo;
+        var sep = nomes.length > 2 ? ' + ' : (nomes.length === 2 ? ' / ' : '');
+        if (item.isMontarPizza) {
+            item.nome = 'Pizza Personalizada ' + item.tamanho + ' - ' + nomes.join(sep);
+        } else if (nomes.length === 1) {
+            item.nome = nomes[0] + ' (' + item.tamanho + ' Inteira)';
+        } else {
+            item.nome = 'Pizza ' + item.tamanho + ' - ' + nomes.join(sep);
+        }
+        if (pizzas[0].imagem) item.imagem = pizzas[0].imagem;
+        item.cardapioId = pizzas[0].id;
+        item.cardapioNome = pizzas[0].nome;
+        item.preco = Math.round((preco.pizza + (Number(item.bordaPreco) || 0) +
+            (Number(item.adicionaisPreco) || 0) - (Number(item.descontoEntrega) || 0)) * 100) / 100;
+        if (item.preco < 0) item.preco = 0;
+        fecharTrocarTerco();
+        saveCart();
+        renderCart();
+        if (mensagem) { try { showToast(mensagem); } catch (e) {} }
+        return true;
+    }
     function tercosHtml(item, index) {
-        if (!item || !item.isPrecoFixo || !Array.isArray(item.flavors) || item.flavors.length !== 3) return '';
-        var fatias = item.flavors.map(function (nome, t) {
-            return '<path d="' + TERCOS_PATHS[t] + '" fill="' + TERCOS_CORES[t] + '" ' +
-                'onclick="abrirTrocarTerco(' + index + ',' + t + ')" role="button" ' +
-                'aria-label="Trocar o terço de ' + Utils.escapeHtml(nome) + '"><title>' +
-                Utils.escapeHtml(nome) + '</title></path>';
-        }).join('');
-        var botoes = item.flavors.map(function (nome, t) {
-            return '<button type="button" class="terco-btn" onclick="abrirTrocarTerco(' + index + ',' + t + ')">' +
+        var pizzas = saboresCarrinhoDoItem(item);
+        if (!pizzas) return '';
+        var n = pizzas.length, max = saboresCarrinhoMax(item);
+        var fatias;
+        if (n === 1) {
+            fatias = '<circle cx="50" cy="50" r="48" fill="' + TERCOS_CORES[0] + '" ' +
+                'onclick="abrirTrocarTerco(' + index + ',0)" role="button" ' +
+                'aria-label="Trocar o sabor de ' + Utils.escapeHtml(pizzas[0].nome) + '"><title>' +
+                Utils.escapeHtml(pizzas[0].nome) + '</title></circle>';
+        } else {
+            fatias = pizzas.map(function (pizza, t) {
+                return '<path d="' + SABORES_PATHS[n][t] + '" fill="' + TERCOS_CORES[t] + '" ' +
+                    'onclick="abrirTrocarTerco(' + index + ',' + t + ')" role="button" ' +
+                    'aria-label="Trocar ' + (n === 2 ? 'a metade' : 'o terço') + ' de ' +
+                    Utils.escapeHtml(pizza.nome) + '"><title>' +
+                    Utils.escapeHtml(pizza.nome) + '</title></path>';
+            }).join('');
+        }
+        var botoes = pizzas.map(function (pizza, t) {
+            return '<div class="terco-linha-btn">' +
+                '<button type="button" class="terco-btn" onclick="abrirTrocarTerco(' + index + ',' + t + ')">' +
                 '<span class="terco-bolinha" style="background:' + TERCOS_CORES[t] + '"></span>' +
-                '<span class="terco-nome">' + Utils.escapeHtml(nome) + '</span>' +
-                '<span class="terco-trocar">✏️ Trocar</span></button>';
+                '<span class="terco-nome">' + Utils.escapeHtml(pizza.nome) + '</span>' +
+                '<span class="terco-trocar">✏️ Trocar</span></button>' +
+                (n > 1 ? '<button type="button" class="terco-remover" ' +
+                    'onclick="removerSaborCarrinho(' + index + ',' + t + ')" ' +
+                    'aria-label="Tirar ' + Utils.escapeHtml(pizza.nome) + ' da pizza">✕</button>' : '') +
+                '</div>';
         }).join('');
-        return '<div class="tercos-box"><div class="tercos-titulo">🍕 Toque num terço pra trocar o sabor</div>' +
+        var seletor = '';
+        for (var q = 1; q <= max; q++) {
+            seletor += '<button type="button" class="sabores-qtd-btn' + (q === n ? ' ativa' : '') + '" ' +
+                'onclick="mudarQtdSaboresCarrinho(' + index + ',' + q + ')" ' +
+                'aria-pressed="' + (q === n) + '">' + q + (q === 1 ? ' sabor' : ' sabores') + '</button>';
+        }
+        var titulo = n === 1
+            ? '🍕 Toque na pizza pra trocar o sabor — ou ponha ' + (max === 3 ? '2 ou 3 sabores' : '2 sabores')
+            : '🍕 Toque numa ' + (n === 2 ? 'metade' : 'parte') + ' pra trocar o sabor';
+        return '<div class="tercos-box"><div class="tercos-titulo">' + titulo + '</div>' +
+            '<div class="sabores-qtd">' + seletor + '</div>' +
             '<div class="tercos-linha"><svg class="tercos-pizza" viewBox="0 0 100 100" aria-hidden="false">' + fatias + '</svg>' +
             '<div class="tercos-lista">' + botoes + '</div></div></div>';
     }
@@ -13346,62 +13493,118 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         if (m) m.remove();
     }
     window.fecharTrocarTerco = fecharTrocarTerco;
-    window.abrirTrocarTerco = function (index, terco) {
+    // parte = índice a trocar; parte null = adicionar até `alvo`.
+    function abrirEscolherSaborCarrinho(index, parte, alvo) {
         var item = AppState.cart[index];
-        if (!item || !Array.isArray(item.flavors) || item.flavors.length !== 3) return false;
-        var atual = item.flavors[terco];
-        var elegiveis = (typeof promoTresPizzasElegiveis === 'function') ? promoTresPizzasElegiveis() : [];
+        var pizzas = saboresCarrinhoDoItem(item);
+        if (!pizzas) return false;
+        if (parte !== null && (parte < 0 || parte >= pizzas.length)) return false;
+        if (parte === null && pizzas.length >= saboresCarrinhoMax(item)) return false;
+        var atual = parte === null ? null : pizzas[parte];
+        var grande = /grande/i.test(String(item.tamanho || ''));
         fecharTrocarTerco();
         var modal = document.createElement('div');
         modal.className = 'terco-modal';
         modal.id = 'tercoModal';
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-modal', 'true');
-        var opcoes = elegiveis.map(function (p) {
-            var ehAtual = promoTresNorm(p.nome) === promoTresNorm(atual);
-            var jaNaPizza = item.flavors.some(function (n, i) {
-                return i !== terco && promoTresNorm(n) === promoTresNorm(p.nome);
+        var opcoes = saboresCarrinhoAtivas().map(function (p) {
+            var ehAtual = atual && promoTresNorm(p.nome) === promoTresNorm(atual.nome);
+            var jaNaPizza = pizzas.some(function (outra, i) {
+                return i !== parte && promoTresNorm(outra.nome) === promoTresNorm(p.nome);
             });
+            var foraPromo = grande && promoTresSaborFora(p);
+            var marca = ehAtual ? '✓ nesta parte'
+                : (jaNaPizza ? 'já está na pizza'
+                : (foraPromo ? 'fora da promoção 3 Sabores' : ''));
             return '<button type="button" class="terco-opcao' + (ehAtual ? ' atual' : '') + '" ' +
-                'onclick="trocarTerco(' + index + ',' + terco + ',\'' +
-                String(p.nome).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\')">' +
+                'onclick="escolherSaborCarrinho(' + index + ',' +
+                (parte === null ? 'null' : parte) + ',' + (alvo || 0) +
+                ',decodeURIComponent(\'' + encodeURIComponent(p.nome) + '\'))">' +
                 (p.imagem ? '<img src="' + p.imagem + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '') +
-                '<span class="terco-opcao-nome">' + Utils.escapeHtml(p.nome) + '</span>' +
-                (ehAtual ? '<span class="terco-opcao-marca">✓ neste terço</span>'
-                    : (jaNaPizza ? '<span class="terco-opcao-marca">já está na pizza</span>' : '')) +
+                '<span class="terco-opcao-nome">' + Utils.escapeHtml(p.nome) +
+                '<small class="terco-opcao-preco">' + Utils.formatCurrency(saborCarrinhoPreco(item, p)) + '</small></span>' +
+                (marca ? '<span class="terco-opcao-marca">' + marca + '</span>' : '') +
                 '</button>';
         }).join('');
+        var titulo = parte === null
+            ? 'Escolha o ' + (pizzas.length + 1) + 'º sabor'
+            : 'Trocar ' + (pizzas.length === 1 ? 'o sabor' : (pizzas.length === 2 ? 'a metade' : 'o terço')) +
+              ' de ' + Utils.escapeHtml(atual.nome);
         modal.innerHTML = '<div class="terco-modal-caixa">' +
-            '<div class="terco-modal-titulo">Trocar o terço de ' + Utils.escapeHtml(atual) + '</div>' +
-            '<div class="terco-modal-sub">Escolha o sabor que entra neste terço — o preço continua o mesmo 🍕</div>' +
+            '<div class="terco-modal-titulo">' + titulo + '</div>' +
+            '<div class="terco-modal-sub">2 sabores vale o mais caro' +
+            (grande ? ' • Grande 3 sabores da promoção é preço fixo' : '') + ' 🍕</div>' +
             '<div class="terco-modal-lista">' + (opcoes || '<p>Nenhum sabor disponível agora.</p>') + '</div>' +
             '<button type="button" class="terco-modal-fechar" onclick="fecharTrocarTerco()">Cancelar</button></div>';
         modal.addEventListener('click', function (e) { if (e.target === modal) fecharTrocarTerco(); });
         document.body.appendChild(modal);
         return true;
+    }
+    window.abrirTrocarTerco = function (index, parte) {
+        return abrirEscolherSaborCarrinho(index, parte, 0);
     };
-    window.trocarTerco = function (index, terco, nome) {
+    window.escolherSaborCarrinho = function (index, parte, alvo, nome) {
         var item = AppState.cart[index];
-        if (!item || !Array.isArray(item.flavors) || item.flavors.length !== 3) return false;
-        var pizza = ((typeof promoTresPizzasElegiveis === 'function') ? promoTresPizzasElegiveis() : [])
-            .filter(function (p) { return promoTresNorm(p.nome) === promoTresNorm(nome); })[0];
+        var pizzas = saboresCarrinhoDoItem(item);
+        if (!pizzas) return false;
+        var pizza = saboresCarrinhoAtivas().filter(function (p) {
+            return promoTresNorm(p.nome) === promoTresNorm(nome);
+        })[0];
         if (!pizza) {
-            try { showToast('🚫 Esse sabor não está na promoção 3 Sabores.', 'error'); } catch (e) {}
+            try { showToast('🚫 Esse sabor está indisponível agora.', 'error'); } catch (e) {}
             return false;
         }
-        item.flavors[terco] = pizza.nome;
-        item.nome = 'Pizza Grande - ' + item.flavors.join(' + ');
-        if (terco === 0 && pizza.imagem) item.imagem = pizza.imagem;
-        if (Array.isArray(item.flavorIds) && item.flavorIds.length === 3) {
-            item.flavorIds[terco] = (pizza.pdvId !== undefined && pizza.pdvId !== null) ? pizza.pdvId : pizza.id;
+        var novas = pizzas.slice();
+        if (parte === null) {
+            if (novas.length >= saboresCarrinhoMax(item)) return false;
+            novas.push(pizza);
+        } else {
+            if (parte < 0 || parte >= novas.length) return false;
+            novas[parte] = pizza;
         }
-        fecharTrocarTerco();
-        saveCart();
-        renderCart();
-        try { showToast('🍕 Terço trocado para ' + pizza.nome + '!'); } catch (e) {}
-        return true;
+        var ok = aplicarSaboresCarrinho(index, novas,
+            parte === null ? '🍕 ' + pizza.nome + ' entrou na pizza!'
+                           : '🍕 Sabor trocado para ' + pizza.nome + '!');
+        // 1 -> 3 direto: depois do 2º sabor, já abre pro 3º.
+        if (ok && parte === null && alvo && novas.length < alvo) {
+            abrirEscolherSaborCarrinho(index, null, alvo);
+        }
+        return ok;
+    };
+    window.trocarTerco = function (index, parte, nome) {
+        return window.escolherSaborCarrinho(index, parte, 0, nome);
+    };
+    window.removerSaborCarrinho = function (index, parte) {
+        var item = AppState.cart[index];
+        var pizzas = saboresCarrinhoDoItem(item);
+        if (!pizzas || pizzas.length <= 1 || parte < 0 || parte >= pizzas.length) return false;
+        var tirada = pizzas[parte];
+        var novas = pizzas.filter(function (_, i) { return i !== parte; });
+        return aplicarSaboresCarrinho(index, novas,
+            '🍕 ' + tirada.nome + ' saiu — ficou ' + novas.length +
+            (novas.length === 1 ? ' sabor.' : ' sabores.'));
+    };
+    window.mudarQtdSaboresCarrinho = function (index, qtd) {
+        var item = AppState.cart[index];
+        var pizzas = saboresCarrinhoDoItem(item);
+        if (!pizzas) return false;
+        qtd = Math.max(1, Math.min(saboresCarrinhoMax(item), parseInt(qtd, 10) || 1));
+        if (qtd === pizzas.length) return true;
+        if (qtd < pizzas.length) {
+            return aplicarSaboresCarrinho(index, pizzas.slice(0, qtd),
+                '🍕 Ficou ' + qtd + (qtd === 1 ? ' sabor.' : ' sabores.'));
+        }
+        return abrirEscolherSaborCarrinho(index, null, qtd);
     };
     window._testeTercos = { html: tercosHtml, abrir: window.abrirTrocarTerco, trocar: window.trocarTerco };
+    window._testeSaboresCarrinho = {
+        html: tercosHtml, doItem: saboresCarrinhoDoItem,
+        preco: saboresCarrinhoPreco, aplicar: aplicarSaboresCarrinho,
+        mudarQtd: window.mudarQtdSaboresCarrinho,
+        remover: window.removerSaborCarrinho,
+        escolher: window.escolherSaborCarrinho
+    };
 
     function renderCart() {
         ncSyncGuarana();
@@ -13467,7 +13670,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         
         let precoFixoHtml = '';
         if (item.isPrecoFixo) {
-            precoFixoHtml = `<small style="color: var(--accent); display: block; margin-top: 4px;"><i class="fas fa-tag"></i> Preço fixo 3 sabores</small>`;
+            precoFixoHtml = `<small style="color: var(--accent); display: block; margin-top: 4px;"><i class="fas fa-tag"></i> Preço fixo da promoção ${Array.isArray(item.flavors) ? item.flavors.length : 3} sabores</small>`;
         }
         const promoForaNomes = promoTresItemCarrinhoInvalido(item);
         let promoForaHtml = '';
@@ -13495,7 +13698,6 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <div class="cart-item-details">
                 <div class="cart-item-title">${item.isMultiFlavors ? (item.isMontarPizza ? 'Pizza Personalizada' : 'Pizza Multi-Sabores') : (item.isPromo ? ((item.comboDetails && item.comboDetails.nome) || 'COMBO PROMOCIONAL') : item.nome)}</div>
                 ${flavorsHtml}
-                ${tercosHtml(item, index)}
                 ${promoHtml}
                 ${item.tamanho ? `<div class="cart-item-size"><i class="fas fa-ruler"></i> ${item.tamanho}</div>` : ''}
                 ${bordaHtml}
@@ -13510,6 +13712,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     <button class="remove-item" onclick="confirmRemoveItem(${index})" aria-label="Remover item"><i class="fas fa-trash"></i></button>
                 </div>
             </div>
+            ${tercosHtml(item, index)}
         `;
         
         return cartItem;
@@ -26963,7 +27166,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-18-trocar-terco-ajuste';
+ var SELO10_VERSAO_ATUAL='2026-12-18-sabores-carrinho';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
