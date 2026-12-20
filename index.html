@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-20-trocar-frango -->
+<!-- VERSAO: 2026-12-20-sem-download -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -72,6 +72,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 <meta name="apple-mobile-web-app-title" content="Perfect 2027">
 <meta name="theme-color" content="#FF6B35">
 <link rel="manifest" href="manifest.webmanifest">
+<script>/* Sem convite de baixar/instalar ao abrir (20/12): atalho continua no menu do Chrome */window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();});</script>
 <!-- /ICONE-ATALHO -->
     <!-- SEO-GOOGLE 2026-12-15: aparecer na busca por pizza no Recanto das Emas -->
     <meta name="description" content="Perfect Pizzaria — pizzaria delivery no Recanto das Emas, Brasília/DF. Peça pizza pelo cardápio digital: Pizza Grande 3 Sabores em promoção, delivery ou retirada. Av. Potiguar Q205 Conj. 3 Lote 8. WhatsApp (61) 99996-9637.">
@@ -10015,6 +10016,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var alvo = card.querySelector('[data-auto-alvo]');
             if (!tipo || !src || !alvo) return null;
             if (tipo === 'arquivo') {
+                // .mov que o aparelho nao toca (Android): nao carrega
+                // (evita pedido de download), fica capa + play.
+                if (/\.mov(\?|#|$)/i.test(src)) { var _t=document.createElement('video'); if (!_t.canPlayType('video/quicktime')) { var _sp=card.querySelector('[data-auto-play]'); if(_sp)_sp.style.display='flex'; return null; } }
                 var v = card.querySelector('video');
                 if (v) return v;
                 v = document.createElement('video');
@@ -10223,7 +10227,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             modal.setAttribute('aria-modal', 'true');
             modal.setAttribute('aria-label', x.titulo);
             modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
-            var midia = info.tipo === 'arquivo'
+            var _movSemSuporte = info.tipo === 'arquivo' && /\.mov(\?|#|$)/i.test(info.embed) && !document.createElement('video').canPlayType('video/quicktime');
+            var midia = _movSemSuporte
+                ? '<img src="' + comboEscSite(String(info.embed).replace(/\.mov(\?.*)?$/i, '.jpg')) + '" alt="" style="width:min(420px,100%);max-height:78vh;object-fit:cover;border-radius:14px;background:#000;">'
+                : info.tipo === 'arquivo'
                 ? '<video src="' + comboEscSite(info.embed) + '" controls autoplay playsinline webkit-playsinline preload="auto" style="width:min(420px,100%);max-height:78vh;border-radius:14px;background:#000;"></video>'
                 : '<iframe src="' + comboEscSite(info.embed) + '" title="' + comboEscSite(x.titulo) + '" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen style="width:min(420px,100%);height:min(78vh,720px);border:none;border-radius:14px;background:#000;"></iframe>';
             modal.innerHTML = '<div style="width:min(420px,100%);display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">'
@@ -27354,7 +27361,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-20-trocar-frango';
+ var SELO10_VERSAO_ATUAL='2026-12-20-sem-download';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
