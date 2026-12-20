@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-20-preco-nunca-volta -->
+<!-- PDV-VERSAO: 2026-12-20-pedidos-todos-celulares -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -9733,8 +9733,33 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 // servidor) e filtra aqui: só "novo" e "aguardando
                 // impressora" viram comanda. "impresso" (e qualquer outro)
                 // é ignorado — a comanda já existe.
-                if (pedido.status === 'impresso') { removerPendenteFirebase(pushId); return; }
-                if (pedido.status !== 'novo' && pedido.status !== 'aguardando impressora') return;
+                if (pedido.status !== 'novo' && pedido.status !== 'aguardando impressora' && pedido.status !== 'impresso') return;
+                // Pedido ja impresso em outro celular TEM que chegar
+                // neste tambem (20/12): se a comanda nao esta aqui nem
+                // na nuvem (e nao foi excluida/finalizada - sem lapide),
+                // cria a comanda aqui marcada impressa, sem reimprimir.
+                // So pedidos recentes (48h) p/ nao ressuscitar antigos.
+                if (pedido.status === 'impresso') {
+                    removerPendenteFirebase(pushId);
+                    var idadeMs = Date.now() - (Date.parse(pedido.data || '') || 0);
+                    if (!pedido.id || idadeMs < 0 || idadeMs > 48 * 3600 * 1000) return;
+                    if ((state.comandas || []).some(function(c){ return c.pedidoSelo10Id === pedido.id; })) return;
+                    if (pedidoSelo10JaExiste(pedido.id) || pedidoCanceladoLocal(pedido.id)) return;
+                    var dbImp = null; try { dbImp = firebaseAppPDV(); } catch (eImp) {}
+                    if (!dbImp) { delete pedidosFirebaseProcessados[pushId]; return; }
+                    var chaveImp = comandasSyncChave({ pedidoSelo10Id: pedido.id });
+                    var snapImp = await dbImp.ref(comandasSyncNo() + '/' + chaveImp).once('value');
+                    var regImp = snapImp.val();
+                    if (regImp) return; // comanda na nuvem (sync traz) ou lapide (finalizada)
+                    if ((state.comandas || []).some(function(c){ return c.pedidoSelo10Id === pedido.id; })) return;
+                    var comandaImp = criarComandaPedidoFirebase(pushId, pedido);
+                    if (comandaImp) {
+                        comandaImp.printed = true; comandaImp.origem = 'selo10';
+                        saveData(); updateComandaList();
+                        showToast('Pedido #' + String(comandaImp.numero).padStart(3, '0') + ' do Selo10 chegou neste celular.');
+                    } else { delete pedidosFirebaseProcessados[pushId]; }
+                    return;
+                }
                 if (!pedido.id) { console.warn('[Firebase] Pedido sem id, ignorado:', pushId); return; }
                 if (pedidoCanceladoLocal(pedido.id)) { atualizarStatusPedidoFirebase(pushId, 'cancelado', { canceladoEm: new Date().toISOString() }); removerPendenteFirebase(pushId); return; }
                 var comandaExistente = (state.comandas || []).find(function(c){ return c.pedidoSelo10Id === pedido.id; });
@@ -10630,6 +10655,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 // inteiro e filtra o status aqui no aparelho — funciona
                 // sem nenhuma mudança nas regras.
                 firebasePedidosRef.on('child_added', aoReceber, aoErro);
+                firebasePedidosRef.on('child_changed', aoReceber, aoErro);
                 db.ref('.info/connected').on('value', function(snap) {
                     atualizarBadgeFirebase(snap.val() ? 'conectado' : 'offline');
                 });
@@ -10688,7 +10714,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-20-preco-nunca-volta';
+        var PDV_VERSAO_ATUAL = '2026-12-20-pedidos-todos-celulares';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
