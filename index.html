@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-20-auditoria-calculos -->
+<!-- VERSAO: 2026-12-21-pedir-agora-um-toque -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -7788,6 +7788,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         .venda-hero-acoes{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
         .venda-btn-pedir{flex:1 1 200px;background:#25D366;color:#fff;border:none;border-radius:14px;padding:16px 20px;font-size:19px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(37,211,102,.45);touch-action:manipulation}
         .venda-btn-pedir:active{transform:scale(.98)}
+        .venda-btn-pedir.adicionada{background:#128C4B}
         .venda-btn-cardapio{background:rgba(255,255,255,.14);color:#fff;border:2px solid rgba(255,255,255,.65);border-radius:14px;padding:14px 18px;font-size:16px;font-weight:800;cursor:pointer;touch-action:manipulation}
         .venda-confianca{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
         .venda-confianca span{background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:7px 11px;font-size:13.5px;font-weight:700}
@@ -7852,7 +7853,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <p class="venda-hero-sub" id="vendaHeroSub">Escolha 3 sabores do cardápio que você quiser</p>
             <div class="venda-hero-preco" id="vendaHeroPreco">R$ 79,90</div>
             <div class="venda-hero-acoes">
-                <button type="button" class="venda-btn-pedir" id="vendaBtnPedir" onclick="vendaPedirAgora()">🍕 Pedir agora</button>
+                <button type="button" class="venda-btn-pedir" id="vendaBtnPedir" onclick="vendaPedirAgora(this)">🍕 Pedir agora</button>
                 <button type="button" class="venda-btn-cardapio" onclick="vendaVerCardapio()">Ver cardápio</button>
             </div>
             <div class="venda-confianca">
@@ -26962,8 +26963,20 @@ function closeLastOrdersModal() {
             return true;
         };
 
-        window.vendaPedirAgora = function () {
+        window.vendaPedirAgora = function (btn) {
+            // 21/12/2026 (pedido do Brendo): "Pedir agora" tem a
+            // mesma função do Pedir em 1 toque — Grande 3 Sabores
+            // já montada (sabores do PDV) cai direto no carrinho
+            // e o carrinho abre, sem tela de escolher sabor.
+            // Sem a promoção no ar (ou 1 toque desligado no PDV),
+            // volta ao comportamento antigo: abre a oferta do herói.
             var oferta = vendaOferta();
+            if (oferta.tipo === 'promo' &&
+                !(typeof CONFIG !== 'undefined' && CONFIG.umToqueAtivo === false) &&
+                typeof window.vendaUmToque === 'function' &&
+                vendaUmToqueSabores().length >= 3) {
+                return window.vendaUmToque(btn);
+            }
             if (oferta.tipo === 'promo' && typeof abrirPromocaoDoDia === 'function') abrirPromocaoDoDia();
             else if (typeof openPromoModal === 'function') openPromoModal();
             else vendaVerCardapio();
@@ -27361,7 +27374,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-20-auditoria-calculos';
+ var SELO10_VERSAO_ATUAL='2026-12-21-pedir-agora-um-toque';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
