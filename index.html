@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-21-detalhes-completos -->
+<!-- VERSAO: 2026-12-21-loja-fechada-encomenda -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -8860,6 +8860,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         diasFuncionamento: [5, 6, 0],
         precoTresSaboresGrande: 79.90,
         tema: 'normal', // tema festivo do site (PDV > Config > 🎨 Tema): normal | natal | ano-novo
+        lojaManual: 'auto', // PDV > Config > Loja: auto (horario) | aberta | fechada
         promoTresSaboresFora: [], // sabores fora da promocao 3 Sabores (PDV > Promoções)
         umToqueAtivo: true, // botão Pedir em 1 toque (PDV > Promoções)
         umToqueSabores: [{ nome: 'Calabresa' }, { nome: 'Da Vovó' }, { nome: 'Frango/Cream' }], // 3 sabores já montados (PDV > Promoções)
@@ -10318,6 +10319,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             if (dados.videosTopo !== undefined || dados.videosTopoQtd === 0) CONFIG.videosTopo = normalizarVideosSite(dados.videosTopoQtd === 0 ? [] : dados.videosTopo, false);
             if (dados.videosAtivo !== undefined || dados.videos !== undefined || dados.videosQtd !== undefined || dados.videosTopoAtivo !== undefined || dados.videosTopo !== undefined || dados.videosTopoQtd !== undefined) { try { renderVideosSite(); } catch (e) {} }
             if (dados.tema !== undefined) aplicarTemaSite(dados.tema);
+            if (dados.lojaManual !== undefined) { CONFIG.lojaManual = (dados.lojaManual === 'aberta' || dados.lojaManual === 'fechada') ? dados.lojaManual : 'auto'; try { checkOpeningHours(); } catch (e) {} try { atualizarPixBox(); } catch (e) {} }
             if (typeof dados.promocaoTexto === 'string' && dados.promocaoTexto.trim()) CONFIG.promocaoTexto = dados.promocaoTexto.trim();
             if (typeof dados.precoTresSaboresGrande === 'number' && !isNaN(dados.precoTresSaboresGrande) && dados.precoTresSaboresGrande > 0) {
                 CONFIG.precoTresSaboresGrande = dados.precoTresSaboresGrande;
@@ -11480,22 +11482,87 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         const openTime = CONFIG.horarioAbertura.hora * 60 + CONFIG.horarioAbertura.minuto;
         const closeTime = CONFIG.horarioFechamento.hora * 60 + CONFIG.horarioFechamento.minuto;
         
-        const isOpenDay = CONFIG.diasFuncionamento.includes(day);
-        const isOpenTime = currentTime >= openTime && currentTime < closeTime;
-        const isOpen = isOpenDay && isOpenTime;
+        const isOpen = lojaAbertaAgora();
         
         const indicator = document.getElementById('statusIndicator');
         const text = document.getElementById('statusText');
         
         indicator.className = `status-indicator ${isOpen ? 'open' : 'closed'}`;
         text.textContent = isOpen ? 'Aberto ' : 'Fechado';
+        var btnCheckout = document.querySelector('.btn-checkout');
+        if (btnCheckout) btnCheckout.innerHTML = isOpen
+            ? '<i class="fab fa-whatsapp"></i> Finalizar Pedido'
+            : '<i class="fab fa-whatsapp"></i> Encomendar pelo WhatsApp (loja fechada)';
         
-        if (isOpen && (closeTime - currentTime) < 30) {
+        if (isOpen && CONFIG.lojaManual !== 'aberta' && (closeTime - currentTime) < 30) {
             showToast('⚠️ Estamos próximos do horário de fechamento!', 'error');
         }
         
         return isOpen;
     }
+
+    // ==========================================
+    // LOJA FECHADA = ENCOMENDA PELO WHATSAPP
+    // Cliente pode navegar e montar o carrinho com a loja fechada,
+    // mas nao finaliza nem paga como se estivesse aberta (caso
+    // 21/12: cliente pediu e pagou com a loja fechada). Tentar
+    // finalizar/pagar encaminha pro WhatsApp da pizzaria como
+    // ENCOMENDA, explicando o fechamento; carrinho fica guardado.
+    // ==========================================
+    function lojaAbertaAgora() {
+        if (CONFIG.lojaManual === 'aberta') return true;
+        if (CONFIG.lojaManual === 'fechada') return false;
+        var now = new Date();
+        var atual = now.getHours() * 60 + now.getMinutes();
+        var abre = CONFIG.horarioAbertura.hora * 60 + CONFIG.horarioAbertura.minuto;
+        var fecha = CONFIG.horarioFechamento.hora * 60 + CONFIG.horarioFechamento.minuto;
+        return CONFIG.diasFuncionamento.includes(now.getDay()) && atual >= abre && atual < fecha;
+    }
+    window.lojaAbertaAgora = lojaAbertaAgora;
+
+    function mensagemEncomendaLojaFechada() {
+        var linhas = [];
+        var total = 0;
+        (AppState.cart || []).forEach(function (item) {
+            var qtd = item.qty || 1;
+            total += (item.preco || 0) * qtd;
+            var nome = item.nome || 'Item';
+            if (item.tamanho && nome.indexOf(item.tamanho) === -1) nome += ' (' + item.tamanho + ')';
+            var extra = [];
+            if (item.borda && item.borda !== 'Sem Borda Recheada' && item.borda !== 'Sem Borda') extra.push(item.borda);
+            if (item.obs) extra.push(item.obs);
+            linhas.push('• ' + qtd + 'x ' + nome + (extra.length ? ' — ' + extra.join(', ') : ''));
+        });
+        var nomeCliente = '';
+        try {
+            var campo = document.getElementById('nomeCliente');
+            nomeCliente = (campo && campo.value.trim()) || localStorage.getItem('pizzaria_nome_cliente') || '';
+        } catch (e) {}
+        var msg = 'Olá! Vi no site que a Perfect Pizzaria está fechada agora. '
+            + 'Quero deixar uma ENCOMENDA para quando abrir, por favor. 🍕\n'
+            + 'Ainda não fiz pagamento — podem me explicar como funciona e confirmar o dia e o horário?\n'
+            + 'Horário de funcionamento: ' + (CONFIG.horarioFuncionamento || '') + '\n';
+        if (nomeCliente) msg += 'Meu nome: ' + nomeCliente + '\n';
+        if (linhas.length) {
+            msg += '\nItens que escolhi:\n' + linhas.join('\n') + '\n'
+                + 'Total dos itens: ' + Utils.formatCurrency(total) + ' (taxa de entrega a confirmar)\n';
+        }
+        msg += '\nObrigado!';
+        return msg;
+    }
+
+    function bloquearPedidoLojaFechada() {
+        if (lojaAbertaAgora()) return false;
+        showToast('🌙 Estamos fechados agora — te levando pro WhatsApp pra deixar sua encomenda, sem pagar ainda.', 'error');
+        var numero = String(CONFIG.whatsappNumero || '').replace(/[^0-9]/g, '');
+        if (numero && numero.indexOf('55') !== 0) numero = '55' + numero;
+        var url = 'https://wa.me/' + numero + '?text=' + encodeURIComponent(mensagemEncomendaLojaFechada());
+        var abriu = false;
+        try { abriu = (typeof abrirWhatsApp === 'function') ? abrirWhatsApp(url) : !!window.open(url, '_blank'); } catch (e) {}
+        if (!abriu) window.location.href = url;
+        return true;
+    }
+    window.bloquearPedidoLojaFechada = bloquearPedidoLojaFechada;
 
     // ==========================================
     // ESTATÍSTICAS DE VISITAS (para o PDV > Config > Visitas)
@@ -14039,6 +14106,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     // PAGAMENTO
     // ==========================================
     function selectPayment(method, silencioso) {
+        if (!silencioso && bloquearPedidoLojaFechada()) return;
         // Tocar de novo na forma já escolhida não apaga o valor pago
         // que o cliente já digitou (antes, o campo era zerado sem aviso).
         var mudou = AppState.selectedPayment !== method;
@@ -14101,6 +14169,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     function atualizarPixBox() {
         var box = document.getElementById('pixBox');
         if (!box) return;
+        if (!lojaAbertaAgora()) { box.style.display = 'none'; return; }
         if (AppState.selectedPayment !== 'pix') { box.style.display = 'none'; return; }
         var total = totalComTaxa();
         var chave = (typeof CONFIG !== 'undefined' && CONFIG.chavePix) ? CONFIG.chavePix : 'carla_33kk@hotmail.com';
@@ -14140,12 +14209,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     // Copia o mesmo payload do QR (copia e cola), com o total vigente
     // no momento do clique: o valor já vai preenchido no banco.
     function copiarCodigoPix() {
+        if (bloquearPedidoLojaFechada()) return;
         if (typeof window.agdPixPayload !== 'function') { showToast('Código Pix indisponível. Use o QR Code acima.', 'error'); return; }
         copiarTextoPix(window.agdPixPayload(totalComTaxa()), 'Código Pix copiado! Cole no seu banco, o valor já vai preenchido.');
     }
     window.copiarCodigoPix = copiarCodigoPix;
 
     function copiarChavePix() {
+        if (bloquearPedidoLojaFechada()) return;
         var chave = (typeof CONFIG !== 'undefined' && CONFIG.chavePix) ? CONFIG.chavePix : 'carla_33kk@hotmail.com';
         copiarTextoPix(chave, 'Chave Pix copiada!');
     }
@@ -14503,9 +14574,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         try { registrarEtapaEstatistica('tentaramPedir'); } catch (e) {}
         try { atualizarEtapaPresenca('finalizando'); } catch (e) {}
         
-        if (!checkOpeningHours()) {
-            showToast('⚠️ Estamos fechados no momento. Você pode enviar o pedido para quando abrirmos!', 'error');
-        }
+        if (bloquearPedidoLojaFechada()) return;
         
         const resumoDiv = document.getElementById('pedidoResumo');
         let html = '';
@@ -14709,6 +14778,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
 
     async function enviarPedidoWhatsApp() {
+        if (bloquearPedidoLojaFechada()) return;
         if (AppState.cart.length === 0) return;
         if (!promoTresValidarCarrinho()) return;
         
@@ -26576,6 +26646,7 @@ function closeLastOrdersModal() {
         // Abre a finalização existente (nome, endereço, pagamento);
         // dados salvos já entram preenchidos nela.
         setTimeout(function () {
+            if (window.lojaAbertaAgora && !window.lojaAbertaAgora()) { try { mostrarConfirmacao(); } catch (e) {} return; }
             try { mostrarConfirmacao(); } catch (e) { try { abrirCarrinhoSeguro(); } catch (e2) {} }
             if (nomeFalado) {
                 var campoNome = document.getElementById('nomeCliente');
@@ -27643,7 +27714,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-21-detalhes-completos';
+ var SELO10_VERSAO_ATUAL='2026-12-21-loja-fechada-encomenda';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
