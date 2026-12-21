@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-21-instalar-topo -->
+<!-- VERSAO: 2026-12-21-voz-bebida -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -24041,8 +24041,12 @@ function closeLastOrdersModal() {
         });
 
         if (!resultado.bebidas.length && !resultado.pendenteBebida &&
-            /\b(refrigerante|refri)\b/.test(texto) && !saboresAchados.length) {
-            resultado.erros.push('Qual refrigerante você quer? Pode falar: coca, guaraná, fanta ou sprite, e o tamanho. Por exemplo: guaraná de dois litros.');
+            /\b(bebidas?|refrigerante|refri)\b/.test(texto) && !saboresAchados.length) {
+            var bebidasAtivas = bebidasTodas.filter(vozItemAtivo);
+            if (bebidasAtivas.length) {
+                resultado.pendenteBebida = { marca: '', generica: true, opcoes: bebidasAtivas, qty: 1 };
+                resultado.entendeu = true;
+            }
         }
 
         return resultado;
@@ -24925,7 +24929,7 @@ function closeLastOrdersModal() {
         var rotuloTam = { '2l': '🧴 2 litros', '1,5l': '🧴 1 litro e meio', '600ml': '🥤 600 ml', 'lata': '🥫 Lata' };
         document.getElementById('vozOpcoes').innerHTML = vozOpcoesHtml(pend.opcoes.map(function (item, i) {
             return {
-                rotulo: (rotuloTam[vozTamanhoBebida(item)] || item.nome) + ' — ' + vozDinheiro(item.preco),
+                rotulo: '🥤 ' + (pend.generica ? item.nome : (rotuloTam[vozTamanhoBebida(item)] || item.nome)) + ' — ' + vozDinheiro(item.preco),
                 onclick: 'vozEscolherBebida(' + i + ')'
             };
         }));
@@ -24933,7 +24937,7 @@ function closeLastOrdersModal() {
         var tamanhosFalados = pend.opcoes.map(function (item) {
             return { '2l': 'dois litros', '1,5l': 'um litro e meio', '600ml': 'seiscentos ml', 'lata': 'lata' }[vozTamanhoBebida(item)] || item.nome;
         }).join(', ');
-        vozFalar('Qual tamanho? Pode falar: ' + tamanhosFalados + '.', true);
+        vozFalar(pend.generica ? 'Qual bebida você quer? Toque em uma opção ou fale o nome dela.' : 'Qual tamanho? Pode falar: ' + tamanhosFalados + '.', true);
     }
     window.vozEscolherBebida = function (i) {
         if (!voz.pendenteBebida) return;
@@ -26178,8 +26182,17 @@ function closeLastOrdersModal() {
             else if (/lata|latinha|nata|lada/.test(texto)) tam = 'lata';
             var idx = -1;
             voz.pendenteBebida.opcoes.forEach(function (item, i) {
-                if (vozTamanhoBebida(item) === tam) idx = i;
+                if (texto.indexOf(vozNorm(item.nome)) >= 0) idx = i;
+                else if (idx < 0 && vozTamanhoBebida(item) === tam && (!voz.pendenteBebida.generica || texto.indexOf(vozMarcaBebida(item)) >= 0)) idx = i;
             });
+            if (idx < 0 && voz.pendenteBebida.generica) {
+                var marcaFalada = voz.pendenteBebida.opcoes.filter(function (item) { return texto.indexOf(vozMarcaBebida(item)) >= 0; });
+                if (marcaFalada.length === 1) idx = voz.pendenteBebida.opcoes.indexOf(marcaFalada[0]);
+                else if (marcaFalada.length > 1) {
+                    voz.pendenteBebida = { marca: vozMarcaBebida(marcaFalada[0]), opcoes: marcaFalada, qty: voz.pendenteBebida.qty };
+                    vozEtapaBebidaTamanho(); return;
+                }
+            }
             if (idx >= 0) { vozEscolherBebida(idx); return; }
             vozEtapaBebidaTamanho();
             return;
@@ -27464,7 +27477,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-21-instalar-topo';
+ var SELO10_VERSAO_ATUAL='2026-12-21-voz-bebida';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
