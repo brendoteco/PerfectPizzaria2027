@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-21-microfone-profissional -->
+<!-- VERSAO: 2026-12-21-detalhes-completos -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -12350,7 +12350,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
                 <div class="menu-item-header">
                     <h3 class="menu-item-title">${item.nome}</h3>
                 </div>
-                <p class="menu-item-description">${String(item.descricao || '')}</p>
+                <p class="menu-item-description" ${isPizza ? `onclick="quickView(${item.id})" title="Ver o que vem nela" style="cursor:pointer"` : ''}>${String(item.descricao || '')}</p>
                 ${isPizza ? createPizzaActions(item) : createSimpleActions(item)}
             </div>
         `;
@@ -12427,11 +12427,117 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         });
     }
 
+    // Ver Detalhes: tela propria com os ingredientes COMPLETOS.
+    // Antes era um toast verde com a descricao cortada em 100 letras
+    // ("...c...") e o cliente nao via o que vem na pizza (21/12).
+    function detalhesPizzaGarantir() {
+        if (document.getElementById('detalhesPizzaOverlay')) return;
+        const estilo = document.createElement('style');
+        estilo.id = 'detalhesPizzaEstilo';
+        estilo.textContent = [
+            '#detalhesPizzaOverlay{position:fixed;inset:0;z-index:6500;background:rgba(0,0,0,.72);display:none;align-items:flex-end;justify-content:center}',
+            '#detalhesPizzaOverlay.active{display:flex}',
+            '#detalhesPizzaCaixa{background:var(--surface,#1c1c22);color:var(--text,#fff);width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;border-radius:22px 22px 0 0;box-shadow:0 -12px 50px rgba(0,0,0,.6);-webkit-overflow-scrolling:touch}',
+            '@media(min-width:640px){#detalhesPizzaOverlay{align-items:center;padding:20px}#detalhesPizzaCaixa{border-radius:22px}}',
+            '#detalhesPizzaFoto{width:100%;height:220px;object-fit:cover;display:block;background:#111}',
+            '#detalhesPizzaCorpo{padding:18px 20px calc(20px + env(safe-area-inset-bottom,0px))}',
+            '#detalhesPizzaNome{font-size:24px;font-weight:800;line-height:1.25;margin:0 44px 4px 0}',
+            '#detalhesPizzaTituloIng{font-size:15px;font-weight:800;margin:14px 0 6px;color:#ffb347}',
+            '#detalhesPizzaIngredientes{font-size:17px;line-height:1.65;margin:0;white-space:pre-wrap;overflow-wrap:break-word}',
+            '#detalhesPizzaPrecos{display:flex;gap:10px;margin:16px 0 4px;flex-wrap:wrap}',
+            '.detalhes-pizza-preco{flex:1;min-width:140px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 14px;font-size:15px}',
+            '.detalhes-pizza-preco b{display:block;font-size:19px;margin-top:2px}',
+            '#detalhesPizzaFechar{position:absolute;top:12px;right:12px;width:44px;height:44px;border:none;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:20px;cursor:pointer;z-index:2}',
+            '#detalhesPizzaAdicionar{width:100%;margin-top:16px;padding:16px;border:none;border-radius:16px;background:linear-gradient(135deg,#27ae60,#1e8449);color:#fff;font-size:17px;font-weight:800;cursor:pointer;touch-action:manipulation}',
+            '#detalhesPizzaEscolher{width:100%;margin-top:10px;padding:14px;border:1px solid rgba(255,255,255,.25);border-radius:16px;background:transparent;color:inherit;font-size:16px;font-weight:700;cursor:pointer;touch-action:manipulation}'
+        ].join('\n');
+        document.head.appendChild(estilo);
+        const overlay = document.createElement('div');
+        overlay.id = 'detalhesPizzaOverlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.innerHTML =
+            '<div id="detalhesPizzaCaixa" style="position:relative">' +
+              '<button type="button" id="detalhesPizzaFechar" aria-label="Fechar detalhes">✕</button>' +
+              '<img id="detalhesPizzaFoto" alt="">' +
+              '<div id="detalhesPizzaCorpo">' +
+                '<h2 id="detalhesPizzaNome"></h2>' +
+                '<p id="detalhesPizzaTituloIng">🍕 O que vem nela</p>' +
+                '<p id="detalhesPizzaIngredientes"></p>' +
+                '<div id="detalhesPizzaPrecos"></div>' +
+                '<button type="button" id="detalhesPizzaAdicionar"></button>' +
+                '<button type="button" id="detalhesPizzaEscolher">Escolher tamanho e borda</button>' +
+              '</div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+        overlay.addEventListener('click', function (ev) {
+            if (ev.target === overlay) fecharDetalhesPizza();
+        });
+        document.getElementById('detalhesPizzaFechar').addEventListener('click', fecharDetalhesPizza);
+        document.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape' && overlay.classList.contains('active')) fecharDetalhesPizza();
+        });
+    }
+
+    function fecharDetalhesPizza() {
+        const overlay = document.getElementById('detalhesPizzaOverlay');
+        if (overlay) overlay.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+    window.fecharDetalhesPizza = fecharDetalhesPizza;
+
     function quickView(itemId) {
         const item = CARDAPIO.find(i => i.id === itemId);
         if (!item) return;
-        
-        showToast(`${item.nome}: ${String(item.descricao || '').substring(0, 100)}...`);
+        detalhesPizzaGarantir();
+        const overlay = document.getElementById('detalhesPizzaOverlay');
+        const foto = document.getElementById('detalhesPizzaFoto');
+        if (typeof fotoItemDefinir === 'function') fotoItemDefinir(foto, item.imagem);
+        else foto.src = item.imagem || '';
+        if (typeof fotoPosicaoAplicar === 'function') fotoPosicaoAplicar(foto, item);
+        foto.alt = item.nome || '';
+        foto.style.display = item.imagem ? 'block' : 'none';
+        document.getElementById('detalhesPizzaNome').textContent = item.nome || '';
+        // Ingredientes completos, sem substring e sem corte de linhas.
+        const descricao = String(item.descricao || '').trim();
+        document.getElementById('detalhesPizzaIngredientes').textContent =
+            descricao || 'Descrição não cadastrada para esta pizza.';
+        const precos = document.getElementById('detalhesPizzaPrecos');
+        precos.innerHTML = '';
+        const precoHtml = function (v) {
+            return (typeof htmlPrecoCardapio === 'function')
+                ? htmlPrecoCardapio(v, 'pizza')
+                : 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+        };
+        if (item.preco !== undefined && item.preco !== null) {
+            const d = document.createElement('div');
+            d.className = 'detalhes-pizza-preco';
+            d.innerHTML = '🍕 Média (6 fatias)<b>' + precoHtml(item.preco) + '</b>';
+            precos.appendChild(d);
+        }
+        if (item.precoGrande !== undefined && item.precoGrande !== null) {
+            const d = document.createElement('div');
+            d.className = 'detalhes-pizza-preco';
+            d.innerHTML = '🍕 Grande (8 fatias)<b>' + precoHtml(item.precoGrande) + '</b>';
+            precos.appendChild(d);
+        }
+        const btnAdicionar = document.getElementById('detalhesPizzaAdicionar');
+        btnAdicionar.innerHTML = '⚡ Adicionar Grande • ' + precoHtml(item.precoGrande);
+        btnAdicionar.style.display = (typeof adicionarRapidoGrande === 'function' && item.precoGrande != null) ? '' : 'none';
+        btnAdicionar.onclick = function () {
+            fecharDetalhesPizza();
+            adicionarRapidoGrande(item.id, btnAdicionar);
+        };
+        const btnEscolher = document.getElementById('detalhesPizzaEscolher');
+        btnEscolher.style.display = (typeof openModalWithSize === 'function') ? '' : 'none';
+        btnEscolher.onclick = function () {
+            fecharDetalhesPizza();
+            openModalWithSize(item.id, 'grande', 'inteira');
+        };
+        overlay.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        const caixa = document.getElementById('detalhesPizzaCaixa');
+        if (caixa) caixa.scrollTop = 0;
     }
 
     // ==========================================
@@ -27537,7 +27643,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-21-microfone-profissional';
+ var SELO10_VERSAO_ATUAL='2026-12-21-detalhes-completos';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
@@ -27637,6 +27743,8 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
           fechar: function () { if (!chamar('fecharTrocarTerco')) { var m = el('tercoModal'); if (m) m.remove(); } } },
         { chave: 'video', aberta: function () { return !!el('videoModalSite'); },
           fechar: function () { if (!chamar('fecharVideoSite')) { var m = el('videoModalSite'); if (m) m.remove(); } } },
+        { chave: 'detalhes', aberta: function () { return tem('detalhesPizzaOverlay', 'active'); },
+          fechar: function () { if (!chamar('fecharDetalhesPizza')) tirar('detalhesPizzaOverlay', 'active'); } },
         { chave: 'confirmacao', aberta: function () { return tem('confirmGenericoOverlay', 'active'); },
           fechar: function () {
               var nao = el('confirmGenericoNao');
@@ -27713,7 +27821,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
          'adicionaisModal','promoModalOverlay','fidelityModal','lastOrdersModal','selfiePromoModal',
          'cronoModalOverlay','pzModalOverlay','premioEscolhaModal','modalParabensDesconto',
          'nc-modal-overlay','confirmacaoOverlay','conviteModal','upsellBordaOverlay','vozOverlay',
-         'confirmGenericoOverlay'].forEach(function (id) { ids[id] = true; });
+         'confirmGenericoOverlay','detalhesPizzaOverlay'].forEach(function (id) { ids[id] = true; });
         var observador = new MutationObserver(function (mutacoes) {
             for (var i = 0; i < mutacoes.length; i++) {
                 var m = mutacoes[i];
