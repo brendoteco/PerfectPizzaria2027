@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-21-fechada-agendamento -->
+<!-- PDV-VERSAO: 2026-12-21-horario-ocupado -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -5926,14 +5926,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
                 <div class="settings-section">
                     <div class="settings-title">📅 Agendamento e evento — horários marcados</div>
-                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Quando um cliente agenda, o próximo cliente vê o horário marcado no site (só o horário — nunca nome, telefone ou pedido de outro cliente). Agendamento normal pode entrar no mesmo horário mesmo assim. Evento é diferente: com o bloqueio ligado, outro cliente não consegue marcar evento no mesmo dia e horário. Cancelar ou excluir na Agenda libera o horário. Salve em <strong>Salvar Promoções</strong>: sincroniza com o outro celular e o site atualiza ao vivo em segundos.</p>
-                    <div class="input-group">
-                        <label>Mostrar horário já agendado no site</label>
-                        <select class="input-field" id="cfgMostrarHorarioAgendado">
-                            <option value="sim">Sim — mostra ⏰ já agendado</option>
-                            <option value="nao">Não — esconde a marca</option>
-                        </select>
-                    </div>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Quando um cliente agenda, o horário fica <strong>🔒 ocupado</strong> no site (só o horário — nunca nome, telefone ou pedido de outro cliente) e o próximo cliente não consegue escolher o mesmo horário: ele escolhe outro. Evento: com o bloqueio ligado, outro cliente também não marca evento no mesmo dia e horário. Cancelar ou excluir na Agenda libera o horário. Salve em <strong>Salvar Promoções</strong>: sincroniza com o outro celular e o site atualiza ao vivo em segundos.</p>
                     <div class="input-group">
                         <label>Bloquear evento em horário já marcado</label>
                         <select class="input-field" id="cfgBloquearEventoHorario">
@@ -10746,7 +10739,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-21-fechada-agendamento';
+        var PDV_VERSAO_ATUAL = '2026-12-21-horario-ocupado';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -18314,7 +18307,6 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             set('cfgSelo10CupomDesconto', String(Math.round(c.cupomDesconto * 100)));
             set('cfgConviteAtivo', c.conviteAtivo === false ? 'nao' : 'sim');
             set('cfgVozAtivo', c.vozAtivo === false ? 'nao' : 'sim');
-            set('cfgMostrarHorarioAgendado', c.mostrarHorarioAgendado === false ? 'nao' : 'sim');
             set('cfgBloquearEventoHorario', c.bloquearEventoHorario === false ? 'nao' : 'sim');
             set('cfgVozTexto', c.vozTexto || 'Peça falando! Toque no microfone e diga seu pedido');
             botoesFlutuantesRascunhoPDV = normalizarBotoesFlutuantesPDV(c.botoesFlutuantes);
@@ -18403,7 +18395,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (isNaN(convPct) || convPct < 1 || convPct > 90) { showToast('Desconto do convite inválido — use de 1% a 90%', 'error'); return; }
             c.conviteAtivo = val('cfgConviteAtivo') === 'sim';
             c.vozAtivo = val('cfgVozAtivo') === 'sim';
-            c.mostrarHorarioAgendado = val('cfgMostrarHorarioAgendado') === 'sim';
+            c.mostrarHorarioAgendado = true; // horário ocupado sempre aparece e bloqueia no site
             c.bloquearEventoHorario = val('cfgBloquearEventoHorario') === 'sim';
             var vozTexto = val('cfgVozTexto').trim();
             if (vozTexto.length < 2 || vozTexto.length > 120) { showToast('Texto do botão de microfone inválido — use de 2 a 120 caracteres', 'error'); return; }
