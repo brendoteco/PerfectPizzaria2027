@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-20-pedidos-todos-celulares -->
+<!-- PDV-VERSAO: 2026-12-20-diaria-motoboy -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -5030,6 +5030,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <span id="relRepasse">R$ 0,00</span>
                     </div>
                     <div class="finance-summary-row" style="font-size:11px;color:var(--text-muted);">
+                        <span>&nbsp;&nbsp;Diária do motoboy:</span>
+                        <span id="relDiariaMotoboy">R$ 0,00</span>
+                    </div>
+                    <div class="finance-summary-row" style="font-size:11px;color:var(--text-muted);">
                         <span>&nbsp;&nbsp;Despesas Extras (Financeiro):</span>
                         <span id="relExtras">R$ 0,00</span>
                     </div>
@@ -5128,6 +5132,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <label>% da taxa de entrega repassada ao motoboy</label>
                         <input type="number" class="input-field" id="cfRepasseMotoboy" placeholder="100" min="0" max="100" step="1" value="100" onchange="salvarCustosFixos()">
                         <p style="color:var(--text-muted);font-size:11px;margin-top:4px;">100 = a taxa inteira vai para o motoboy e não conta como lucro da loja.</p>
+                    </div>
+                    <div class="input-group">
+                        <label>Diária do motoboy por dia aberto (R$)</label>
+                        <input type="number" class="input-field" id="cfDiariaMotoboy" placeholder="50" min="0" step="0.01" value="50" onchange="salvarCustosFixos()">
+                        <p style="color:var(--text-muted);font-size:11px;margin-top:4px;">Descontada no lucro por cada dia de abertura do período, fora as taxas de entrega. Ex.: R$ 50 × 3 dias (sex/sáb/dom) = R$ 150.</p>
                     </div>
 
                     <div id="cfLista">
@@ -10216,7 +10225,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var config = pdvSyncClone(state.config || {});
             delete config.senha; // senha nunca sai do aparelho
             var custos = {};
-            try { custos = { fixos: custosState.fixos, diasAbertos: custosState.diasAbertos, diasSemanaAbertos: custosState.diasSemanaAbertos, repasseMotoboyPct: custosState.repasseMotoboyPct, ingredientes: custosState.ingredientes, fichas: custosState.fichas }; } catch (e) {}
+            try { custos = { fixos: custosState.fixos, diasAbertos: custosState.diasAbertos, diasSemanaAbertos: custosState.diasSemanaAbertos, repasseMotoboyPct: custosState.repasseMotoboyPct, diariaMotoboy: custosState.diariaMotoboy, ingredientes: custosState.ingredientes, fichas: custosState.fichas }; } catch (e) {}
             return {
                 geral: config,
                 cardapio: pdvSyncClone(state.CARDAPIO || []),
@@ -10326,6 +10335,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     if (dados.diasAbertos) custosState.diasAbertos = dados.diasAbertos;
                     if (Array.isArray(dados.diasSemanaAbertos) && dados.diasSemanaAbertos.length) custosState.diasSemanaAbertos = dados.diasSemanaAbertos;
                     if (typeof dados.repasseMotoboyPct === 'number') custosState.repasseMotoboyPct = dados.repasseMotoboyPct;
+                    if (typeof dados.diariaMotoboy === 'number') custosState.diariaMotoboy = dados.diariaMotoboy;
                     if (dados.ingredientes) custosState.ingredientes = pdvSyncClone(dados.ingredientes);
                     if (dados.fichas) custosState.fichas = pdvSyncClone(dados.fichas);
                     try { salvarCustosState(); } catch (e) {}
@@ -10714,7 +10724,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-20-pedidos-todos-celulares';
+        var PDV_VERSAO_ATUAL = '2026-12-20-diaria-motoboy';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -19630,6 +19640,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (elExtras) elExtras.textContent = formatMoney(r.despesasExtrasTotal);
             const elRepasse = document.getElementById('relRepasse');
             if (elRepasse) elRepasse.textContent = formatMoney(r.repasseMotoboy || 0);
+            const elDiariaRel = document.getElementById('relDiariaMotoboy');
+            if (elDiariaRel) elDiariaRel.textContent = formatMoney(r.diariaMotoboyPeriodo || 0) + (r.diasMotoboy ? ' (' + r.diasMotoboy + ' dia' + (r.diasMotoboy > 1 ? 's' : '') + ')' : '');
         }
 
         async function printReportOnly(foto) {
@@ -19695,7 +19707,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             r += `Faturamento: ${formatMoney(resUnif.receita)}\n`;
             r += `Custo Fixo: ${formatMoney(resUnif.custoFixoPeriodo)}\n`;
             r += `CMV: ${formatMoney(resUnif.cmvPeriodo)}\n`;
-            r += `Repasse Motoboy: ${formatMoney(resUnif.repasseMotoboy || 0)}\n`;
+            r += `Repasse Motoboy (taxas): ${formatMoney(resUnif.repasseMotoboy || 0)}\n`;
+            r += `Diaria Motoboy (${resUnif.diasMotoboy || 0} dia(s) x ${formatMoney(resUnif.diariaMotoboyValor || 0)}): ${formatMoney(resUnif.diariaMotoboyPeriodo || 0)}\n`;
             r += `Despesas Extras: ${formatMoney(resUnif.despesasExtrasTotal)}\n`;
             r += `Gastos Totais: ${formatMoney(resUnif.custoTotal)}\n`;
             r += `Lucro: ${formatMoney(resUnif.lucro)}\n`;
@@ -19774,7 +19787,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             msg += `Faturamento: ${formatMoney(resUnif.receita)}\n`;
             msg += `Custo Fixo: ${formatMoney(resUnif.custoFixoPeriodo)}\n`;
             msg += `CMV (ingredientes): ${formatMoney(resUnif.cmvPeriodo)}\n`;
-            msg += `Repasse ao motoboy: ${formatMoney(resUnif.repasseMotoboy || 0)}\n`;
+            msg += `Repasse ao motoboy (taxas): ${formatMoney(resUnif.repasseMotoboy || 0)}\n`;
+            msg += `Diária do motoboy (${resUnif.diasMotoboy || 0} dia(s) × ${formatMoney(resUnif.diariaMotoboyValor || 0)}): ${formatMoney(resUnif.diariaMotoboyPeriodo || 0)}\n`;
             msg += `Despesas Extras: ${formatMoney(resUnif.despesasExtrasTotal)}\n`;
             msg += `Gastos Totais: ${formatMoney(resUnif.custoTotal)}\n`;
             msg += `*Lucro: ${formatMoney(resUnif.lucro)}*\n\n`;
@@ -21588,6 +21602,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             diasAbertos: 12,
             diasSemanaAbertos: [5, 6, 0], // sex, sab, dom
             repasseMotoboyPct: 100, // % da taxa de entrega que vai para o motoboy
+            diariaMotoboy: 50, // R$/dia aberto, fora as taxas (Brendo 20/12)
             // ---- Catálogo de Ingredientes (insumos cadastrados) ----
             // unidade 'g'/'ml' usada para casar com as quantidades das fichas técnicas (ex: 120g de molho)
             ingredientes: [
@@ -21767,6 +21782,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     if (saved.diasAbertos) custosState.diasAbertos = saved.diasAbertos;
                     if (Array.isArray(saved.diasSemanaAbertos) && saved.diasSemanaAbertos.length) custosState.diasSemanaAbertos = saved.diasSemanaAbertos;
                     if (typeof saved.repasseMotoboyPct === 'number') custosState.repasseMotoboyPct = saved.repasseMotoboyPct;
+                    if (typeof saved.diariaMotoboy === 'number') custosState.diariaMotoboy = saved.diariaMotoboy;
                     if (saved.ingredientes) custosState.ingredientes = saved.ingredientes;
                     if (saved.fichas) custosState.fichas = saved.fichas;
                     // Migração: Mineiro de Botas -> Morango com Doce de Leite
@@ -21790,6 +21806,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     diasAbertos: custosState.diasAbertos,
                     diasSemanaAbertos: custosState.diasSemanaAbertos,
                     repasseMotoboyPct: custosState.repasseMotoboyPct,
+                    diariaMotoboy: custosState.diariaMotoboy,
                     ingredientes: custosState.ingredientes,
                     fichas: custosState.fichas
                 }));
@@ -21897,16 +21914,26 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             const repassePct = (typeof custosState.repasseMotoboyPct === 'number')
                 ? Math.min(100, Math.max(0, custosState.repasseMotoboyPct)) : 100;
             const repasseMotoboy = taxasEntrega * repassePct / 100;
+            // Diaria do motoboy: valor/dia aberto x dias de abertura
+            // do periodo (mesma contagem do custo fixo, incl. dia
+            // excepcional com venda), fora as taxas. No periodo novo
+            // apos fechar caixa no mesmo dia (semCustoFixo) nao cobra
+            // de novo: a diaria daquele dia ja entrou no fechamento.
+            const diariaMotoboyValor = (typeof custosState.diariaMotoboy === 'number' && custosState.diariaMotoboy >= 0)
+                ? custosState.diariaMotoboy : 50;
+            const diasMotoboy = opcoes.semCustoFixo ? 0 : diasCustoFixo;
+            const diariaMotoboyPeriodo = diariaMotoboyValor * diasMotoboy;
+            const custoMotoboyTotal = repasseMotoboy + diariaMotoboyPeriodo;
 
             const despesasExtrasTotal = (typeof opcoes.despesasExtrasTotal === 'number')
                 ? opcoes.despesasExtrasTotal
                 : despesasExtrasPeriodoPDV(opcoes.inicio, opcoes.fim);
 
-            const custoTotal = custoFixoPeriodo + cmvPeriodo + repasseMotoboy + despesasExtrasTotal;
+            const custoTotal = custoFixoPeriodo + cmvPeriodo + custoMotoboyTotal + despesasExtrasTotal;
             const lucro = receita - custoTotal;
             const margemPct = receita > 0 ? (lucro / receita * 100) : 0;
 
-            return { receita, custoFixoPeriodo, custoFixoDia, diasCustoFixo, cmvPeriodo, taxasEntrega, repasseMotoboy, repassePct, despesasExtrasTotal, custoTotal, lucro, margemPct };
+            return { receita, custoFixoPeriodo, custoFixoDia, diasCustoFixo, cmvPeriodo, taxasEntrega, repasseMotoboy, repassePct, diariaMotoboyValor, diasMotoboy, diariaMotoboyPeriodo, custoMotoboyTotal, despesasExtrasTotal, custoTotal, lucro, margemPct };
         }
 
         // Migração única: antes o Financeiro (Configurações > Financeiro) guardava
@@ -21954,6 +21981,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             document.querySelectorAll('.cf-dia-semana').forEach(function(cb) { cb.checked = diasSemana.indexOf(parseInt(cb.value)) >= 0; });
             const elRep = document.getElementById('cfRepasseMotoboy');
             if (elRep) elRep.value = (typeof custosState.repasseMotoboyPct === 'number') ? custosState.repasseMotoboyPct : 100;
+            const elDiaria = document.getElementById('cfDiariaMotoboy');
+            if (elDiaria) elDiaria.value = (typeof custosState.diariaMotoboy === 'number') ? custosState.diariaMotoboy : 50;
             const lista = document.getElementById('cfLista');
             if (!lista) return;
             lista.innerHTML = custosState.fixos.map((cf, i) => `
@@ -22023,6 +22052,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (marcados.length) custosState.diasSemanaAbertos = marcados;
             const repEl = document.getElementById('cfRepasseMotoboy');
             if (repEl) custosState.repasseMotoboyPct = Math.min(100, Math.max(0, parseFloat(repEl.value) || 0));
+            const diariaEl = document.getElementById('cfDiariaMotoboy');
+            if (diariaEl) custosState.diariaMotoboy = Math.max(0, parseFloat(diariaEl.value) || 0);
             salvarCustosState();
             atualizarDashCustos();
             showToast('Custos fixos salvos!', 'success');
@@ -23286,7 +23317,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
             const semCustoFixoDash = custosDashPeriodo === 'hoje' && !!ultimoFechamentoHojePDV();
             const r = calcularLucroPeriodo(allPedidos, diasPeriodo, { semCustoFixo: semCustoFixoDash, inicio: start, fim: end });
-            const { receita, custoFixoPeriodo: despesaFixa, cmvPeriodo, despesasExtrasTotal, repasseMotoboy, lucro, margemPct } = r;
+            const { receita, custoFixoPeriodo: despesaFixa, cmvPeriodo, despesasExtrasTotal, repasseMotoboy, diariaMotoboyPeriodo, lucro, margemPct } = r;
             const labelDash = document.getElementById('custosDashPeriodoLabel');
             if (labelDash && custosDashPeriodo === 'hoje') {
                 labelDash.textContent = semCustoFixoDash ? 'Período novo (depois do fechamento)' : 'Hoje';
@@ -23309,7 +23340,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 const temFixos = custosState.fixos.length > 0 && !semCustoFixoDash;
                 const temCMV = cmvPeriodo > 0;
                 const temExtras = despesasExtrasTotal > 0;
-                const temRepasse = (repasseMotoboy || 0) > 0;
+                const temRepasse = (repasseMotoboy || 0) > 0 || (diariaMotoboyPeriodo || 0) > 0;
                 let det = '';
                 if (temFixos) {
                     det += '<div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;font-weight:600;">📌 Custos Fixos do período:</div>';
@@ -23326,15 +23357,16 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     det += `<div style="font-size:11px;color:var(--text-muted);margin-top:8px;">💡 Cadastre fichas técnicas para calcular o CMV automaticamente.</div>`;
                 }
                 if (temRepasse) {
-                    det += `<div style="font-size:11px;color:var(--text-muted);margin:10px 0 6px;font-weight:600;">🛵 Repasse ao motoboy (taxas de entrega):</div>`;
+                    det += `<div style="font-size:11px;color:var(--text-muted);margin:10px 0 6px;font-weight:600;">🛵 Motoboy (taxas + diária):</div>`;
                     det += `<div class="custos-detalhe-row"><span>Taxas repassadas</span><span class="val">${formatMoney(repasseMotoboy)}</span></div>`;
+                    det += `<div class="custos-detalhe-row"><span>Diária (${r.diasMotoboy || 0} dia(s) × ${formatMoney(r.diariaMotoboyValor || 0)})</span><span class="val">${formatMoney(diariaMotoboyPeriodo || 0)}</span></div>`;
                 }
                 if (temExtras) {
                     det += `<div style="font-size:11px;color:var(--text-muted);margin:10px 0 6px;font-weight:600;">🧺 Despesas extras (Mercado/Gasolina/Outros):</div>`;
                     det += `<div class="custos-detalhe-row"><span>Lançadas na aba Financeiro</span><span class="val">${formatMoney(despesasExtrasTotal)}</span></div>`;
                 }
                 if (temFixos || temCMV || temExtras || temRepasse) {
-                    det += `<div class="custos-detalhe-row" style="border-top:2px solid var(--primary);margin-top:8px;padding-top:6px;font-weight:700;font-size:12px;"><span>TOTAL DESPESAS</span><span class="val">${formatMoney(despesaFixa + cmvPeriodo + despesasExtrasTotal + (repasseMotoboy || 0))}</span></div>`;
+                    det += `<div class="custos-detalhe-row" style="border-top:2px solid var(--primary);margin-top:8px;padding-top:6px;font-weight:700;font-size:12px;"><span>TOTAL DESPESAS</span><span class="val">${formatMoney(despesaFixa + cmvPeriodo + despesasExtrasTotal + (repasseMotoboy || 0) + (diariaMotoboyPeriodo || 0))}</span></div>`;
                     det += `<div class="custos-detalhe-row" style="padding-top:4px;font-weight:700;font-size:12px;"><span>LUCRO REAL</span><span style="color:${lucro >= 0 ? 'var(--success)' : 'var(--danger)'};font-weight:700;">${(lucro >= 0 ? '+' : '')}${formatMoney(lucro)}</span></div>`;
                     det += `<div style="text-align:right;font-size:10px;color:var(--text-muted);margin-top:2px;">Margem líquida: ${margemPct.toFixed(1)}%</div>`;
                 }
@@ -23747,8 +23779,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             const repasseHoje = pedidosBanner.reduce((s2, c) => s2 + (parseFloat(c.taxa) || 0), 0)
                 * ((typeof custosState.repasseMotoboyPct === 'number' ? Math.min(100, Math.max(0, custosState.repasseMotoboyPct)) : 100) / 100);
             const despesasHoje = despesasExtrasPeriodoPDV(new Date(inicioPeriodoAtualPDV()), fimHojeBanner);
-            // Custo total do dia = fixo/dia + CMV + repasse + despesas
-            const custoTotalDia = custoDia + cmvHoje + repasseHoje + despesasHoje;
+            const diariaHoje = diaAbertoHoje
+                ? ((typeof custosState.diariaMotoboy === 'number' && custosState.diariaMotoboy >= 0) ? custosState.diariaMotoboy : 50)
+                : 0;
+            // Custo total do dia = fixo/dia + CMV + repasse + diaria + despesas
+            const custoTotalDia = custoDia + cmvHoje + repasseHoje + diariaHoje + despesasHoje;
 
             // Se não há nenhum custo cadastrado, retorna null
             if (custoTotalDia <= 0 && receitaTotal <= 0) return null;
@@ -23757,7 +23792,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // Barra baseada no custo total; se custo = 0, mostra receita como 100%
             const pct = custoTotalDia > 0 ? Math.min(receitaTotal / custoTotalDia, 1) : 1;
 
-            return { custoDia, cmvHoje, repasseHoje, despesasHoje, custoTotalDia, receitaComandas, receitaAndamento, receitaTotal, restante, pct };
+            return { custoDia, cmvHoje, repasseHoje, diariaHoje, despesasHoje, custoTotalDia, receitaComandas, receitaAndamento, receitaTotal, restante, pct };
         }
 
         // Reserva o espaço do banner fixo para ele não cobrir o conteúdo
@@ -23905,6 +23940,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     cmv: dados.cmvHoje,
                     custoFixoDia: dados.custoDia,
                     repasseMotoboy: dados.repasseHoje || 0,
+                    diariaMotoboy: dados.diariaHoje || 0,
                     despesasExtras: dados.despesasHoje || 0,
                     custoTotalDia: dados.custoTotalDia,
                     lucroReal: dados.receitaTotal - dados.custoTotalDia,
@@ -23929,6 +23965,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 cmv: rDia.cmvPeriodo,
                 custoFixoDia: rDia.custoFixoPeriodo,
                 repasseMotoboy: rDia.repasseMotoboy,
+                diariaMotoboy: rDia.diariaMotoboyPeriodo || 0,
                 despesasExtras: rDia.despesasExtrasTotal,
                 custoTotalDia: rDia.custoTotal,
                 lucroReal: rDia.lucro,
@@ -23972,8 +24009,12 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <span class="value">${formatMoney(dados.custoFixoDia)}</span>
                     </div>
                     <div class="report-item">
-                        <span class="label">🛵 Repasse ao motoboy</span>
+                        <span class="label">🛵 Repasse ao motoboy (taxas)</span>
                         <span class="value">${formatMoney(dados.repasseMotoboy || 0)}</span>
+                    </div>
+                    <div class="report-item">
+                        <span class="label">🛵 Diária do motoboy</span>
+                        <span class="value">${formatMoney(dados.diariaMotoboy || 0)}</span>
                     </div>
                     <div class="report-item">
                         <span class="label">🧺 Despesas extras</span>
