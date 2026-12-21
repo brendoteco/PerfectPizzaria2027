@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-21-horario-ocupado -->
+<!-- PDV-VERSAO: 2026-12-21-contato-historico -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -325,6 +325,21 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             border-radius: 999px;
         }
         .contato-whatsapp i { font-size: 17px; }
+
+        .contato-card { cursor:pointer; }
+        .contato-card:active { transform:scale(.995); }
+        .contato-ver-historico { color:var(--accent); font-weight:800; }
+        .historico-contato-resumo { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:12px 0; }
+        .historico-contato-resumo div { background:var(--surface-light); border-radius:var(--radius-sm); padding:10px; font-size:12px; color:var(--text-muted); }
+        .historico-contato-resumo b { display:block; color:var(--text); font-size:16px; margin-top:2px; }
+        .historico-pedido-card { background:var(--surface-light); border-radius:var(--radius-sm); padding:12px; margin-bottom:10px; }
+        .historico-pedido-topo { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+        .historico-pedido-data { font-weight:800; font-size:14px; }
+        .historico-pedido-total { color:var(--accent); font-weight:900; white-space:nowrap; }
+        .historico-pedido-status { display:inline-block; margin-top:4px; padding:2px 8px; border-radius:999px; background:rgba(255,255,255,.08); font-size:11px; font-weight:800; }
+        .historico-pedido-status.cancelado { color:#ff7675; }
+        .historico-pedido-itens { margin:10px 0 0; padding-left:18px; font-size:13px; line-height:1.45; }
+        .historico-pedido-meta { color:var(--text-muted); font-size:12px; line-height:1.5; margin-top:8px; overflow-wrap:anywhere; }
 
         /* Agenda — agendamentos e eventos (nuvem) */
         .agenda-grupo-titulo {
@@ -6239,7 +6254,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <div class="settings-section">
                 <div class="settings-title"><i class="fas fa-users" style="color:var(--primary);margin-right:8px;"></i>👥 Contatos</div>
                 <p style="color:var(--text-muted);font-size:12px;margin-bottom:12px;">
-                    Clientes que pediram pelo site, guardados na nuvem. O total de pizzas aparece só aqui, no PDV.
+                    Clientes que pediram pelo site, guardados na nuvem. Toque no cliente para ver o histórico de pedidos. O total de pizzas aparece só aqui, no PDV.
                 </p>
                 <div class="input-group">
                     <label>Buscar por nome ou número</label>
@@ -6253,6 +6268,20 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 </div>
             </div>
         </section>
+
+
+    <div class="modal-overlay" id="modalHistoricoContato" style="z-index:3200;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="historicoContatoTitulo">Histórico do cliente</h2>
+                <button class="modal-close" onclick="fecharHistoricoContatoPDV()" aria-label="Fechar histórico"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div id="historicoContatoConteudo">Carregando histórico...</div>
+                <button class="btn-secondary" onclick="fecharHistoricoContatoPDV()" style="width:100%;margin-top:10px;">Voltar aos contatos</button>
+            </div>
+        </div>
+    </div>
 
         <!-- AGENDA SECTION -->
         <section class="section" id="section-agenda">
@@ -8951,7 +8980,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             listaEl.innerHTML = filtrados.map(function(c) {
                 var dataUltimo = formatarDataContatoPDV(c.ultimoPedido);
-                return '<div class="contato-card">' +
+                return '<div class="contato-card" role="button" tabindex="0" aria-label="Ver histórico de pedidos" onclick="abrirHistoricoContatoPDV(\'' + c.numero + '\')">' +
                     '<div class="contato-info">' +
                         '<div class="contato-nome">' + escapeHtml(c.nome) + '</div>' +
                         '<div class="contato-numero">' + escapeHtml(formatarTelefoneContatoPDV(c.numero)) + '</div>' +
@@ -8959,14 +8988,124 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                             '<span class="contato-pizzas">🍕 ' + c.pizzas + (c.pizzas === 1 ? ' pizza' : ' pizzas') + '</span>' +
                             (creditosConvitePorNumeroPDV[c.numero] ? '<span title="Créditos de convite disponíveis">🎁 ' + creditosConvitePorNumeroPDV[c.numero] + '</span>' : '') +
                             '<span>' + c.pedidos + (c.pedidos === 1 ? ' pedido' : ' pedidos') + '</span>' +
-                            (dataUltimo ? '<span>Último: ' + escapeHtml(dataUltimo) + '</span>' : '') +
+                            (dataUltimo ? '<span>Último: ' + escapeHtml(dataUltimo) + '</span>' : '') + '<span class="contato-ver-historico">🧾 Ver histórico</span>' +
                         '</div>' +
                     '</div>' +
-                    '<a class="contato-whatsapp" href="https://wa.me/' + c.numero + '" target="_blank" rel="noopener" aria-label="Abrir WhatsApp do contato">' +
+                    '<a class="contato-whatsapp" onclick="event.stopPropagation()" href="https://wa.me/' + c.numero + '" target="_blank" rel="noopener" aria-label="Abrir WhatsApp do contato">' +
                         '<i class="fab fa-whatsapp"></i><span>WhatsApp</span>' +
                     '</a>' +
                 '</div>';
             }).join('');
+        }
+
+
+        var historicoContatoPedidoAtual = 0;
+        function filtrarHistoricoContatoPDV(pedidos, numero) {
+            var alvo = normalizarNumeroContatoPDV(numero);
+            var vistos = {};
+            return Object.keys(pedidos || {}).map(function(pushId) {
+                var p = pedidos[pushId];
+                return (p && typeof p === 'object') ? Object.assign({ _pushId: pushId }, p) : null;
+            }).filter(function(p) {
+                if (!p || p.origem !== 'selo10') return false;
+                if (normalizarNumeroContatoPDV(p.cliente && p.cliente.telefone) !== alvo) return false;
+                var chave = p.id ? ('id:' + p.id) : ('push:' + p._pushId);
+                if (vistos[chave]) return false;
+                vistos[chave] = true;
+                return true;
+            }).sort(function(a, b) { return String(b.data || '').localeCompare(String(a.data || '')); });
+        }
+        function textoCampoHistoricoContatoPDV(valor) {
+            if (!valor) return '';
+            if (Array.isArray(valor)) return valor.map(textoCampoHistoricoContatoPDV).filter(Boolean).join(', ');
+            if (typeof valor === 'object') return String(valor.nome || valor.name || valor.descricao || '').trim();
+            return String(valor).trim();
+        }
+        function descricaoItemHistoricoContatoPDV(item) {
+            if (!item || typeof item !== 'object') return '';
+            var qtd = parseInt(item.qtd !== undefined ? item.qtd : item.qty, 10);
+            var partes = [];
+            if (item.tamanho) partes.push(String(item.tamanho));
+            var sabores = textoCampoHistoricoContatoPDV(item.sabores || item.flavors);
+            if (sabores) partes.push(sabores);
+            var borda = textoCampoHistoricoContatoPDV(item.borda);
+            if (borda && textoSemAcentoContatoPDV(borda).indexOf('sem borda') === -1) partes.push('borda ' + borda);
+            var adicionais = textoCampoHistoricoContatoPDV(item.adicionais || item.extras);
+            if (adicionais) partes.push('adicionais: ' + adicionais);
+            var preco = Number(item.preco !== undefined ? item.preco : (item.price !== undefined ? item.price : item.valor));
+            var texto = ((isFinite(qtd) && qtd > 0) ? qtd : 1) + 'x ' + (item.nome || 'Item');
+            if (partes.length) texto += ' (' + partes.join(' • ') + ')';
+            if (isFinite(preco) && preco > 0) texto += ' — ' + formatMoney(preco);
+            var obs = textoCampoHistoricoContatoPDV(item.ob || item.obs || item.observacao);
+            if (obs) texto += ' — obs.: ' + obs;
+            return texto;
+        }
+        function fecharHistoricoContatoPDV() {
+            historicoContatoPedidoAtual++;
+            var modal = document.getElementById('modalHistoricoContato');
+            if (modal) modal.classList.remove('active');
+        }
+        function abrirHistoricoContatoPDV(numero) {
+            var alvo = normalizarNumeroContatoPDV(numero);
+            if (!alvo) return;
+            var contato = (contatosPDVAtual && contatosPDVAtual[alvo]) || {};
+            var nome = contato.nome || 'Cliente';
+            var titulo = document.getElementById('historicoContatoTitulo');
+            var conteudo = document.getElementById('historicoContatoConteudo');
+            var modal = document.getElementById('modalHistoricoContato');
+            if (!conteudo || !modal) return;
+            if (titulo) titulo.textContent = '🧾 ' + nome;
+            conteudo.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Carregando os pedidos de ' + escapeHtml(nome) + '...</p>';
+            modal.classList.add('active');
+            var pedidoAtual = ++historicoContatoPedidoAtual;
+            var db = null;
+            try { db = firebaseAppPDV(); } catch (e) { db = null; }
+            if (!db) {
+                conteudo.innerHTML = '<p style="color:var(--danger);font-size:13px;">Sem conexão com o Firebase agora.</p><button class="btn-primary" style="width:100%;padding:14px;" onclick="abrirHistoricoContatoPDV(\'' + alvo + '\')">Tentar de novo</button>';
+                return;
+            }
+            db.ref('perfectpizzaria2027/pedidos').once('value').then(function(snap) {
+                if (pedidoAtual !== historicoContatoPedidoAtual) return;
+                var lista = filtrarHistoricoContatoPDV((snap && snap.val()) || {}, alvo);
+                var validos = lista.filter(function(p) { return p.status !== 'cancelado'; });
+                var totalGasto = validos.reduce(function(s, p) { return s + (Number(p.total) || 0); }, 0);
+                var pizzas = validos.reduce(function(s, p) { return s + contarPizzasItensContatoPDV(p.itens); }, 0);
+                var ticket = validos.length ? totalGasto / validos.length : 0;
+                var html = '<div style="font-size:13px;color:var(--text-muted);">' + escapeHtml(formatarTelefoneContatoPDV(alvo)) + ' • toque em um pedido para ver os itens abaixo</div>' +
+                    '<div class="historico-contato-resumo">' +
+                    '<div>Pedidos<b>' + validos.length + '</b></div>' +
+                    '<div>Total comprado<b>' + formatMoney(totalGasto) + '</b></div>' +
+                    '<div>Pizzas<b>🍕 ' + pizzas + '</b></div>' +
+                    '<div>Ticket médio<b>' + formatMoney(ticket) + '</b></div></div>';
+                if (!lista.length) {
+                    html += '<div class="empty-state" style="padding:24px 0;"><p style="color:var(--text-muted);font-size:13px;">Nenhum pedido encontrado para este cliente.</p></div>';
+                } else {
+                    var statusMapa = { novo:'Novo', impresso:'Impresso', preparando:'Preparando', pronto:'Pronto', entregue:'Entregue', finalizado:'Finalizado', cancelado:'Cancelado' };
+                    html += lista.map(function(p) {
+                        var cancelado = p.status === 'cancelado';
+                        var data = formatarDataContatoPDV(p.data);
+                        var hora = (typeof horaBrasiliaDeData === 'function') ? horaBrasiliaDeData(p.data) : '';
+                        var itens = (Array.isArray(p.itens) ? p.itens : []).map(descricaoItemHistoricoContatoPDV).filter(Boolean);
+                        var endereco = textoCampoHistoricoContatoPDV(p.cliente && p.cliente.endereco) || textoCampoHistoricoContatoPDV(p.endereco);
+                        var obs = textoCampoHistoricoContatoPDV(p.obs);
+                        var taxa = Number(p.taxa) || 0;
+                        return '<div class="historico-pedido-card">' +
+                            '<div class="historico-pedido-topo"><div><div class="historico-pedido-data">' + escapeHtml((data || 'Sem data') + (hora ? ' às ' + hora : '')) + '</div>' +
+                            '<span class="historico-pedido-status' + (cancelado ? ' cancelado' : '') + '">' + escapeHtml(statusMapa[String(p.status || '').toLowerCase()] || p.status || 'Pedido') + '</span></div>' +
+                            '<div class="historico-pedido-total">' + formatMoney(Number(p.total) || 0) + '</div></div>' +
+                            (itens.length ? '<ul class="historico-pedido-itens">' + itens.map(function(i){ return '<li>' + escapeHtml(i) + '</li>'; }).join('') + '</ul>' : '') +
+                            '<div class="historico-pedido-meta">Pagamento: ' + escapeHtml(pagamentoLabel(p.pagamento)) +
+                            (taxa > 0 ? ' • Taxa de entrega: ' + formatMoney(taxa) : ' • Retirada/sem taxa') +
+                            (endereco ? '<br>Endereço: ' + escapeHtml(endereco) : '') +
+                            (obs ? '<br>Obs.: ' + escapeHtml(obs) : '') + '</div></div>';
+                    }).join('');
+                }
+                conteudo.innerHTML = html;
+            }).catch(function(err) {
+                if (pedidoAtual !== historicoContatoPedidoAtual) return;
+                console.warn('[Contatos] Falha ao carregar histórico:', err);
+                conteudo.innerHTML = '<p style="color:var(--danger);font-size:13px;">Não consegui carregar o histórico — confira a internet.</p><button class="btn-primary" style="width:100%;padding:14px;" onclick="abrirHistoricoContatoPDV(\'' + alvo + '\')">Tentar de novo</button>';
+            });
         }
 
         // Monta os contatos a partir do histórico de perfectpizzaria2027/pedidos: só
@@ -10739,7 +10878,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-21-horario-ocupado';
+        var PDV_VERSAO_ATUAL = '2026-12-21-contato-historico';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
