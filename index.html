@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-21-pedir-agora-um-toque -->
+<!-- VERSAO: 2026-12-21-adicionais-realistas -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -5966,6 +5966,19 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             font-size: 14px;
         }
 
+        /* Adicionais realistas (21/12): pizza monta so ao abrir o modal de adicionais.
+           Imagens entram via JS na 1a abertura (nao pesam na abertura do site). */
+        .adicionais-pizza-box{position:sticky;top:-35px;z-index:3;background:var(--surface);padding:14px 0 10px;text-align:center;margin:-10px 0 18px}
+        @media(max-width:640px){.adicionais-pizza-box{top:-25px}}
+        .adicionais-pizza{width:min(62vw,260px);aspect-ratio:1;margin:auto;border-radius:50%;position:relative;overflow:hidden;background:#3a270f center/cover;box-shadow:0 14px 34px rgba(0,0,0,.55);transition:transform .25s}
+        .adicionais-pizza.pop{transform:scale(1.03)}
+        .adicionais-camada{position:absolute;inset:7%;border-radius:50%;opacity:0;transition:opacity .35s;pointer-events:none}
+        .adicionais-pedaco{position:absolute;border-radius:46% 54% 52% 48%/54% 46% 54% 46%;background-size:500% 200%;box-shadow:0 3px 7px rgba(0,0,0,.5),inset 0 0 12px rgba(0,0,0,.3);transform:translate(-50%,-50%) scale(.4);transition:transform .35s cubic-bezier(.2,1.6,.4,1)}
+        .adicionais-camada.on .adicionais-pedaco{transform:translate(-50%,-50%) scale(1) rotate(var(--r))}
+        .adicionais-escolhidos{min-height:20px;font-size:13.5px;color:var(--text-muted);margin-top:8px;font-weight:600}
+        .adicional-foto{width:52px;height:52px;border-radius:14px;flex:none;background:#3a270f center;background-size:500% 200%;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+        .adicionais-nota{font-size:11.5px;color:var(--text-muted);opacity:.75;margin-top:2px}
+
         .adicional-item {
             background: linear-gradient(135deg, var(--bg) 0%, var(--surface-light) 100%);
             border-radius: 16px;
@@ -7431,6 +7444,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <div class="adicionais-header">
                 <h2><i class="fas fa-plus-circle"></i> Adicionais</h2>
                 <p>Escolha os adicionais para sua pizza. Informe a quantidade em gramas ou unidades.</p>
+            </div>
+
+
+            <div class="adicionais-pizza-box">
+                <div class="adicionais-pizza" id="adicionaisPizza" role="img" aria-label="Sua pizza montando com os adicionais escolhidos"></div>
+                <div class="adicionais-escolhidos" id="adicionaisEscolhidos">Toque num adicional e veja ele entrar na pizza 🍕</div>
+                <div class="adicionais-nota">Imagens realistas ilustrativas dos ingredientes.</div>
             </div>
 
             <div id="adicionaisList">
@@ -16971,6 +16991,60 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
     // FUNÇÕES DE ADICIONAIS - NOVO
     // ==========================================
 
+
+    /* Adicionais realistas: sprite 5x2 (mussarela,calabresa,bacon,frango,catupiry /
+       azeitonas,ovo,alho,chocolate,morango); demais reaproveitam o mais parecido. */
+    var ADICIONAL_SPRITE={mussarela:0,calabresa:1,bacon:2,frango:3,catupiry:4,azeitonas:5,ovo:6,alho_frito:7,chocolate:8,morango:9,presunto:1,peito_peru:3,cheddar:0,cream_cheese:4,gorgonzola:0,parmesao:0,doce_leite:8,pimenta_calabresa:1,ketchup:8,maionese:4};
+    function adicionalSpritePos(id){var i=ADICIONAL_SPRITE[id];if(i==null)i=0;return (i%5)*25+'% '+(Math.floor(i/5)*100)+'%';}
+    var adicionaisPizzaMontada=false;
+    function montarPizzaAdicionais(){
+        var pizza=document.getElementById('adicionaisPizza');
+        if(!pizza||adicionaisPizzaMontada)return;
+        adicionaisPizzaMontada=true;
+        pizza.style.backgroundImage="url('imagens/pizza-realista.jpg')";
+        ADICIONAIS.forEach(function(a,idx){
+            var c=document.createElement('div');c.className='adicionais-camada';c.id='camada-'+a.id;
+            var seed=1234+idx*777;
+            function rnd(){seed=(seed*9301+49297)%233280;return seed/233280;}
+            var n=a.tipo==='kg'?10:8;
+            for(var k=0;k<n;k++){
+                var s=document.createElement('div');s.className='adicionais-pedaco';
+                var ang=rnd()*6.283,rad=8+rnd()*36;
+                s.style.left=(50+rad*Math.cos(ang))+'%';s.style.top=(50+rad*Math.sin(ang))+'%';
+                var t=34*(0.8+rnd()*0.45);s.style.width=t+'px';s.style.height=t+'px';
+                s.style.backgroundImage="url('imagens/ingredientes-realistas.jpg')";
+                s.style.backgroundPosition=adicionalSpritePos(a.id);
+                s.style.setProperty('--r',Math.round(rnd()*360)+'deg');
+                s.style.transitionDelay=(k*45)+'ms';
+                c.appendChild(s);
+            }
+            pizza.appendChild(c);
+        });
+        document.querySelectorAll('.adicional-foto').forEach(function(f){
+            f.style.backgroundImage="url('imagens/ingredientes-realistas.jpg')";
+        });
+    }
+    function atualizarPizzaAdicionais(){
+        montarPizzaAdicionais();
+        var pizza=document.getElementById('adicionaisPizza');
+        ADICIONAIS.forEach(function(a){
+            var sel=AppState.tempAdicionais.find(function(x){return x.id===a.id;});
+            var q=sel?sel.quantidade:0;
+            var c=document.getElementById('camada-'+a.id);
+            if(!c)return;
+            var forca=a.tipo==='kg'?Math.min(1,0.45+q/500):Math.min(1,0.55+q*0.15);
+            c.classList.toggle('on',q>0);
+            c.style.opacity=q>0?forca:0;
+        });
+        var esc=document.getElementById('adicionaisEscolhidos');
+        if(esc){
+            esc.textContent=AppState.tempAdicionais.length
+                ? AppState.tempAdicionais.map(function(a){return a.nome;}).join(' + ')
+                : 'Toque num adicional e veja ele entrar na pizza 🍕';
+        }
+        if(pizza){pizza.classList.add('pop');setTimeout(function(){pizza.classList.remove('pop');},260);}
+    }
+
     // Abrir modal de adicionais
     function openAdicionaisModal(context) {
         // context: { source: 'simple'|'multi'|'combo'|'montar-pizza', itemIndex: number|null }
@@ -16982,6 +17056,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
         renderAdicionaisList();
         updateAdicionaisResumo();
+        atualizarPizzaAdicionais();
 
         document.getElementById('adicionaisModal').classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -17055,7 +17130,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             item.innerHTML = `
                 <div class="adicional-header">
                     <div class="adicional-info">
-                        <div class="adicional-icon">${adicional.icon}</div>
+                        <div class="adicional-foto" style="background-image:url('imagens/ingredientes-realistas.jpg');background-position:${adicionalSpritePos(adicional.id)}" role="img" aria-label="${adicional.nome}"></div>
                         <div>
                             <div class="adicional-name">${adicional.nome}</div>
                             <div class="adicional-price-kg">${precoLabel}</div>
@@ -17171,6 +17246,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
         if (AppState.tempAdicionais.length === 0) {
             resumo.style.display = 'none';
+            atualizarPizzaAdicionais();
             return;
         }
 
@@ -17192,6 +17268,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
         resumoItems.innerHTML = html;
         resumoTotal.innerHTML = htmlPrecoCardapio(total, 'adicional');
+        atualizarPizzaAdicionais();
     }
 
     function confirmAdicionais() {
@@ -27374,7 +27451,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-21-pedir-agora-um-toque';
+ var SELO10_VERSAO_ATUAL='2026-12-21-adicionais-realistas';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
