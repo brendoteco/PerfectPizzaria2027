@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-20-diaria-motoboy -->
+<!-- PDV-VERSAO: 2026-12-20-auditoria-calculos -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -10724,7 +10724,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-20-diaria-motoboy';
+        var PDV_VERSAO_ATUAL = '2026-12-20-auditoria-calculos';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -19507,7 +19507,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // CORREÇÃO DE PERFORMANCE: uma única passagem pelos pedidos em vez de
             // várias chamadas separadas de filter/reduce/forEach, que travavam a
             // tela ao abrir a aba de Relatório quando havia muitos pedidos salvos.
-            const allPedidosBase = [...state.pedidos, ...state.comandas];
+            const allPedidosBase = pedidosUnicosPDV([...state.pedidos, ...state.comandas]);
             const allPedidos = [];
             
             let faturamento = 0;
@@ -19531,9 +19531,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 else if (p.itens) itensVendidos += p.itens.length;
                 else itensVendidos += 1;
                 
-                if (pagamentos[p.payment] !== undefined) {
-                    pagamentos[p.payment] += p.total || 0;
-                }
+                pagamentos[baldePagamentoPDV(p.payment)] += p.total || 0;
                 
                 if (p.conteudo) {
                     if (p.conteudo.includes('Media')) pizzasMedia++;
@@ -19648,7 +19646,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (!(await ensurePrinterReady())) return;
 
             const { start, end } = foto || getDateRange();
-            const allPedidos = (foto && foto.allPedidos) || [...state.pedidos, ...state.comandas].filter(p => {
+            const allPedidos = (foto && foto.allPedidos) || pedidosUnicosPDV([...state.pedidos, ...state.comandas]).filter(p => {
                 const date = new Date(p.timestamp);
                 return date >= start && date <= end;
             });
@@ -19668,9 +19666,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
             const pagamentos = { pix: 0, dinheiro: 0, cartao: 0 };
             allPedidos.forEach(p => {
-                if (pagamentos[p.payment] !== undefined) {
-                    pagamentos[p.payment] += p.total || 0;
-                }
+                pagamentos[baldePagamentoPDV(p.payment)] += p.total || 0;
             });
 
             let r = '';
@@ -19727,7 +19723,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // e envia para o número de WhatsApp configurado em Ajustes (o mesmo usado para envio de comandas).
         function gerarTextoRelatorioWhatsApp() {
             const { start, end } = getDateRange();
-            const allPedidos = [...state.pedidos, ...state.comandas].filter(p => {
+            const allPedidos = pedidosUnicosPDV([...state.pedidos, ...state.comandas]).filter(p => {
                 const date = new Date(p.timestamp);
                 return date >= start && date <= end;
             });
@@ -19751,9 +19747,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
             const pagamentos = { pix: 0, dinheiro: 0, cartao: 0 };
             allPedidos.forEach(p => {
-                if (pagamentos[p.payment] !== undefined) {
-                    pagamentos[p.payment] += p.total || 0;
-                }
+                pagamentos[baldePagamentoPDV(p.payment)] += p.total || 0;
             });
 
             let diasPeriodo = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
@@ -21892,6 +21886,11 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             return total;
         }
 
+
+        // Auditoria 20/12: pedido nao conta 2x (pedidos+comandas)
+        // e pagamento sempre cai num balde (soma = faturamento).
+        function pedidosUnicosPDV(lista){const v={};return (lista||[]).filter(p=>{if(!p)return false;const k=p.id!==null&&p.id!==undefined?String(p.id):(p.numero+'|'+p.timestamp+'|'+p.total);if(v[k])return false;v[k]=1;return true;});}
+        function baldePagamentoPDV(pag){const p=String(pag||'').toLowerCase();if(p.indexOf('pix')>=0)return 'pix';if(p.indexOf('cart')>=0||p.indexOf('cred')>=0||p.indexOf('deb')>=0)return 'cartao';return 'dinheiro';}
         function calcularLucroPeriodo(pedidosPeriodo, diasPeriodo, opcoes) {
             opcoes = opcoes || {};
             const pedidos = pedidosPeriodo || [];
@@ -22676,7 +22675,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function calcConsumoIngredientes() {
             // Pega todos os pedidos finalizados no período
             const { start, end } = getConsumoRange();
-            const allPedidos = [...(state.pedidos || []), ...(state.comandas || [])].filter(p => {
+            const allPedidos = pedidosUnicosPDV([...(state.pedidos || []), ...(state.comandas || [])]).filter(p => {
                 const t = new Date(p.timestamp || p.hora || Date.now()).getTime();
                 return t >= start.getTime() && t <= end.getTime();
             });
@@ -23306,7 +23305,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
 
         function atualizarDashCustos() {
             const { start, end } = getCustosDashRange();
-            const allPedidos = [...(state.pedidos || []), ...(state.comandas || [])].filter(p => {
+            const allPedidos = pedidosUnicosPDV([...(state.pedidos || []), ...(state.comandas || [])]).filter(p => {
                 const t = new Date(p.timestamp).getTime();
                 return t >= start.getTime() && t <= end.getTime();
             });
@@ -23848,7 +23847,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 if (!banner) return;
                 if (!dados) { banner.style.display = 'none'; return; }
 
-                const { custoDia, cmvHoje, custoTotalDia, receitaComandas, receitaAndamento, receitaTotal, restante, pct } = dados;
+                const { custoDia, cmvHoje, repasseHoje, diariaHoje, despesasHoje, custoTotalDia, receitaComandas, receitaAndamento, receitaTotal, restante, pct } = dados;
                 const coberto = restante <= 0;
                 const pctBar = Math.round(pct * 100);
                 const corBar = coberto ? '#27AE60' : (pct >= 0.7 ? '#F39C12' : '#3498DB');
@@ -23867,6 +23866,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     linhaCusto =
                         '🏠 Fixo: <b>' + formatMoney(custoDia) + '</b>' +
                         ' &nbsp;+&nbsp; 🧾 CMV: <b style="color:#9B59B6;">' + formatMoney(cmvHoje) + '</b>' +
+                        ((repasseHoje||0)+(diariaHoje||0) > 0 ? ' &nbsp;+&nbsp; 🛵 Motoboy: <b>' + formatMoney((repasseHoje||0)+(diariaHoje||0)) + '</b>' : '') +
+                        ((despesasHoje||0) > 0 ? ' &nbsp;+&nbsp; 🧺 Extras: <b>' + formatMoney(despesasHoje) + '</b>' : '') +
                         ' &nbsp;=&nbsp; <b>' + formatMoney(custoTotalDia) + '</b>';
                 } else if (temFixo) {
                     linhaCusto = '🏠 Fixo/dia: <b>' + formatMoney(custoDia) + '</b>';
