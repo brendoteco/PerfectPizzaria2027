@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-21-contato-historico -->
+<!-- VERSAO: 2026-12-23-icone-agendar -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -8008,7 +8008,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             <!-- ==========================================
                  BANNER AGENDAMENTO DE PIZZA (Sex/Sáb/Dom) - NOVO
                  ========================================== -->
-            <div class="agd-banner" onclick="agdAbrir()" role="button" tabindex="0" aria-label="Agende sua pizza para sexta, sábado ou domingo" onkeydown="if(event.key==='Enter')agdAbrir()">
+            <div class="agd-banner" onclick="agdAbrir()" role="button" tabindex="0" aria-label="Agende sua pizza" onkeydown="if(event.key==='Enter')agdAbrir()">
                 <div class="agd-banner-top"><i class="fas fa-calendar-check"></i> Agendamento de Pizza</div>
                 <div class="agd-banner-body">
                     <div class="agd-banner-txt">
@@ -8860,7 +8860,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         diasFuncionamento: [5, 6, 0],
         precoTresSaboresGrande: 79.90,
         tema: 'normal', // tema festivo do site (PDV > Config > 🎨 Tema): normal | natal | ano-novo
-        lojaManual: 'auto', // PDV > Config > Loja: auto (horario) | aberta | fechada
+        lojaManual: 'auto', // PDV > Config > Loja: auto (dias+horario) | aberta | fechada
+        lojaDias: [5, 6, 0], // dias abertos no automatico (PDV > Config > Loja)
+        lojaHoraAbertura: '18:00',
+        lojaHoraFechamento: '23:30',
         promoTresSaboresFora: [], // sabores fora da promocao 3 Sabores (PDV > Promoções)
         umToqueAtivo: true, // botão Pedir em 1 toque (PDV > Promoções)
         umToqueSabores: [{ nome: 'Calabresa' }, { nome: 'Da Vovó' }, { nome: 'Frango/Cream' }], // 3 sabores já montados (PDV > Promoções)
@@ -10303,6 +10306,53 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         }
         window._testeTemaSite = { normalizar: normalizarTemaSite, aplicar: aplicarTemaSite };
         try { aplicarTemaSite(CONFIG.tema); } catch (e) {}
+        // Dias/horario do automatico (PDV > Config > Loja):
+        // o PDV marca os dias abertos e abre/fecha; aqui isso
+        // vira diasFuncionamento + horarioAbertura/Fechamento,
+        // que ja comandam aberto/fechado e o agendamento.
+        var LOJA_DIAS_NOMES_SITE = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+        var LOJA_DIAS_CURTOS_SITE = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+        function normalizarLojaDiasSite(v) {
+            if (!Array.isArray(v)) return [5, 6, 0];
+            var out = [];
+            v.forEach(function (d) { d = parseInt(d, 10); if (d >= 0 && d <= 6 && out.indexOf(d) < 0) out.push(d); });
+            return out.length ? out : [5, 6, 0];
+        }
+        function normalizarLojaHoraSite(v, padrao) {
+            return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : padrao;
+        }
+        function lojaDiasOrdenadosSite() {
+            var dias = normalizarLojaDiasSite(CONFIG.lojaDias);
+            return [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return dias.indexOf(d) >= 0; });
+        }
+        function lojaDiasTextoSite() {
+            var nomes = lojaDiasOrdenadosSite().map(function (d) { return LOJA_DIAS_NOMES_SITE[d]; });
+            if (nomes.length === 1) return nomes[0];
+            return nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
+        }
+        function lojaHoraTextoSite(h) {
+            var p = String(h).split(':');
+            return p[1] === '00' ? (parseInt(p[0], 10) + 'h') : (parseInt(p[0], 10) + ':' + p[1] + 'h');
+        }
+        function aplicarLojaHorarioSite(dados) {
+            if (dados.lojaDias !== undefined) CONFIG.lojaDias = normalizarLojaDiasSite(dados.lojaDias);
+            CONFIG.lojaDias = normalizarLojaDiasSite(CONFIG.lojaDias);
+            CONFIG.diasFuncionamento = CONFIG.lojaDias.slice();
+            if (dados.lojaHoraAbertura !== undefined) CONFIG.lojaHoraAbertura = normalizarLojaHoraSite(dados.lojaHoraAbertura, '18:00');
+            if (dados.lojaHoraFechamento !== undefined) CONFIG.lojaHoraFechamento = normalizarLojaHoraSite(dados.lojaHoraFechamento, '23:30');
+            CONFIG.lojaHoraAbertura = normalizarLojaHoraSite(CONFIG.lojaHoraAbertura, '18:00');
+            CONFIG.lojaHoraFechamento = normalizarLojaHoraSite(CONFIG.lojaHoraFechamento, '23:30');
+            if (CONFIG.lojaHoraFechamento <= CONFIG.lojaHoraAbertura) { CONFIG.lojaHoraAbertura = '18:00'; CONFIG.lojaHoraFechamento = '23:30'; }
+            var pa = CONFIG.lojaHoraAbertura.split(':'), pf = CONFIG.lojaHoraFechamento.split(':');
+            CONFIG.horarioAbertura = { hora: parseInt(pa[0], 10), minuto: parseInt(pa[1], 10) };
+            CONFIG.horarioFechamento = { hora: parseInt(pf[0], 10), minuto: parseInt(pf[1], 10) };
+            CONFIG.horarioFuncionamento = lojaDiasOrdenadosSite().map(function (d) { return LOJA_DIAS_CURTOS_SITE[d]; }).join(', ') + ' | ' + lojaHoraTextoSite(CONFIG.lojaHoraAbertura) + ' às ' + lojaHoraTextoSite(CONFIG.lojaHoraFechamento);
+            try { checkOpeningHours(); } catch (e) {}
+            try { atualizarPixBox(); } catch (e) {}
+            try { if (typeof window.vendaAtualizar === 'function') window.vendaAtualizar(); } catch (e) {}
+            return CONFIG.lojaDias;
+        }
+        window._testeLojaSite = { normalizarDias: normalizarLojaDiasSite, normalizarHora: normalizarLojaHoraSite, diasTexto: lojaDiasTextoSite, aplicar: aplicarLojaHorarioSite };
         function aplicarConfigLoja(dados) {
             if (!dados || typeof dados !== 'object') return;
             if (typeof dados.whatsappNumero === 'string' && dados.whatsappNumero.replace(/\D/g, '').length >= 10) {
@@ -10320,6 +10370,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             if (dados.videosAtivo !== undefined || dados.videos !== undefined || dados.videosQtd !== undefined || dados.videosTopoAtivo !== undefined || dados.videosTopo !== undefined || dados.videosTopoQtd !== undefined) { try { renderVideosSite(); } catch (e) {} }
             if (dados.tema !== undefined) aplicarTemaSite(dados.tema);
             if (dados.lojaManual !== undefined) { CONFIG.lojaManual = (dados.lojaManual === 'aberta' || dados.lojaManual === 'fechada') ? dados.lojaManual : 'auto'; try { checkOpeningHours(); } catch (e) {} try { atualizarPixBox(); } catch (e) {} }
+            if (dados.lojaDias !== undefined || dados.lojaHoraAbertura !== undefined || dados.lojaHoraFechamento !== undefined) aplicarLojaHorarioSite(dados);
             if (typeof dados.promocaoTexto === 'string' && dados.promocaoTexto.trim()) CONFIG.promocaoTexto = dados.promocaoTexto.trim();
             if (typeof dados.precoTresSaboresGrande === 'number' && !isNaN(dados.precoTresSaboresGrande) && dados.precoTresSaboresGrande > 0) {
                 CONFIG.precoTresSaboresGrande = dados.precoTresSaboresGrande;
@@ -11492,7 +11543,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         var btnCheckout = document.querySelector('.btn-checkout');
         if (btnCheckout) btnCheckout.innerHTML = isOpen
             ? '<i class="fab fa-whatsapp"></i> Finalizar Pedido'
-            : '<i class="fab fa-calendar-check"></i> Agendar e pagar adiantado (loja fechada)';
+            : '<i class="fas fa-calendar-check"></i> Agendar e pagar adiantado (loja fechada)';
         
         if (isOpen && CONFIG.lojaManual !== 'aberta' && (closeTime - currentTime) < 30) {
             showToast('⚠️ Estamos próximos do horário de fechamento!', 'error');
@@ -11522,7 +11573,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
     function bloquearPedidoLojaFechada() {
         if (lojaAbertaAgora()) return false;
-        showToast('🌙 Loja fechada agora — seu pedido vira AGENDAMENTO para sexta, sábado ou domingo, com pagamento adiantado.', 'error');
+        showToast('🌙 Loja fechada agora — seu pedido vira AGENDAMENTO para ' + lojaDiasTextoSite() + ', com pagamento adiantado.', 'error');
         try { fecharConfirmacao(); } catch (e) {}
         if (typeof window.agdAbrirComCarrinho === 'function') window.agdAbrirComCarrinho(AppState.cart || []);
         else if (typeof window.agdAbrir === 'function') window.agdAbrir('agenda');
@@ -22878,7 +22929,7 @@ function closeLastOrdersModal() {
   function evtBanner(){return '<div class="agd-evt" onclick="agdAbrir(\'evento\')" role="button" tabindex="0"><div class="agd-conf">'+confete()+'</div><div class="agd-evt-in"><div class="agd-evt-e">🎉</div><div class="agd-evt-t"><strong>Pizza para Eventos</strong><span>A partir de 20 pizzas • qualquer data e hora do ano</span></div><div class="agd-evt-go">Reservar <i class="fas fa-arrow-right"></i></div></div></div>';}
   function rot(k,d){var t=new Date();t.setHours(0,0,0,0);var a=new Date(t);a.setDate(t.getDate()+1);return k===iso(t)?'HOJE':(k===iso(a)?'Amanhã':DIAS[d.getDay()]);}
   function hojeMsg(){var t=new Date();t.setHours(0,0,0,0);if((CONFIG.diasFuncionamento||[5,6,0]).indexOf(t.getDay())<0)return '';var hs=horas(t),dt=DIAS[t.getDay()]+', '+('0'+t.getDate()).slice(-2)+'/'+('0'+(t.getMonth()+1)).slice(-2);return hs.length?'<div class="agd-hoje">📍 <b>Hoje</b> ('+dt+') ainda tem horário, a partir das <b>'+hs[0]+'</b>.</div>':'<div class="agd-hoje">Hoje ('+dt+') já não há mais horários disponíveis. Escolha outro dia.</div>';}
-  function avisoFechada(){return S.lojaFechada?'<div class="agd-aviso">🌙 <b>Loja fechada agora.</b> Isto é um <b>agendamento</b>: escolha <b>sexta, sábado ou domingo</b> e o horário, e faça o <b>pagamento adiantado no Pix</b>. Seu dia e hora só ficam registrados depois do comprovante no WhatsApp. Horário marcado como <b>🔒 ocupado</b> já é de outro cliente: escolha outro.</div>':'';}
+  function avisoFechada(){return S.lojaFechada?'<div class="agd-aviso">🌙 <b>Loja fechada agora.</b> Isto é um <b>agendamento</b>: escolha <b>'+lojaDiasTextoSite()+'</b> e o horário, e faça o <b>pagamento adiantado no Pix</b>. Seu dia e hora só ficam registrados depois do comprovante no WhatsApp. Horário marcado como <b>🔒 ocupado</b> já é de outro cliente: escolha outro.</div>':'';}
   function render(keep){
     barra();var b=$('agdBody'),h='',sc=b.scrollTop;
     if(S.passo===1){
@@ -22902,7 +22953,7 @@ function closeLastOrdersModal() {
       h='<h3>2. Data e hora do evento</h3><div class="agd-sub">Para eventos você pode escolher qualquer dia e qualquer horário do ano.</div><div class="agd-f"><label>Dia do evento</label><input type="date" id="agdData" min="'+iso(new Date())+'" value="'+S.dia+'" onchange="agdEvtDt()"><label>Horário em que as pizzas devem estar prontas</label><input type="time" id="agdHr" value="'+S.hora+'" onchange="agdEvtDt()"></div>'+(eventoBloqueadoAgd()?'<div class="agd-aviso">🚫 <b>Horário indisponível para evento:</b> já existe um evento marcado neste dia e horário. Escolha outro horário.</div>':'');
       b.innerHTML=h;foot('Continuar <i class="fas fa-arrow-right"></i>','agdIr(3)',!(S.dia&&S.hora)||eventoBloqueadoAgd(),true);
     }else if(S.passo===2){
-      h=avisoFechada()+'<h3>2. Escolha o dia e a hora</h3><div class="agd-sub">Funcionamos <b>sexta, sábado e domingo</b> — escolha um desses dias e o horário do seu agendamento.</div>'+hojeMsg()+'<div class="agd-dias">';
+      h=avisoFechada()+'<h3>2. Escolha o dia e a hora</h3><div class="agd-sub">Funcionamos <b>'+lojaDiasTextoSite()+'</b> — escolha um desses dias e o horário do seu agendamento.</div>'+hojeMsg()+'<div class="agd-dias">';
       datas().forEach(function(d){var k=iso(d);h+='<button class="agd-dia'+(k===iso(new Date())?' hoje':'')+(S.dia===k?' sel':'')+'" onclick="agdDia(\''+k+'\')"><span>'+rot(k,d)+'</span><b>'+('0'+d.getDate()).slice(-2)+'</b><span>'+(k===iso(new Date())?DIAS[d.getDay()].slice(0,3).toLowerCase()+' • ':'')+MES[d.getMonth()]+'</span></button>';});
       h+='</div>';
       if(S.dia){ouvirHorariosAgd(S.dia);var p=S.dia.split('-'),algumOcupado=false;h+='<div class="agd-cat" style="margin-top:0">Horário de retirada/entrega'+(S.dia===iso(new Date())?' — hoje (mín. 1h de antecedência)':'')+'</div><div class="agd-horas">';var algumLivre=false;horas(new Date(+p[0],+p[1]-1,+p[2])).forEach(function(x){var oc=horariosOcupadosAgd[x],n=oc?oc.total:0;if(n)algumOcupado=true;else algumLivre=true;h+='<button class="agd-hora'+(!n&&S.hora===x?' sel':'')+(n?' ocupada':'')+'"'+(n?' disabled aria-disabled="true" title="Horário ocupado"':' onclick="agdHora(\''+x+'\')"')+'>'+x+(n?'<small>🔒 ocupado</small>':'')+'</button>';});h+='</div>'+(algumOcupado?'<div class="agd-sub" style="margin-top:8px">🔒 Horário <b>ocupado</b> já foi agendado por outro cliente — escolha outro horário livre.</div>':'')+(!algumLivre?'<div class="agd-aviso">Todos os horários deste dia já estão ocupados. Escolha outro dia.</div>':'');}
@@ -27706,7 +27757,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-21-contato-historico';
+ var SELO10_VERSAO_ATUAL='2026-12-23-icone-agendar';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
