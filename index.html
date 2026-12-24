@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-23-icone-agendar -->
+<!-- VERSAO: 2026-12-23-agendamento-taxa-entrega -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -9595,6 +9595,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     // ==========================================
     var TAXAS_ENTREGA_FALLBACK = {"distanciaMaximaKm":20,"taxasEntrega":[{"area":"Q 101","valor":4.0,"distanciaKm":1.0},{"area":"Q 102","valor":4.0,"distanciaKm":0.9},{"area":"Q 103","valor":4.0,"distanciaKm":0.5},{"area":"Q 105","valor":6.0,"distanciaKm":1.3},{"area":"Q 200","valor":6.0,"distanciaKm":1.3},{"area":"Q 202","valor":4.0,"distanciaKm":0.8},{"area":"Q 204","valor":4.0,"distanciaKm":0.4},{"area":"Q 205","valor":4.0,"distanciaKm":0.2},{"area":"Q 206","valor":4.0,"distanciaKm":0.5},{"area":"Q 300","valor":6.0,"distanciaKm":1.2},{"area":"Q 401","valor":4.0,"distanciaKm":1.0},{"area":"Q 402","valor":6.0,"distanciaKm":1.3},{"area":"Q 403","valor":4.0,"distanciaKm":0.5},{"area":"Q 404","valor":4.0,"distanciaKm":0.9},{"area":"Q 405","valor":4.0,"distanciaKm":0.8},{"area":"Q 600","valor":6.0,"distanciaKm":1.5},{"area":"Q 601","valor":6.0,"distanciaKm":1.6},{"area":"Q 602","valor":6.0,"distanciaKm":1.3},{"area":"Q 604","valor":6.0,"distanciaKm":1.3},{"area":"Q 605","valor":6.0,"distanciaKm":1.1},{"area":"Q 801","valor":7.0,"distanciaKm":2.1},{"area":"Q 802","valor":7.0,"distanciaKm":2.3},{"area":"Q 803","valor":7.0,"distanciaKm":2.2},{"area":"Q 804","valor":6.0,"distanciaKm":1.7},{"area":"Riacho Fundo II","valor":6.0,"distanciaKm":1.8},{"area":"Samambaia","valor":9.0,"distanciaKm":4.1},{"area":"Riacho Fundo","valor":15.0,"distanciaKm":5.8},{"area":"Taguatinga","valor":20.0,"distanciaKm":8.2},{"area":"Ceilândia","valor":22.0,"distanciaKm":10.8},{"area":"Núcleo Bandeirante","valor":22.0,"distanciaKm":11.2},{"area":"Gama","valor":22.0,"distanciaKm":12.2},{"area":"Santa Maria","valor":22.0,"distanciaKm":13.5}],"taxaPadrao":null};
     var TAXAS_ENTREGA = { taxas: [], taxaPadrao: null, distanciaMaximaKm: null };
+    window.__taxasEntregaLista = function(){ return (TAXAS_ENTREGA.taxas || []).slice(); };
     // Última quadra/taxa escolhida neste pedido. Se o dono desativar
     // a área com a página aberta, ela some do seletor para
     // escolhas novas, mas a taxa já selecionada continua valendo aqui.
@@ -22865,7 +22866,7 @@ function closeLastOrdersModal() {
 
 <script>
 (function(){
-  var MIN=20;var S={modo:'agenda',evt:'',passo:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:'',tel:'',tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:'',extras:[],lojaFechada:false};
+  var MIN=20;var S={modo:'agenda',evt:'',passo:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:'',tel:'',tipo:'retirada',end:'',quadra:'',obs:'',pago:false,cod:'',selo:'',extras:[],lojaFechada:false};
   var CATS={pizzas:'🍕 Pizzas Tradicionais',chef:'👨‍🍳 Especiais do Chef',doces:'🍫 Pizzas Doces'};
   var DIAS=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
   var MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -22895,7 +22896,10 @@ function closeLastOrdersModal() {
   function bUnit(){return B.n?unit(B.tam,B.sab.slice(0,B.n),B.borda):null;}
   function itens(){var out=[];S.pizzas.forEach(function(z){var nomes=z.sab.map(function(i){return (byId(i)||{}).nome;}).join(' + '),b=bordaOf(z.borda);out.push({txt:z.qtd+'x Pizza '+(z.tam==='media'?'Média':'Grande')+' '+z.sab.length+(z.sab.length>1?' sabores':' sabor')+': '+nomes+(b.preco>0?' | '+b.nome:''),qtd:z.qtd,sub:z.qtd*z.unit});});Object.keys(S.bebidas).forEach(function(k){var n=S.bebidas[k],p=byId(k);if(n>0&&p)out.push({txt:n+'x '+p.nome,qtd:n,sub:n*p.preco});});(S.extras||[]).forEach(function(x){out.push(x);});return out;}
   function npz(){return S.pizzas.reduce(function(a,z){return a+z.qtd;},0);}function dq(){return S.modo==='evento'?10:1;}
-  function total(){return itens().reduce(function(a,i){return a+i.sub;},0);}
+  function taxasAgd(){return (typeof window.__taxasEntregaLista==='function')?window.__taxasEntregaLista():[];}
+  function taxaAgd(){if(S.tipo!=='entrega'||!S.quadra||S.quadra==='outra')return null;var l=taxasAgd().filter(function(x){return x.area===S.quadra;})[0];return l?Number(l.valor):null;}
+  function detectarQuadraAgd(){if(S.quadra)return;var t=' '+(S.end||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ')+' ';var m=t.match(/\b(?:quadra|qd|q)\s*0*(\d{1,3})\b/);if(m){var q='Q '+parseInt(m[1],10);if(taxasAgd().some(function(x){return x.area===q;})){S.quadra=q;return;}}var achou=taxasAgd().filter(function(x){return t.indexOf(' '+x.area.toLowerCase()+' ')>=0;})[0];if(achou)S.quadra=achou.area;}
+  function total(){return itens().reduce(function(a,i){return a+i.sub;},0)+(taxaAgd()||0);}
   function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
   function horas(d){var ab=(CONFIG.horarioAbertura||{hora:18,minuto:0}),fe=(CONFIG.horarioFechamento||{hora:23,minuto:30});var ini=ab.hora*60+ab.minuto,fim=fe.hora*60+fe.minuto-30,now=new Date(),lim=-1;if(iso(d)===iso(now))lim=now.getHours()*60+now.getMinutes()+60;var o=[];for(var m=ini;m<=fim;m+=30){if(m>=lim)o.push(('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2));}return o;}
   function datas(){var o=[],base=new Date();base.setHours(0,0,0,0);var dd=CONFIG.diasFuncionamento||[5,6,0];for(var i=0;o.length<9&&i<45;i++){var x=new Date(base);x.setDate(base.getDate()+i);if(i===0&&CONFIG.lojaManual==='fechada')continue;if(dd.indexOf(x.getDay())>-1&&horas(x).length)o.push(x);}return o;}
@@ -22960,11 +22964,11 @@ function closeLastOrdersModal() {
       else h+='<div class="agd-sub">Toque em um dia para ver os horários.</div>';
       b.innerHTML=h;foot('Continuar <i class="fas fa-arrow-right"></i>','agdIr(3)',!(S.dia&&S.hora)||agendaBloqueadaAgd(),true);
     }else if(S.passo===3){
-      h='<h3>3. Seus dados</h3><div class="agd-f"><label>Seu nome</label><input id="agdNome" value="'+esc(S.nome)+'" autocomplete="name" oninput="agdDado()"><label>Seu WhatsApp (com DDD)</label><input id="agdTel" type="tel" inputmode="numeric" value="'+esc(S.tel)+'" autocomplete="tel" oninput="agdDado()"><label>Como quer receber?</label><div class="agd-tipo"><button class="'+(S.tipo==='retirada'?'sel':'')+'" onclick="agdTipo(\'retirada\')">🏪 Retirar</button><button class="'+(S.tipo==='entrega'?'sel':'')+'" onclick="agdTipo(\'entrega\')">🛵 Entrega</button></div>'+(S.tipo==='entrega'?'<label>'+(S.modo==='evento'?'Endereço do evento':'Endereço completo')+'</label><textarea id="agdEnd" rows="2" oninput="agdDado()">'+esc(S.end)+'</textarea><div class="agd-sub" style="margin-top:6px">A taxa de entrega depende da sua quadra e é combinada no WhatsApp.</div>':'')+(S.modo==='evento'?'<label>Tipo de evento (opcional)</label><input id="agdEvt" value="'+esc(S.evt)+'" placeholder="Ex: aniversário, formatura, confraternização..." oninput="agdDado()">':'')+'<label>Observações (opcional)</label><textarea id="agdObs" rows="2" placeholder="Ex: meio a meio, sem cebola..." oninput="agdDado()">'+esc(S.obs)+'</textarea></div>';
+      h='<h3>3. Seus dados</h3><div class="agd-f"><label>Seu nome</label><input id="agdNome" value="'+esc(S.nome)+'" autocomplete="name" oninput="agdDado()"><label>Seu WhatsApp (com DDD)</label><input id="agdTel" type="tel" inputmode="numeric" value="'+esc(S.tel)+'" autocomplete="tel" oninput="agdDado()"><label>Como quer receber?</label><div class="agd-tipo"><button class="'+(S.tipo==='retirada'?'sel':'')+'" onclick="agdTipo(\'retirada\')">🏪 Retirar</button><button class="'+(S.tipo==='entrega'?'sel':'')+'" onclick="agdTipo(\'entrega\')">🛵 Entrega</button></div>'+(S.tipo==='entrega'?'<label>Sua quadra (taxa de entrega)</label><select id="agdQuadra" class="agd-sel" onchange="agdQuadra(this.value)"><option value="">Selecione sua quadra…</option>'+taxasAgd().map(function(l){return '<option value="'+esc(l.area)+'"'+(S.quadra===l.area?' selected':'')+'>'+esc(l.area)+' — '+R(Number(l.valor))+'</option>';}).join('')+'<option value="outra"'+(S.quadra==='outra'?' selected':'')+'>Taxa a combinar no WhatsApp (outra quadra / não sei)</option></select>'+(taxaAgd()!==null?'<div class="agd-sub" style="margin-top:6px">🛵 Taxa de entrega ('+esc(S.quadra)+'): <b>'+R(taxaAgd())+'</b> — já somada no total e no Pix.</div>':'<div class="agd-sub" style="margin-top:6px">Escolha a quadra para ver a taxa na hora, já somada no total.</div>')+'<label>'+(S.modo==='evento'?'Endereço do evento':'Endereço completo')+'</label><textarea id="agdEnd" rows="2" oninput="agdDado()">'+esc(S.end)+'</textarea>':'')+(S.modo==='evento'?'<label>Tipo de evento (opcional)</label><input id="agdEvt" value="'+esc(S.evt)+'" placeholder="Ex: aniversário, formatura, confraternização..." oninput="agdDado()">':'')+'<label>Observações (opcional)</label><textarea id="agdObs" rows="2" placeholder="Ex: meio a meio, sem cebola..." oninput="agdDado()">'+esc(S.obs)+'</textarea></div>';
       b.innerHTML=h;foot('Ir para o pagamento <i class="fas fa-arrow-right"></i>','agdIr(4)',false,true);
     }else if(S.passo===4){
       var t=total(),li=itens().map(function(i){return esc(i.txt)+' <span style="float:right">'+R(i.sub)+'</span>';}).join('<br>');
-      h='<h3>4. Pagamento via Pix</h3><div class="agd-sub"><b>Pagamento adiantado:</b> pague agora no Pix para reservar o dia e a hora escolhidos.'+(S.tipo==='entrega'?' A taxa de entrega é combinada no WhatsApp.':'')+'</div><div class="agd-res">'+li+(S.modo==='evento'?'<br>🍕 Total: '+npz()+' pizzas'+(S.evt?'<br>🎉 '+esc(S.evt):''):'')+'<br>📅 '+fmtDia(S.dia)+' às '+S.hora+' — '+(S.tipo==='entrega'?'Entrega':'Retirada')+'<div class="t"><span>Valor do Pix</span><span>'+R(t)+'</span></div></div>'
+      h='<h3>4. Pagamento via Pix</h3><div class="agd-sub"><b>Pagamento adiantado:</b> pague agora no Pix para reservar o dia e a hora escolhidos.'+(S.tipo==='entrega'?(taxaAgd()!==null?' Taxa de entrega ('+esc(S.quadra)+') já incluída no valor.':' Taxa de entrega a combinar no WhatsApp.'):'')+'</div><div class="agd-res">'+li+(S.modo==='evento'?'<br>🍕 Total: '+npz()+' pizzas'+(S.evt?'<br>🎉 '+esc(S.evt):''):'')+(S.tipo==='entrega'?(taxaAgd()!==null?'<br>🛵 Taxa de entrega ('+esc(S.quadra)+') <span style="float:right">'+R(taxaAgd())+'</span>':'<br>🛵 Taxa de entrega: a combinar no WhatsApp'):'')+'<br>📅 '+fmtDia(S.dia)+' às '+S.hora+' — '+(S.tipo==='entrega'?'Entrega':'Retirada')+'<div class="t"><span>Valor do Pix</span><span>'+R(t)+'</span></div></div>'
       +'<div class="agd-pix"><h4>Pague com o Pix:</h4><div id="agdQr"></div><code id="agdCopia">'+pixPayload(t)+'</code><button class="agd-btn p" onclick="agdCopiaPix()">📋 Copiar código Pix com valor</button><div class="agd-chave">ou use a chave Pix (e-mail):<br><b>'+PIX_CHAVE()+'</b><br>Nome: <b>'+PIX_NOME()+'</b><br>Banco: <b>'+PIX_BANCO()+'</b></div><button class="agd-btn l" style="background:#e5e5e5;color:#111;margin:0" onclick="agdCopiaChave()"><i class="fas fa-key"></i> Copiar chave Pix</button></div>'
       +'<div class="agd-aviso"><b>⚠️ Importante — como registrar seu agendamento:</b><ol><li>Faça o Pix do valor acima.</li><li>Toque em <b>Finalizar agendamento</b> abaixo.</li><li>No WhatsApp que abrir, <b>anexe o comprovante do Pix</b> e envie.</li></ol>Só depois que recebermos o comprovante o seu <b>dia e hora ficam registrados</b>.</div>'
       +'<label class="agd-ck"><input type="checkbox" id="agdPago" onchange="agdPagoCk(this.checked)"'+(S.pago?' checked':'')+'> Já fiz o pagamento do Pix</label>';
@@ -22975,7 +22979,7 @@ function closeLastOrdersModal() {
   }
   function msg(){
     var l=itens().map(function(i){return '• '+i.txt+' - '+R(i.sub);}).join('\n');
-    return acrescentarAvaliacaoGoogleTexto((S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':(S.lojaFechada?'*📅 AGENDAMENTO DE PIZZA (loja fechada agora)*':'*📅 AGENDAMENTO DE PIZZA*'))+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+(S.selo?'\n🏷️ *'+S.selo+'*':'')+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+'\n\n*Total pago adiantado no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME()+' - '+PIX_BANCO()+' ('+PIX_CHAVE()+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.'+((typeof linhaLinkSiteWhatsApp==='function'&&linhaLinkSiteWhatsApp())?'\n\n'+linhaLinkSiteWhatsApp():''));
+    return acrescentarAvaliacaoGoogleTexto((S.modo==='evento'?'*🎉 PIZZA PARA EVENTO*':(S.lojaFechada?'*📅 AGENDAMENTO DE PIZZA (loja fechada agora)*':'*📅 AGENDAMENTO DE PIZZA*'))+'\n*Código:* '+S.cod+'\n\n*Cliente:* '+S.nome+(S.selo?'\n🏷️ *'+S.selo+'*':'')+'\n*WhatsApp:* '+S.tel+'\n*Dia e hora:* '+fmtDia(S.dia)+' às '+S.hora+(S.modo==='evento'?'\n*Evento:* '+(S.evt||'-')+'\n*Qtd de pizzas:* '+npz():'')+'\n*Tipo:* '+(S.tipo==='entrega'?'Entrega - '+S.end:'Retirada')+'\n\n*Pedido:*\n'+l+(S.tipo==='entrega'?(taxaAgd()!==null?'\n*Taxa de entrega ('+S.quadra+'):* '+R(taxaAgd()):'\n*Taxa de entrega:* a combinar'):'')+'\n\n*Total pago adiantado no Pix:* '+R(total())+'\n*Pix para:* '+PIX_NOME()+' - '+PIX_BANCO()+' ('+PIX_CHAVE()+')'+(S.obs?'\n*Obs:* '+S.obs:'')+'\n\n✅ Pagamento feito. Segue o comprovante em anexo para registrar meu agendamento.'+((typeof linhaLinkSiteWhatsApp==='function'&&linhaLinkSiteWhatsApp())?'\n\n'+linhaLinkSiteWhatsApp():''));
   }
   function wa(){return 'https://wa.me/55'+String(CONFIG.whatsappNumero||'61999969637').replace(/\D/g,'').replace(/^55/,'')+'?text='+encodeURIComponent(msg());}
   // ---- nuvem: agendamento/evento na fila do PDV (área Agenda) ----
@@ -23050,7 +23054,7 @@ function closeLastOrdersModal() {
     });
   }
   function registrarAgendamentoNuvem(numero){
-    var registro={modo:S.modo,cod:S.cod,nome:S.nome,tel:S.tel,dia:S.dia,hora:S.hora,tipo:S.tipo,end:S.end,evt:S.evt,obs:S.obs,itens:itens(),total:total(),status:'aguardando comprovante',seloCliente:S.selo||'',criadoEm:new Date().toISOString()};
+    var registro={modo:S.modo,cod:S.cod,nome:S.nome,tel:S.tel,dia:S.dia,hora:S.hora,tipo:S.tipo,end:S.end,quadra:S.quadra||'',taxaEntrega:taxaAgd(),evt:S.evt,obs:S.obs,itens:itens(),total:total(),status:'aguardando comprovante',seloCliente:S.selo||'',criadoEm:new Date().toISOString()};
     var chave='agd_'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
     return enviarAgendamentoComFila(chave,registro).then(function(resultado){if(resultado!=='bloqueado')registrarContatoAgendamento(numero);return resultado;});
   }
@@ -23063,7 +23067,7 @@ function closeLastOrdersModal() {
     if(removidos.length)showToast('⚠️ '+removidos.join(', ')+' saiu da promoção 3 Sabores. Escolha outro sabor — o resto ficou como estava.','error');
     else if(inv.length&&$('agdOv')&&$('agdOv').classList.contains('on'))showToast('⚠️ '+inv.join(', ')+' saiu da promoção 3 Sabores. Remova essa pizza e monte com outro sabor — o resto ficou como estava.','error');
   };
-  window.agdAbrir=function(m){m=m||'agenda';if(S.modo!==m){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:m==='evento'?10:1};S={modo:m,evt:'',passo:1,pizzas:S.pizzas,bebidas:S.bebidas,dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:'',extras:m==='evento'?[]:(S.extras||[]),lojaFechada:m==='agenda'&&typeof window.lojaAbertaAgora==='function'&&!window.lojaAbertaAgora()};S.pizzas.forEach(function(z){z.unit=unit(z.tam,z.sab,z.borda);});}S.passo=1;$('agdTitulo').textContent=m==='evento'?'Pizza para Eventos':'Agendar Pizza';$('agdHead').className='agd-head'+(m==='evento'?' evt':'');$('agdOv').classList.add('on');document.body.style.overflow='hidden';render();};
+  window.agdAbrir=function(m){m=m||'agenda';if(S.modo!==m){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:m==='evento'?10:1};S={modo:m,evt:'',passo:1,pizzas:S.pizzas,bebidas:S.bebidas,dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',quadra:'',obs:'',pago:false,cod:'',selo:'',extras:m==='evento'?[]:(S.extras||[]),lojaFechada:m==='agenda'&&typeof window.lojaAbertaAgora==='function'&&!window.lojaAbertaAgora()};S.pizzas.forEach(function(z){z.unit=unit(z.tam,z.sab,z.borda);});}S.passo=1;$('agdTitulo').textContent=m==='evento'?'Pizza para Eventos':'Agendar Pizza';$('agdHead').className='agd-head'+(m==='evento'?' evt':'');$('agdOv').classList.add('on');document.body.style.overflow='hidden';render();};
   window.agdRemExtra=function(k){S.extras.splice(k,1);render(true);};
   window.agdAbrirComCarrinho=function(cart){
     var extras=(cart||[]).map(function(item){
@@ -23079,7 +23083,7 @@ function closeLastOrdersModal() {
     var nomeCli=S.nome,telCli=S.tel;
     try{nomeCli=nomeCli||localStorage.getItem('pizzaria_nome_cliente')||'';telCli=telCli||localStorage.getItem('pizzaria_whatsapp_cliente')||'';}catch(e){}
     B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:1};
-    S={modo:'agenda',evt:'',passo:extras.length?2:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:nomeCli,tel:telCli,tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:'',extras:extras,lojaFechada:true};
+    S={modo:'agenda',evt:'',passo:extras.length?2:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:nomeCli,tel:telCli,tipo:'retirada',end:'',quadra:'',obs:'',pago:false,cod:'',selo:'',extras:extras,lojaFechada:true};
     $('agdTitulo').textContent='Agendar Pizza';$('agdHead').className='agd-head';
     $('agdOv').classList.add('on');document.body.style.overflow='hidden';render();
   };
@@ -23095,8 +23099,9 @@ function closeLastOrdersModal() {
   window.agdBebQ=function(k,d){S.bebidas[k]=Math.max(0,(S.bebidas[k]||0)+d);render(true);};
   window.agdDia=function(k){if(S.dia!==k)S.hora='';S.dia=k;render();};
   window.agdHora=function(h){if(horarioOcupadoAgd(h)){showToast('🔒 Esse horário já está ocupado. Escolha outro horário.','error');return;}S.hora=h;render();};
-  window.agdTipo=function(t){agdDado();S.tipo=t;render();};
-  window.agdDado=function(){var g=function(i){return $(i)?$(i).value:null;};if(g('agdNome')!==null)S.nome=g('agdNome').trim();if(g('agdTel')!==null)S.tel=g('agdTel').trim();if(g('agdEnd')!==null)S.end=g('agdEnd').trim();if(g('agdObs')!==null)S.obs=g('agdObs').trim();if(g('agdEvt')!==null)S.evt=g('agdEvt').trim();};
+  window.agdTipo=function(t){agdDado();S.tipo=t;if(t==='entrega')detectarQuadraAgd();render();};
+  window.agdQuadra=function(v){agdDado();S.quadra=v;render(true);};
+  window.agdDado=function(){var g=function(i){return $(i)?$(i).value:null;};if(g('agdNome')!==null)S.nome=g('agdNome').trim();if(g('agdTel')!==null)S.tel=g('agdTel').trim();if(g('agdEnd')!==null)S.end=g('agdEnd').trim();if(g('agdObs')!==null)S.obs=g('agdObs').trim();if(g('agdEvt')!==null)S.evt=g('agdEvt').trim();if(g('agdQuadra')!==null&&g('agdQuadra'))S.quadra=g('agdQuadra');detectarQuadraAgd();};
   window.agdEvtDt=function(){S.dia=$('agdData').value;S.hora=$('agdHr').value;if(S.dia)ouvirHorariosAgd(S.dia);render(true);};
   window.agdIr=function(n){if(S.passo===3)agdDado();var invIr=invalidosAgenda();if(n>1&&invIr.length){showToast('🚫 '+invIr.join(', ')+' está fora da promoção 3 Sabores. Remova essa pizza e monte com outro sabor — o resto ficou como estava.','error');S.passo=1;render(true);return;}
     if(n===2&&S.modo==='evento'&&npz()<MIN){showToast('O mínimo para eventos é '+MIN+' pizzas','error');return;}
@@ -23147,7 +23152,7 @@ function closeLastOrdersModal() {
     try{if(typeof mostrarConviteAvaliacaoGoogle==='function')mostrarConviteAvaliacaoGoogle();}catch(e){}
   };
   window.agdLink=wa;
-  window.agdNovo=function(){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:dq()};S={modo:S.modo,evt:'',passo:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',obs:'',pago:false,cod:'',selo:'',extras:[],lojaFechada:S.lojaFechada};render();};
+  window.agdNovo=function(){B={tam:'',n:0,sab:['','',''],borda:'sem_borda',qtd:dq()};S={modo:S.modo,evt:'',passo:1,pizzas:[],bebidas:{},dia:'',hora:'',nome:S.nome,tel:S.tel,tipo:'retirada',end:'',quadra:'',obs:'',pago:false,cod:'',selo:'',extras:[],lojaFechada:S.lojaFechada};render();};
   // Fila de agendamentos de uma visita anterior: tenta enviar já na
   // abertura (os gatilhos do script principal continuam valendo).
   try{window.enviarAgendamentosPendentesFirebase();}catch(e){}
@@ -27757,7 +27762,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-23-icone-agendar';
+ var SELO10_VERSAO_ATUAL='2026-12-23-agendamento-taxa-entrega';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
