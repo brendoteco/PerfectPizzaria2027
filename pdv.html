@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2026-12-21-contato-historico -->
-<html lang="pt-BR">
+<!-- PDV-VERSAO:2026-12-24-video-sempre-leve<html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
 (function(){var SYS='perfectpizzaria2027-pdv',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
@@ -6156,11 +6155,21 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             <div class="tab-content" id="tab-loja">
                 <div class="settings-section">
                     <div class="settings-title">🟢 Loja aberta / fechada (Selo10)</div>
-                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Controla o site <strong>ao vivo em segundos</strong>. <strong>Automático</strong> segue o horário (sex–dom, 18h às 23h30). <strong>Fechada</strong>: cliente navega e monta o carrinho, mas tentar finalizar ou pagar vai pro WhatsApp como encomenda, sem pagar. <strong>Aberta</strong>: libera pedido mesmo fora do horário.</p>
+                    <p style="color: var(--text-muted); font-size: 12px; margin-top: -6px;">Controla o site <strong>ao vivo em segundos</strong>. <strong>Automático</strong> segue os dias e o horário marcados abaixo. <strong>Fechada</strong>: cliente navega e monta o carrinho, mas finalizar vira agendamento para um dia aberto, com pagamento adiantado. <strong>Aberta</strong>: libera pedido mesmo fora do horário.</p>
                     <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px;">
                         <button type="button" id="lojaBtnAuto" class="btn-primary" style="width:100%;padding:18px;font-size:18px;font-weight:800;background:linear-gradient(90deg,#1c1917,#44403c);color:#fff;" onclick="lojaMarcarPDV('auto')">🕐 Automático (horário)</button>
                         <button type="button" id="lojaBtnAberta" class="btn-primary" style="width:100%;padding:18px;font-size:18px;font-weight:800;background:linear-gradient(90deg,#166534,#22c55e);color:#fff;" onclick="lojaMarcarPDV('aberta')">🟢 Aberta agora</button>
                         <button type="button" id="lojaBtnFechada" class="btn-primary" style="width:100%;padding:18px;font-size:18px;font-weight:800;background:linear-gradient(90deg,#7f1d1d,#dc2626);color:#fff;" onclick="lojaMarcarPDV('fechada')">🔴 Fechada agora</button>
+                    </div>
+                    <div style="margin-top:22px;border-top:1px solid rgba(255,255,255,.15);padding-top:18px;">
+                        <div style="font-size:17px;font-weight:800;">📅 Dias abertos no Automático</div>
+                        <p style="color: var(--text-muted); font-size: 12px; margin-top: 6px;">Toque nos dias em que a loja abre. O horário vale para todos os dias marcados. O site e o agendamento mudam <strong>ao vivo em segundos</strong>, sem mexer no carrinho de quem está pedindo.</p>
+                        <div id="lojaDiasPDV" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;"></div>
+                        <div style="display:flex;gap:14px;margin-top:16px;flex-wrap:wrap;">
+                            <label style="font-size:15px;font-weight:700;">🟢 Abre às<br><input type="time" id="lojaHoraAberturaPDV" onchange="lojaHorarioPDV()" style="margin-top:6px;padding:12px;font-size:18px;font-weight:700;border-radius:10px;"></label>
+                            <label style="font-size:15px;font-weight:700;">🔴 Fecha às<br><input type="time" id="lojaHoraFechamentoPDV" onchange="lojaHorarioPDV()" style="margin-top:6px;padding:12px;font-size:18px;font-weight:700;border-radius:10px;"></label>
+                        </div>
+                        <p id="lojaHorarioResumoPDV" style="font-size:15px;font-weight:700;margin-top:14px;"></p>
                     </div>
                     <p id="lojaStatusPDV" style="font-size:14px;font-weight:700;margin-top:14px;"></p>
                 </div>
@@ -8290,7 +8299,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             // config.json: taxas só ativas e sem linha em branco
             // (taxasEntregaParaPublicarPDV), distância máxima,
             // WhatsApp/Pix, promoção, cupom, convite e bordas inativas.
-            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesIniciais: cfgSelo10.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesIniciais: cfgSelo10.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), umToqueAtivo: umToquePublicoPDV().umToqueAtivo, umToqueSabores: umToquePublicoPDV().umToqueSabores, meioMeioAtivo: doisBotoesPublicoPDV().meioMeioAtivo, meioMeioSabores: doisBotoesPublicoPDV().meioMeioSabores, whatsPrimeiraTelaAtivo: doisBotoesPublicoPDV().whatsPrimeiraTelaAtivo, linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, combos: normalizarCombosPDV(cfgSelo10.combos), videosAtivo: videosPublicosPDV().videosAtivo, videos: videosPublicosPDV().videos, videosQtd: videosPublicosPDV().videosQtd, videosTopoAtivo: videosPublicosPDV().videosTopoAtivo, videosTopo: videosPublicosPDV().videosTopo, videosTopoQtd: videosPublicosPDV().videosTopoQtd, tema: temaPublicoPDV(), lojaManual: lojaPublicoPDV(), bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
+            var configObj = Object.assign({}, baseConfig, { distanciaMaximaKm: distanciaMaximaKmPDV, taxasEntrega: taxasEntregaParaPublicarPDV(), taxaPadrao: null, whatsappNumero: cfgSelo10.whatsappNumero, chavePix: cfgSelo10.chavePix, nomePix: cfgSelo10.nomePix, bancoPix: cfgSelo10.bancoPix, promocaoAtiva: cfgSelo10.promocaoAtiva, promocaoTexto: cfgSelo10.promocaoTexto, precoTresSaboresGrande: cfgSelo10.precoTresSaboresGrande, cupomAtivo: cfgSelo10.cupomAtivo, cupomCodigo: cfgSelo10.cupomCodigo, cupomDesconto: cfgSelo10.cupomDesconto, conviteAtivo: cfgSelo10.conviteAtivo !== false, convitePercentual: cfgSelo10.convitePercentual, jogoGuaranaAtivo: cfgSelo10.jogoGuaranaAtivo !== false, jogoGuaranaTempoAlvo: cfgSelo10.jogoGuaranaTempoAlvo, jogoGuaranaTolerancia: cfgSelo10.jogoGuaranaTolerancia, jogoGuaranaPremio: cfgSelo10.jogoGuaranaPremio, jogoGuaranaChancesIniciais: cfgSelo10.jogoGuaranaChancesIniciais, jogoGuaranaChancesAvaliacao: cfgSelo10.jogoGuaranaChancesAvaliacao, jogoGuaranaChancesPostou: cfgSelo10.jogoGuaranaChancesPostou, jogoPizzaAtivo: cfgSelo10.jogoPizzaAtivo !== false, jogoPizzaTempoAlvo: cfgSelo10.jogoPizzaTempoAlvo, jogoPizzaTolerancia: cfgSelo10.jogoPizzaTolerancia, jogoPizzaPremio: cfgSelo10.jogoPizzaPremio, jogoPizzaChancesIniciais: cfgSelo10.jogoPizzaChancesIniciais, jogoPizzaChancesPostou: cfgSelo10.jogoPizzaChancesPostou, comboCronometroAtivo: cfgSelo10.comboCronometroAtivo !== false, comboCronometroSegundos: cfgSelo10.comboCronometroSegundos, comboCronometroTexto: cfgSelo10.comboCronometroTexto, selfieAtiva: cfgSelo10.selfieAtiva !== false, selfieHoraInicio: cfgSelo10.selfieHoraInicio, selfieHoraFim: cfgSelo10.selfieHoraFim, selfiePremio: cfgSelo10.selfiePremio, selfieInstagram: cfgSelo10.selfieInstagram, vozAtivo: cfgSelo10.vozAtivo !== false, vozTexto: cfgSelo10.vozTexto, mostrarHorarioAgendado: cfgSelo10.mostrarHorarioAgendado !== false, bloquearEventoHorario: cfgSelo10.bloquearEventoHorario !== false, botoesFlutuantes: normalizarBotoesFlutuantesPDV(cfgSelo10.botoesFlutuantes), promoTresSaboresFora: promoTresForaPublicaPDV(), umToqueAtivo: umToquePublicoPDV().umToqueAtivo, umToqueSabores: umToquePublicoPDV().umToqueSabores, meioMeioAtivo: doisBotoesPublicoPDV().meioMeioAtivo, meioMeioSabores: doisBotoesPublicoPDV().meioMeioSabores, whatsPrimeiraTelaAtivo: doisBotoesPublicoPDV().whatsPrimeiraTelaAtivo, linkSiteWhatsAtivo: linkSiteWhatsPublicoPDV().linkSiteWhatsAtivo, linkSiteWhatsTexto: linkSiteWhatsPublicoPDV().linkSiteWhatsTexto, linkSiteWhatsUrl: linkSiteWhatsPublicoPDV().linkSiteWhatsUrl, avaliacaoGoogleAtivo: avaliacaoGooglePublicoPDV().avaliacaoGoogleAtivo, avaliacaoGoogleTexto: avaliacaoGooglePublicoPDV().avaliacaoGoogleTexto, avaliacaoGoogleUrl: avaliacaoGooglePublicoPDV().avaliacaoGoogleUrl, combos: normalizarCombosPDV(cfgSelo10.combos), videosAtivo: videosPublicosPDV().videosAtivo, videos: videosPublicosPDV().videos, videosQtd: videosPublicosPDV().videosQtd, videosTopoAtivo: videosPublicosPDV().videosTopoAtivo, videosTopo: videosPublicosPDV().videosTopo, videosTopoQtd: videosPublicosPDV().videosTopoQtd, tema: temaPublicoPDV(), lojaManual: lojaPublicoPDV(), lojaDias: lojaHorarioPublicoPDV().lojaDias, lojaHoraAbertura: lojaHorarioPublicoPDV().lojaHoraAbertura, lojaHoraFechamento: lojaHorarioPublicoPDV().lojaHoraFechamento, bordasInativas: (state.bordas || []).filter(function(b){ return !itemAtivo(b); }).map(function(b){ return idBordaSelo10(b.id); }) });
             return { cardapio: novo, config: configObj };
         }
 
@@ -10383,7 +10392,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 metaLucro: (typeof metaLucroLer === 'function') ? metaLucroLer() : {},
                 videos: (typeof videosPublicosPDV === 'function') ? videosPublicosPDV() : {},
                 tema: { tema: (typeof temaPublicoPDV === 'function') ? temaPublicoPDV() : 'normal' },
-                loja: { lojaManual: (typeof lojaPublicoPDV === 'function') ? lojaPublicoPDV() : 'auto' },
+                loja: Object.assign({ lojaManual: (typeof lojaPublicoPDV === 'function') ? lojaPublicoPDV() : 'auto' }, (typeof lojaHorarioPublicoPDV === 'function') ? lojaHorarioPublicoPDV() : {}),
                 umToque: (typeof umToquePublicoPDV === 'function') ? umToquePublicoPDV() : {},
                 doisBotoes: (typeof doisBotoesPublicoPDV === 'function') ? doisBotoesPublicoPDV() : {},
                 balcao: (typeof balcaoAjustes === 'function') ? balcaoAjustes() : {},
@@ -10411,6 +10420,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     var senhaLocal = state.config ? state.config.senha : undefined;
                     var temaLocal = (state.config && state.config.selo10) ? state.config.selo10.tema : undefined;
                     var lojaLocal = (state.config && state.config.selo10) ? state.config.selo10.lojaManual : undefined;
+                    var lojaHorarioLocal = (state.config && state.config.selo10) ? { dias: state.config.selo10.lojaDias, abre: state.config.selo10.lojaHoraAbertura, fecha: state.config.selo10.lojaHoraFechamento } : null;
                     var umToqueLocal = (state.config && state.config.selo10) ? { ativo: state.config.selo10.umToqueAtivo, sabores: state.config.selo10.umToqueSabores } : null;
                     var doisBotoesLocal = (state.config && state.config.selo10) ? { meioAtivo: state.config.selo10.meioMeioAtivo, meioSabores: state.config.selo10.meioMeioSabores, whatsAtivo: state.config.selo10.whatsPrimeiraTelaAtivo } : null;
                     var dadosGeral = pdvSyncClone(dados);
@@ -10422,6 +10432,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     if (senhaLocal !== undefined) state.config.senha = senhaLocal;
                     if (temaLocal !== undefined && state.config.selo10 && state.config.selo10.tema === undefined) state.config.selo10.tema = temaLocal;
                     if (lojaLocal !== undefined && state.config.selo10 && state.config.selo10.lojaManual === undefined) state.config.selo10.lojaManual = lojaLocal;
+                    if (lojaHorarioLocal && state.config.selo10 && state.config.selo10.lojaDias === undefined) { state.config.selo10.lojaDias = lojaHorarioLocal.dias; state.config.selo10.lojaHoraAbertura = lojaHorarioLocal.abre; state.config.selo10.lojaHoraFechamento = lojaHorarioLocal.fecha; }
                     if (umToqueLocal && state.config.selo10 && state.config.selo10.umToqueSabores === undefined) { state.config.selo10.umToqueAtivo = umToqueLocal.ativo; state.config.selo10.umToqueSabores = umToqueLocal.sabores; }
                     if (doisBotoesLocal && state.config.selo10 && state.config.selo10.meioMeioSabores === undefined) { state.config.selo10.meioMeioAtivo = doisBotoesLocal.meioAtivo; state.config.selo10.meioMeioSabores = doisBotoesLocal.meioSabores; state.config.selo10.whatsPrimeiraTelaAtivo = doisBotoesLocal.whatsAtivo; }
                     try { renderTemaConfigPDV(); } catch (e) {}
@@ -10507,6 +10518,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 } else if (area === 'loja') {
                     var cfgLoja = garantirSelo10Config();
                     if (dados.lojaManual !== undefined) cfgLoja.lojaManual = normalizarLojaPDV(dados.lojaManual);
+                    if (dados.lojaDias !== undefined) cfgLoja.lojaDias = normalizarLojaDiasPDV(dados.lojaDias);
+                    if (dados.lojaHoraAbertura !== undefined) cfgLoja.lojaHoraAbertura = normalizarLojaHoraPDV(dados.lojaHoraAbertura, '18:00');
+                    if (dados.lojaHoraFechamento !== undefined) cfgLoja.lojaHoraFechamento = normalizarLojaHoraPDV(dados.lojaHoraFechamento, '23:30');
                     try { renderLojaConfigPDV(); } catch (e) {}
                 } else if (area === 'umToque') {
                     var cfgUmToque = garantirSelo10Config();
@@ -10878,7 +10892,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2026-12-21-contato-historico';
+        var PDV_VERSAO_ATUAL = '2026-12-24-video-sempre-leve';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -11386,86 +11400,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             fetch(location.pathname + '?vcheck=' + Date.now(), { cache: 'no-store', headers: { Range: 'bytes=0-2047' } })
                 .then(function(r) { return r.text(); })
                 .then(function(t) {
-                    var m = t.match(/PDV-VERSAO:\s*([A-Za-z0-9._-]+)/);
-                    if (!m || m[1] === PDV_VERSAO_ATUAL) return;
-                    try { if (sessionStorage.getItem(pdvSyncPrefixo() + 'pdv_versao_tentou') === m[1]) return; } catch (e) {}
-                    if (state.pedidoEmAndamento && state.pedidoEmAndamento.ativo) return;
-                    var el = document.activeElement;
-                    if (el && /input|textarea|select/i.test(el.tagName || '')) return;
-                    try { sessionStorage.setItem(pdvSyncPrefixo() + 'pdv_versao_tentou', m[1]); } catch (e) {}
-                    try { saveData(); } catch (e) {}
-                    try { showToast('🔄 Atualizando o PDV para a versão nova…'); } catch (e) {}
-                    setTimeout(function() { try { var u = new URL(location.href); u.searchParams.set('atualiza', m[1]); location.replace(u.href); } catch (e) { location.reload(); } }, 800);
-                }).catch(function() {});
-        }
-        function iniciarComandasSync() {
-            if (!comandasSync.iniciouEm) comandasSync.iniciouEm = Date.now();
-            if (!comandasSync.ouvindo) {
-                var db = null;
-                try { db = firebaseAppPDV(); } catch (e) { db = null; }
-                if (!db) {
-                    // Antes: desistia para sempre em silêncio. Agora
-                    // avisa no banner e tenta de novo sozinho.
-                    comandasSync.erro = true;
-                    comandasSyncAtualizarBanner();
-                    comandasSyncAgendarReconectar(5000);
-                } else {
-                    comandasSync.ouvindo = true;
-                    var primeira = !comandasSync.pronto;
-                    try { if (comandasSync.ref) comandasSync.ref.off('value'); } catch (e) {}
-                    comandasSync.ref = db.ref(comandasSyncNo());
-                    comandasSync.ref.on('value', function(snap) {
-                        try { comandasSyncProcessarRemoto(snap.val() || {}, primeira); }
-                        catch (e) { console.warn('[comandasSync] Falha ao aplicar comandas:', e); }
-                        primeira = false;
-                        comandasSync.pronto = true;
-                        comandasSync.erro = false;
-                        comandasSync.ultimoOkEm = Date.now();
-                        comandasSyncDescarregarFila(true);
-                        comandasSyncVigiar();
-                        comandasSyncAtualizarBanner();
-                    }, function(err) {
-                        console.warn('[comandasSync] Ouvinte cancelado:', err);
-                        comandasSync.ouvindo = false;
-                        comandasSync.pronto = false;
-                        comandasSync.erro = true;
-                        comandasSyncAtualizarBanner();
-                        try { showToast('⚠️ Comandas entre celulares indisponíveis agora (permissão/rede). Tentando reconectar sozinho…', 'error'); } catch (e) {}
-                        comandasSyncAgendarReconectar(10000);
-                    });
-                }
-            }
-            if (comandasSync.iniciou) { comandasSyncAtualizarBanner(); return; }
-            comandasSync.iniciou = true;
-            setInterval(comandasSyncVigiar, 1500);
-            setInterval(function() { comandasSyncDescarregarFila(false); }, 5000);
-            setInterval(comandasSyncReconciliar, 30000);
-            setInterval(comandasSyncVerificarVersao, 15 * 60 * 1000);
-            setTimeout(comandasSyncVerificarVersao, 12000);
-            try { window.addEventListener('online', function() { comandasSyncDescarregarFila(true); comandasSyncReconciliar(); }); } catch (e) {}
-            try { document.addEventListener('visibilitychange', function() {
-                if (!document.hidden) { comandasSyncReconciliar(); comandasSyncVerificarVersao(); }
-            }); } catch (e) {}
-            if (Object.keys(comandasSyncFilaLer()).length) comandasSyncAvisarPendente();
-            comandasSyncAtualizarBanner();
-        }
-        // Impressão automática reivindicada: só um celular imprime.
-        // Sem rede/sem banco, imprime local (não trava a cozinha).
-        function comandasSyncReivindicarImpressao(comanda) {
-            return new Promise(function(resolve) {
-                var db = null;
-                try { db = firebaseAppPDV(); } catch (e) { db = null; }
-                if (!db || !comanda) { resolve(true); return; }
-                var chave = comandasSyncChave(comanda);
-                var resolvido = false;
-                var fim = function(v) { if (!resolvido) { resolvido = true; resolve(v); } };
-                setTimeout(function() { fim(true); }, 2500);
-                try {
-                    db.ref(comandasSyncNo() + '/' + chave).transaction(function(atual) {
-                        var agora = Date.now();
-                        if (atual && atual.comanda && atual.comanda.printed) return; // já impresso
-                        if (atual && atual.impressaoClaim && atual.impressaoClaim.aparelho !== pdvSyncAparelho() &&
-                            (agora - (atual.impressaoClaim.em || 0)) < 120000) return; // outro imprimindo
+                    var m = t.match(/PDV-VERSAO:2026-12-24-video-sempre-leve< 120000) return; // outro imprimindo
                         var base = (atual && atual.comanda) ? atual : {
                             comanda: pdvSyncClone(comanda), em: comanda.atualizadoEm || agora, origem: pdvSyncAparelho()
                         };
@@ -14003,7 +13938,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 })(),
                 precoTresSabores: (typeof c.precoTresSaboresGrande === 'number' && c.precoTresSaboresGrande > 0) ? c.precoTresSaboresGrande
                     : ((typeof cfg.precoTresSabores === 'number' && cfg.precoTresSabores > 0) ? cfg.precoTresSabores : 79.90),
-                horario: c.horarioFuncionamento || 'Sex a Dom • 18h às 23h30',
+                horario: (typeof lojaHorarioTextoPDV === 'function') ? lojaHorarioTextoPDV() : (c.horarioFuncionamento || 'Sex, Sáb, Dom • 18h às 23h30'),
                 instagram: c.selfieInstagram || '@pizzariaperfect',
                 taxaMinima: taxaMinima,
                 tema: (typeof normalizarTemaPDV === 'function') ? normalizarTemaPDV(c.tema) : 'normal'
@@ -17984,7 +17919,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // celular (canvas 540x960 + MediaRecorder ~1,1 Mbps,
         // áudio junto) antes de subir. Sem suporte/falha: sobe
         // o original com aviso — nunca trava o fluxo.
-        var VIDEO_LEVE_MAX_BYTES_PDV = 3 * 1024 * 1024;
+        var VIDEO_LEVE_MAX_BYTES_PDV = 800 * 1024; // 24/12: acima de 800KB ja comprime (Natal 1,4MB deixou site lento)
         var VIDEO_LEVE_MAX_LADO_PDV = 720;
         function videoPrecisaComprimirPDV(meta) {
             if (!meta || !meta.size) return false;
@@ -18020,7 +17955,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         function videoComprimirPDV(arquivo, meta, progresso, cb, tentativa) {
             tentativa = tentativa || 1;
             var MAXW = tentativa > 1 ? 360 : 540, MAXH = tentativa > 1 ? 640 : 960;
-            var FPS = tentativa > 1 ? 20 : 24, BPS = tentativa > 1 ? 700000 : 1100000;
+            var FPS = tentativa > 1 ? 20 : 24, BPS = tentativa > 1 ? 500000 : 750000;
             var mime = videoMimeLevePDV();
             var canvasTeste = document.createElement('canvas');
             if (!mime || !canvasTeste.captureStream) { cb(null, 'este aparelho não suporta deixar o vídeo leve'); return; }
@@ -18283,13 +18218,54 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         window._testeTemaPDV = { normalizar: normalizarTemaPDV, atual: temaAtualPDV, publico: temaPublicoPDV, marcar: temaMarcarPDV, render: renderTemaConfigPDV };
 
         // ===== Loja aberta/fechada (Config > Loja) =====
-        // auto = horario; aberta/fechada = ordem manual do dono.
-        // Sobe em selo10Site/config (lojaManual), site aplica ao
-        // vivo; entre celulares na area propria "loja" do pdvConfig.
+        // auto = dias+horario marcados abaixo; aberta/fechada =
+        // ordem manual do dono. Sobe em selo10Site/config
+        // (lojaManual/lojaDias/lojaHoraAbertura/lojaHoraFechamento),
+        // site aplica ao vivo; entre celulares na area "loja".
+        var LOJA_DIAS_NOMES_PDV = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+        var LOJA_DIAS_CURTOS_PDV = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
         function normalizarLojaPDV(v) { return (v === 'aberta' || v === 'fechada') ? v : 'auto'; }
+        function normalizarLojaDiasPDV(v) {
+            if (!Array.isArray(v)) return [5, 6, 0];
+            var out = [];
+            v.forEach(function (d) { d = parseInt(d, 10); if (d >= 0 && d <= 6 && out.indexOf(d) < 0) out.push(d); });
+            return out.length ? out : [5, 6, 0];
+        }
+        function normalizarLojaHoraPDV(v, padrao) {
+            return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : padrao;
+        }
         function lojaAtualPDV() { return normalizarLojaPDV(garantirSelo10Config().lojaManual); }
         function lojaPublicoPDV() { return lojaAtualPDV(); }
-        function lojaRotuloPDV(v) { return v === 'aberta' ? '🟢 Aberta agora' : (v === 'fechada' ? '🔴 Fechada agora' : '🕐 Automático (horário)'); }
+        function lojaDiasAtualPDV() { return normalizarLojaDiasPDV(garantirSelo10Config().lojaDias); }
+        function lojaHorarioAtualPDV() {
+            var c = garantirSelo10Config();
+            var abre = normalizarLojaHoraPDV(c.lojaHoraAbertura, '18:00');
+            var fecha = normalizarLojaHoraPDV(c.lojaHoraFechamento, '23:30');
+            if (fecha <= abre) { abre = '18:00'; fecha = '23:30'; }
+            return { abre: abre, fecha: fecha };
+        }
+        function lojaHorarioPublicoPDV() {
+            var h = lojaHorarioAtualPDV();
+            return { lojaDias: lojaDiasAtualPDV(), lojaHoraAbertura: h.abre, lojaHoraFechamento: h.fecha };
+        }
+        function lojaDiasOrdenadosPDV(dias) {
+            return [1, 2, 3, 4, 5, 6, 0].filter(function (d) { return dias.indexOf(d) >= 0; });
+        }
+        function lojaDiasTextoPDV(dias) {
+            var nomes = lojaDiasOrdenadosPDV(normalizarLojaDiasPDV(dias)).map(function (d) { return LOJA_DIAS_NOMES_PDV[d]; });
+            if (nomes.length === 1) return nomes[0];
+            return nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
+        }
+        function lojaHoraTextoPDV(h) {
+            var p = String(h).split(':');
+            return p[1] === '00' ? (parseInt(p[0], 10) + 'h') : (parseInt(p[0], 10) + 'h' + p[1]);
+        }
+        function lojaHorarioTextoPDV() {
+            var h = lojaHorarioAtualPDV();
+            var curtos = lojaDiasOrdenadosPDV(lojaDiasAtualPDV()).map(function (d) { return LOJA_DIAS_CURTOS_PDV[d]; }).join(', ');
+            return curtos + ' • ' + lojaHoraTextoPDV(h.abre) + ' às ' + lojaHoraTextoPDV(h.fecha);
+        }
+        function lojaRotuloPDV(v) { return v === 'aberta' ? '🟢 Aberta agora' : (v === 'fechada' ? '🔴 Fechada agora' : '🕐 Automático (dias e horário)'); }
         function renderLojaConfigPDV() {
             var atual = lojaAtualPDV();
             [['auto', 'lojaBtnAuto'], ['aberta', 'lojaBtnAberta'], ['fechada', 'lojaBtnFechada']].forEach(function (par) {
@@ -18299,6 +18275,21 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 b.style.outline = marcado ? '4px solid var(--primary)' : 'none';
                 b.style.opacity = marcado ? '1' : '0.75';
             });
+            var dias = lojaDiasAtualPDV();
+            var caixaDias = document.getElementById('lojaDiasPDV');
+            if (caixaDias) {
+                caixaDias.innerHTML = [1, 2, 3, 4, 5, 6, 0].map(function (d) {
+                    var marcado = dias.indexOf(d) >= 0;
+                    return '<button type="button" onclick="lojaDiaPDV(' + d + ')" style="padding:14px 16px;font-size:16px;font-weight:800;border-radius:12px;border:2px solid ' + (marcado ? '#22c55e' : 'rgba(255,255,255,.25)') + ';background:' + (marcado ? 'linear-gradient(90deg,#166534,#22c55e)' : 'transparent') + ';color:#fff;opacity:' + (marcado ? '1' : '0.65') + ';">' + (marcado ? '✅ ' : '') + LOJA_DIAS_NOMES_PDV[d] + '</button>';
+                }).join('');
+            }
+            var h = lojaHorarioAtualPDV();
+            var inpAbre = document.getElementById('lojaHoraAberturaPDV');
+            var inpFecha = document.getElementById('lojaHoraFechamentoPDV');
+            if (inpAbre && document.activeElement !== inpAbre) inpAbre.value = h.abre;
+            if (inpFecha && document.activeElement !== inpFecha) inpFecha.value = h.fecha;
+            var resumo = document.getElementById('lojaHorarioResumoPDV');
+            if (resumo) resumo.textContent = 'Automático abre: ' + lojaDiasTextoPDV(dias) + ', das ' + h.abre + ' às ' + h.fecha + '.';
             var st = document.getElementById('lojaStatusPDV');
             if (st) st.textContent = 'Marcado agora: ' + lojaRotuloPDV(atual) + ' — o site já mostra assim.';
         }
@@ -18308,7 +18299,37 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             saveData(); renderLojaConfigPDV();
             showToast('🟢 Loja: ' + lojaRotuloPDV(c.lojaManual) + ' — o site muda ao vivo em segundos.');
         }
-        window._testeLojaPDV = { normalizar: normalizarLojaPDV, atual: lojaAtualPDV, publico: lojaPublicoPDV, marcar: lojaMarcarPDV, render: renderLojaConfigPDV };
+        function lojaDiaPDV(d) {
+            var c = garantirSelo10Config();
+            var dias = lojaDiasAtualPDV();
+            if (dias.indexOf(d) >= 0) {
+                if (dias.length === 1) { showToast('Deixe pelo menos um dia aberto marcado.', 'error'); return; }
+                dias = dias.filter(function (x) { return x !== d; });
+            } else {
+                dias.push(d);
+            }
+            c.lojaDias = normalizarLojaDiasPDV(dias);
+            saveData(); renderLojaConfigPDV();
+            showToast('📅 Dias abertos: ' + lojaDiasTextoPDV(c.lojaDias) + ' — o site muda ao vivo em segundos.');
+        }
+        function lojaHorarioPDV() {
+            var inpAbre = document.getElementById('lojaHoraAberturaPDV');
+            var inpFecha = document.getElementById('lojaHoraFechamentoPDV');
+            if (!inpAbre || !inpFecha) return;
+            var abre = normalizarLojaHoraPDV(inpAbre.value, '');
+            var fecha = normalizarLojaHoraPDV(inpFecha.value, '');
+            if (!abre || !fecha || fecha <= abre) {
+                showToast('O horário de fechar precisa ser depois do de abrir, no mesmo dia.', 'error');
+                renderLojaConfigPDV();
+                return;
+            }
+            var c = garantirSelo10Config();
+            c.lojaHoraAbertura = abre;
+            c.lojaHoraFechamento = fecha;
+            saveData(); renderLojaConfigPDV();
+            showToast('🕐 Horário automático: ' + abre + ' às ' + fecha + ' — o site muda ao vivo em segundos.');
+        }
+        window._testeLojaPDV = { normalizar: normalizarLojaPDV, normalizarDias: normalizarLojaDiasPDV, normalizarHora: normalizarLojaHoraPDV, atual: lojaAtualPDV, publico: lojaPublicoPDV, dias: lojaDiasAtualPDV, horario: lojaHorarioAtualPDV, horarioPublico: lojaHorarioPublicoPDV, diasTexto: lojaDiasTextoPDV, horarioTexto: lojaHorarioTextoPDV, marcar: lojaMarcarPDV, dia: lojaDiaPDV, salvarHorario: lojaHorarioPDV, render: renderLojaConfigPDV };
 
         function selo10ConfigPadrao() {
             return {
@@ -18332,6 +18353,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 convitePercentual: 0.30,
                 vozAtivo: true,
                 lojaManual: 'auto',
+                lojaDias: [5, 6, 0],
+                lojaHoraAbertura: '18:00',
+                lojaHoraFechamento: '23:30',
                 mostrarHorarioAgendado: true,
                 bloquearEventoHorario: true,
                 vozTexto: 'Peça falando! Toque no microfone e diga seu pedido',
@@ -18366,6 +18390,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             c.videosTopo = normalizarVideosPDV(c.videosTopo, false);
             c.tema = normalizarTemaPDV(c.tema);
             c.lojaManual = normalizarLojaPDV(c.lojaManual);
+            c.lojaDias = normalizarLojaDiasPDV(c.lojaDias);
+            c.lojaHoraAbertura = normalizarLojaHoraPDV(c.lojaHoraAbertura, '18:00');
+            c.lojaHoraFechamento = normalizarLojaHoraPDV(c.lojaHoraFechamento, '23:30');
+            if (c.lojaHoraFechamento <= c.lojaHoraAbertura) { c.lojaHoraAbertura = '18:00'; c.lojaHoraFechamento = '23:30'; }
             c.promoTresSaboresFora = normalizarPromoTresForaPDV(c.promoTresSaboresFora);
             if (typeof c.umToqueAtivo !== 'boolean') c.umToqueAtivo = true;
             c.umToqueSabores = normalizarUmToqueSaboresPDV(c.umToqueSabores);
@@ -18407,6 +18435,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (dados.videosAtivo !== undefined || dados.videos !== undefined || dados.videosQtd !== undefined || dados.videosTopoAtivo !== undefined || dados.videosTopo !== undefined || dados.videosTopoQtd !== undefined) { try { renderVideosConfigPDV(); } catch (e) {} }
             if (dados.tema !== undefined) { c.tema = normalizarTemaPDV(dados.tema); try { renderTemaConfigPDV(); } catch (e) {} }
             if (dados.lojaManual !== undefined) { c.lojaManual = normalizarLojaPDV(dados.lojaManual); try { renderLojaConfigPDV(); } catch (e) {} }
+            if (dados.lojaDias !== undefined) c.lojaDias = normalizarLojaDiasPDV(dados.lojaDias);
+            if (dados.lojaHoraAbertura !== undefined) c.lojaHoraAbertura = normalizarLojaHoraPDV(dados.lojaHoraAbertura, '18:00');
+            if (dados.lojaHoraFechamento !== undefined) c.lojaHoraFechamento = normalizarLojaHoraPDV(dados.lojaHoraFechamento, '23:30');
+            if (dados.lojaDias !== undefined || dados.lojaHoraAbertura !== undefined || dados.lojaHoraFechamento !== undefined) { try { renderLojaConfigPDV(); } catch (e) {} }
             if (dados.promoTresSaboresFora !== undefined) c.promoTresSaboresFora = normalizarPromoTresForaPDV(dados.promoTresSaboresFora);
             if (typeof dados.umToqueAtivo === 'boolean') c.umToqueAtivo = dados.umToqueAtivo;
             if (dados.umToqueSabores !== undefined) c.umToqueSabores = normalizarUmToqueSaboresPDV(dados.umToqueSabores);
