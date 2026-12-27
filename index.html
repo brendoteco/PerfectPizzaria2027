@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-pedir-ia-liga-desliga -->
+<!-- VERSAO: 2026-12-27-atendente-virtual -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -7941,13 +7941,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             <span class="venda-um-toque-sub">Abre a conversa com a mensagem já escrita</span>
         </button>
     </section>
-    <!-- PEDIR COM IA (27/12/2026, pedido do Brendo): conversa dentro
+    <!-- PEDIR COM ATENDENTE VIRTUAL (27/12/2026, pedido do Brendo): conversa dentro
          do site, logo abaixo do Pedir pelo WhatsApp. Monta o pedido
          com o cardapio real e cai na confirmacao que envia pro PDV. -->
-    <section class="venda-ia-primeira" id="vendaIaPrimeira" aria-label="Pedir com IA">
+    <section class="venda-ia-primeira" id="vendaIaPrimeira" aria-label="Pedir com atendente virtual">
         <button type="button" class="venda-ia-primeira-btn" id="vendaIaPrimeiraBtn" onclick="iaChatAbrir()">
-            <span class="venda-um-toque-titulo">🤖 Pedir com IA</span>
-            <span class="venda-um-toque-sub">Converse aqui mesmo — ela monta seu pedido e você só confirma</span>
+            <span class="venda-um-toque-titulo">🤖 Pedir com atendente virtual</span>
+            <span class="venda-um-toque-sub">Converse aqui mesmo — monta seu pedido e você só confirma</span>
         </button>
     </section>
     <!-- Segunda área de vídeos (17/12/2026 22:43): faixa EM CIMA,
@@ -8900,7 +8900,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         conviteAtivo: true,
         convitePercentual: 0.30,
         vozAtivo: true, // Pedido por voz (autoatendimento) — PDV > Config > Promoções
-        pedirIaAtivo: true, // Botao Pedir com IA (PDV > Config > Promocoes) — padrao ligado
+        pedirIaAtivo: true, // Botao Pedir com atendente virtual (PDV > Config > Promocoes) — padrao ligado
         mostrarHorarioAgendado: true, // selo "já agendado" no agendamento (PDV > Promoções)
         bloquearEventoHorario: true, // evento não entra em horário com outro evento
         botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, novamente:{lado:'esquerda',ordem:1}, guarana:{lado:'esquerda',ordem:2}, pizza:{lado:'esquerda',ordem:3}, microfone:{lado:'esquerda',ordem:4}, promo:{lado:'esquerda',ordem:5} }, // padrão: todos à esquerda
@@ -24429,7 +24429,7 @@ function closeLastOrdersModal() {
 
     // ---------- fala (resposta do site) ----------
     function vozFalar(texto, ouvirDepois, forcar, manterPergunta) {
-        // PEDIR COM IA: na conversa escrita, a "fala" vira balao no
+        // PEDIR COM ATENDENTE VIRTUAL: na conversa escrita, a "fala" vira balao no
         // chat — nao fala em voz alta nem abre o microfone sozinho.
         if (window.__iaChatAtivo) {
             if (!manterPergunta) {
@@ -27933,7 +27933,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-pedir-ia-liga-desliga';
+ var SELO10_VERSAO_ATUAL='2026-12-27-atendente-virtual';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
@@ -28146,7 +28146,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 })();
 </script>
 
-<!-- PEDIR COM IA (27/12/2026): conversa dentro do site, abaixo do
+<!-- PEDIR COM ATENDENTE VIRTUAL (27/12/2026): conversa dentro do site, abaixo do
      Pedir pelo WhatsApp. Usa o mesmo motor do pedido por voz/texto
      (cardapio, preco e disponibilidade reais vindos do PDV) e a
      mesma confirmacao que envia o pedido pra nuvem/PDV. -->
@@ -28175,10 +28175,10 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 .ia-entrada .ia-mic{background:#2a3942;color:#e9edef}
 .ia-entrada .ia-mic.ouvindo{background:#e53935;color:#fff}
 </style>
-<div id="iaChatOverlay" role="dialog" aria-modal="true" aria-label="Pedir com IA">
+<div id="iaChatOverlay" role="dialog" aria-modal="true" aria-label="Pedir com atendente virtual">
   <div class="ia-topo">
     <div class="ia-avatar" aria-hidden="true">🤖</div>
-    <div><div class="ia-nome">Perfect — Pedir com IA</div><div class="ia-status">● online · monta seu pedido aqui</div></div>
+    <div><div class="ia-nome">Perfect — Atendente virtual</div><div class="ia-status">● online · monta seu pedido aqui</div></div>
     <button type="button" class="ia-fechar" onclick="iaChatFechar()" aria-label="Fechar a conversa">✕</button>
   </div>
   <div class="ia-msgs" id="iaChatMsgs" aria-live="polite"></div>
@@ -28284,7 +28284,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
     window.iaChatAbrir = function () {
         if (aberto) return;
         if (typeof CONFIG !== 'undefined' && CONFIG.pedirIaAtivo === false) {
-            try { showToast('O pedido com IA está desligado no momento. Peça pelo cardápio ou pelo WhatsApp.', 'error'); } catch (e) {}
+            try { showToast('O atendente virtual está desligado no momento. Peça pelo cardápio ou pelo WhatsApp.', 'error'); } catch (e) {}
             return;
         }
         if (typeof CARDAPIO === 'undefined' || !CARDAPIO || !CARDAPIO.length) {
@@ -28293,7 +28293,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
         }
         var m = motor();
         if (!m || typeof window.vozAbrir !== 'function') {
-            try { showToast('Não consegui abrir a IA agora. Peça pelo WhatsApp ou pelo cardápio.', 'error'); } catch (e) {}
+            try { showToast('Não consegui abrir o atendente virtual agora. Peça pelo WhatsApp ou pelo cardápio.', 'error'); } catch (e) {}
             return;
         }
         aberto = true; fechando = false; ultimaDela = ''; ultimoResumo = '';
@@ -28313,7 +28313,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
             return;
         }
         if (!m.estado || !m.estado.aberto) {
-            balao('O cardápio ainda está carregando. Feche aqui, espere uns segundos e toque em Pedir com IA de novo. 🙏', false);
+            balao('O cardápio ainda está carregando. Feche aqui, espere uns segundos e toque em Pedir com atendente virtual de novo. 🙏', false);
             return;
         }
         try {
