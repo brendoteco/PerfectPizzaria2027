@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-26-codigo-sorte2 -->
+<!-- VERSAO: 2026-12-27-pedir-com-ia -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -7854,6 +7854,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         .venda-whats-primeira{max-width:860px;margin:0 auto 14px;padding:0 12px}
         .venda-whats-primeira-btn{width:100%;background:linear-gradient(135deg,#25D366,#128C4B);color:#fff;border:none;border-radius:18px;padding:18px 16px;cursor:pointer;touch-action:manipulation;box-shadow:0 12px 30px rgba(37,211,102,.45);text-align:center;font-family:inherit}
         .venda-whats-primeira-btn:active{transform:scale(.985)}
+        .venda-ia-primeira{max-width:860px;margin:0 auto 14px;padding:0 12px}
+        .venda-ia-primeira-btn{width:100%;background:linear-gradient(135deg,#7C3AED,#4C1D95);color:#fff;border:none;border-radius:18px;padding:18px 16px;cursor:pointer;touch-action:manipulation;box-shadow:0 12px 30px rgba(124,58,237,.45);text-align:center;font-family:inherit}
+        .venda-ia-primeira-btn:active{transform:scale(.985)}
         .venda-mais-pedidas{max-width:1100px;margin:4px auto 8px;padding:0 14px}
         .venda-mais-pedidas h3{font-size:22px;margin:8px 2px 4px;color:var(--text,#fff)}
         .venda-mais-pedidas .venda-mp-sub{color:var(--text-muted,#bbb);font-size:14px;margin:0 2px 12px}
@@ -7936,6 +7939,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         <button type="button" class="venda-whats-primeira-btn" id="vendaWhatsPrimeiraBtn" onclick="vendaPedirWhatsApp(this)">
             <span class="venda-um-toque-titulo">💬 Pedir pelo WhatsApp</span>
             <span class="venda-um-toque-sub">Abre a conversa com a mensagem já escrita</span>
+        </button>
+    </section>
+    <!-- PEDIR COM IA (27/12/2026, pedido do Brendo): conversa dentro
+         do site, logo abaixo do Pedir pelo WhatsApp. Monta o pedido
+         com o cardapio real e cai na confirmacao que envia pro PDV. -->
+    <section class="venda-ia-primeira" id="vendaIaPrimeira" aria-label="Pedir com IA">
+        <button type="button" class="venda-ia-primeira-btn" id="vendaIaPrimeiraBtn" onclick="iaChatAbrir()">
+            <span class="venda-um-toque-titulo">🤖 Pedir com IA</span>
+            <span class="venda-um-toque-sub">Converse aqui mesmo — ela monta seu pedido e você só confirma</span>
         </button>
     </section>
     <!-- Segunda área de vídeos (17/12/2026 22:43): faixa EM CIMA,
@@ -24414,6 +24426,20 @@ function closeLastOrdersModal() {
 
     // ---------- fala (resposta do site) ----------
     function vozFalar(texto, ouvirDepois, forcar, manterPergunta) {
+        // PEDIR COM IA: na conversa escrita, a "fala" vira balao no
+        // chat — nao fala em voz alta nem abre o microfone sozinho.
+        if (window.__iaChatAtivo) {
+            if (!manterPergunta) {
+                voz.perguntaAtual = texto;
+                var elChat = document.getElementById('vozPergunta');
+                if (elChat) elChat.textContent = texto;
+                if (typeof window.__iaChatMensagem === 'function') {
+                    try { window.__iaChatMensagem(texto); } catch (e) {}
+                }
+            }
+            vozPararEscuta();
+            return;
+        }
         // Saudação inicial: UMA única vez por abertura da tela. Se o fluxo
         // voltar para a etapa do pedido, não saúda de novo — só ouve.
         var ehSaudacao = /^Olá! O que você quer pedir/.test(texto);
@@ -26871,6 +26897,8 @@ function closeLastOrdersModal() {
         }, 250);
     };
     function vozFalarFora(texto, ouvirDepois) {
+        if (window.__iaChatAtivo) return;
+        if (window.__iaChatFechouEm && (Date.now() - window.__iaChatFechouEm) < 5000) return;
         if (!voz.som || !('speechSynthesis' in window)) return;
         try {
             window.speechSynthesis.cancel();
@@ -26909,7 +26937,7 @@ function closeLastOrdersModal() {
         voz.telefoneFalado = '';
         voz.ultimaRemocao = null;
         var overlay = document.getElementById('vozOverlay');
-        if (overlay) overlay.classList.add('ativo');
+        if (overlay && !window.__iaChatAtivo) overlay.classList.add('ativo');
         document.body.style.overflow = 'hidden';
         var t = document.getElementById('vozTranscricao');
         if (t) t.textContent = '';
@@ -26925,11 +26953,15 @@ function closeLastOrdersModal() {
         var overlay = document.getElementById('vozOverlay');
         if (overlay) overlay.classList.remove('ativo');
         document.body.style.overflow = '';
+        if (window.__iaChatAtivo && typeof window.__iaChatMotorFechou === 'function') {
+            try { window.__iaChatMotorFechou(); } catch (e) {}
+        }
     }
     window.vozCancelar = function () {
         // Fecha sem mexer no carrinho que já existia.
+        var eraChat = !!window.__iaChatAtivo;
         vozFechar();
-        try { showToast('Pedido por voz cancelado. Seu carrinho continua como estava.'); } catch (e) {}
+        try { showToast(eraChat ? 'Conversa fechada. Seu carrinho continua como estava.' : 'Pedido por voz cancelado. Seu carrinho continua como estava.'); } catch (e) {}
     };
     function vozAtualizarBotao() {
         var btn = document.getElementById('vozBotaoFlutuante');
@@ -27895,7 +27927,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-26-codigo-sorte2';
+ var SELO10_VERSAO_ATUAL='2026-12-27-pedir-com-ia';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
@@ -27991,6 +28023,8 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
           fechar: function () { if (!chamar('fecharUpsellBorda')) tirar('upsellBordaOverlay', 'ativo'); } },
         { chave: 'voz', aberta: function () { return tem('vozOverlay', 'ativo'); },
           fechar: function () { if (!chamar('vozCancelar')) tirar('vozOverlay', 'ativo'); } },
+        { chave: 'iaChat', aberta: function () { return tem('iaChatOverlay', 'ativo'); },
+          fechar: function () { if (!chamar('iaChatFechar')) tirar('iaChatOverlay', 'ativo'); } },
         { chave: 'sabor', aberta: function () { return !!el('tercoModal'); },
           fechar: function () { if (!chamar('fecharTrocarTerco')) { var m = el('tercoModal'); if (m) m.remove(); } } },
         { chave: 'video', aberta: function () { return !!el('videoModalSite'); },
@@ -28073,7 +28107,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
          'adicionaisModal','promoModalOverlay','fidelityModal','lastOrdersModal','selfiePromoModal',
          'cronoModalOverlay','pzModalOverlay','premioEscolhaModal','modalParabensDesconto',
          'nc-modal-overlay','confirmacaoOverlay','conviteModal','upsellBordaOverlay','vozOverlay',
-         'confirmGenericoOverlay','detalhesPizzaOverlay'].forEach(function (id) { ids[id] = true; });
+         'confirmGenericoOverlay','detalhesPizzaOverlay','iaChatOverlay'].forEach(function (id) { ids[id] = true; });
         var observador = new MutationObserver(function (mutacoes) {
             for (var i = 0; i < mutacoes.length; i++) {
                 var m = mutacoes[i];
@@ -28101,5 +28135,246 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
     };
 })();
 </script>
+
+<!-- PEDIR COM IA (27/12/2026): conversa dentro do site, abaixo do
+     Pedir pelo WhatsApp. Usa o mesmo motor do pedido por voz/texto
+     (cardapio, preco e disponibilidade reais vindos do PDV) e a
+     mesma confirmacao que envia o pedido pra nuvem/PDV. -->
+<style>
+#iaChatOverlay{display:none;position:fixed;inset:0;height:100dvh;z-index:99990;background:#0b141a;font-family:inherit}
+#iaChatOverlay.ativo{display:flex;flex-direction:column}
+.ia-topo{display:flex;align-items:center;gap:10px;background:#1f2c34;color:#fff;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.ia-topo .ia-avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#7C3AED,#4C1D95);display:flex;align-items:center;justify-content:center;font-size:22px;flex:0 0 auto}
+.ia-topo .ia-nome{font-weight:900;font-size:17px;line-height:1.15}
+.ia-topo .ia-status{font-size:13px;color:#25D366;font-weight:700}
+.ia-topo .ia-fechar{margin-left:auto;background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:999px;width:42px;height:42px;font-size:19px;cursor:pointer;touch-action:manipulation}
+.ia-msgs{flex:1;overflow-y:auto;padding:14px 12px 8px;background:#0b141a;background-image:radial-gradient(rgba(255,255,255,.045) 1px,transparent 1px);background-size:18px 18px;-webkit-overflow-scrolling:touch}
+.ia-balao{max-width:86%;padding:10px 13px;border-radius:14px;margin:0 0 9px;font-size:16px;line-height:1.42;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.ia-balao.ia-dela{background:#1f2c34;color:#e9edef;border-top-left-radius:3px;margin-right:auto}
+.ia-balao.ia-minha{background:#005c4b;color:#e7ffdb;border-top-right-radius:3px;margin-left:auto}
+.ia-resumo{display:none;margin:0 12px 8px;background:#fff8e1;color:#4e342e;border:2px solid #FFD23F;border-radius:14px;padding:10px 13px;font-size:15px;font-weight:700;line-height:1.45;white-space:pre-wrap;max-height:32vh;overflow-y:auto}
+.ia-chips{display:flex;gap:8px;flex-wrap:wrap;padding:2px 12px 10px;background:#0b141a}
+.ia-chips button{background:#1f2c34;color:#e9edef;border:1.5px solid #25D366;border-radius:999px;padding:11px 15px;font-size:15px;font-weight:800;cursor:pointer;touch-action:manipulation;font-family:inherit}
+.ia-chips button.principal{background:#25D366;color:#06351f}
+.ia-chips button:active{transform:scale(.97)}
+.ia-entrada{display:flex;gap:8px;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#1f2c34}
+.ia-entrada input{flex:1;min-width:0;border:none;border-radius:999px;padding:15px 17px;font-size:16px;background:#2a3942;color:#e9edef;outline:none;font-family:inherit}
+.ia-entrada input::placeholder{color:#8696a0}
+.ia-entrada .ia-btn{flex:0 0 auto;width:52px;height:52px;border:none;border-radius:50%;background:#25D366;color:#06351f;font-size:22px;cursor:pointer;touch-action:manipulation}
+.ia-entrada .ia-btn:active{transform:scale(.95)}
+.ia-entrada .ia-mic{background:#2a3942;color:#e9edef}
+.ia-entrada .ia-mic.ouvindo{background:#e53935;color:#fff}
+</style>
+<div id="iaChatOverlay" role="dialog" aria-modal="true" aria-label="Pedir com IA">
+  <div class="ia-topo">
+    <div class="ia-avatar" aria-hidden="true">🤖</div>
+    <div><div class="ia-nome">Perfect — Pedir com IA</div><div class="ia-status">● online · monta seu pedido aqui</div></div>
+    <button type="button" class="ia-fechar" onclick="iaChatFechar()" aria-label="Fechar a conversa">✕</button>
+  </div>
+  <div class="ia-msgs" id="iaChatMsgs" aria-live="polite"></div>
+  <div class="ia-resumo" id="iaChatResumo"></div>
+  <div class="ia-chips" id="iaChatChips"></div>
+  <div class="ia-entrada">
+    <input type="text" id="iaChatTexto" placeholder="Escreva seu pedido… ex.: grande metade calabresa metade portuguesa" autocomplete="off" enterkeyhint="send"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();iaChatEnviar();}">
+    <button type="button" class="ia-btn ia-mic" id="iaChatMic" onclick="iaChatMicrofone()" aria-label="Falar o pedido">🎙️</button>
+    <button type="button" class="ia-btn" onclick="iaChatEnviar()" aria-label="Enviar">➤</button>
+  </div>
+</div>
+<script>
+(function () {
+    'use strict';
+    var aberto = false, ultimaDela = '', ultimoResumo = '', fechando = false;
+
+    function el(id) { return document.getElementById(id); }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+    }
+    // Adapta o texto do motor (feito pra voz) pra conversa escrita.
+    function adaptar(t) {
+        return String(t || '')
+            .replace(/Pode falar/g, 'Pode escrever')
+            .replace(/pode falar/g, 'pode escrever')
+            .replace(/Fale sim ou não/g, 'Toque em Sim ou escreva sim')
+            .replace(/Fale o pedido de novo/g, 'Escreva o pedido de novo')
+            .replace(/fale primeira ou segunda/g, 'escreva primeira ou segunda')
+            .replace(/Fale seu telefone/g, 'Escreva seu telefone')
+            .replace(/falar: /g, 'escrever: ')
+            .replace(/ou falar:/g, 'ou escrever:')
+            .replace(/corrigir falando/g, 'corrigir escrevendo')
+            .replace(/Não consegui ouvir/g, 'Não consegui entender')
+            .replace(/Pode falar de novo/g, 'Pode escrever de novo');
+    }
+    function rolar() {
+        var m = el('iaChatMsgs');
+        if (m) setTimeout(function () { m.scrollTop = m.scrollHeight; }, 30);
+    }
+    function balao(texto, minha) {
+        var m = el('iaChatMsgs');
+        if (!m || !texto) return;
+        var d = document.createElement('div');
+        d.className = 'ia-balao ' + (minha ? 'ia-minha' : 'ia-dela');
+        d.textContent = texto;
+        m.appendChild(d);
+        rolar();
+    }
+    // O motor chama isto a cada "fala" dele no modo chat.
+    window.__iaChatMensagem = function (texto) {
+        if (!aberto) return;
+        var t = adaptar(texto);
+        if (!t || t === ultimaDela) { sincronizar(); return; }
+        ultimaDela = t;
+        balao(t, false);
+        sincronizar();
+    };
+    // Espelha os botoes de opcao do motor e o resumo do pedido.
+    function sincronizar() {
+        setTimeout(function () {
+            if (!aberto) return;
+            try {
+                var op = el('vozOpcoes'), chips = el('iaChatChips');
+                if (op && chips) {
+                    chips.innerHTML = op.innerHTML.replace(/voz-opcao/g, '');
+                    Array.prototype.forEach.call(chips.querySelectorAll('button'), function (b) {
+                        b.addEventListener('click', function () {
+                            balao(b.textContent.trim(), true);
+                            ultimaDela = '';
+                            setTimeout(sincronizar, 90);
+                        });
+                    });
+                }
+                var r = el('vozResumo'), caixa = el('iaChatResumo');
+                if (r && caixa) {
+                    var txt = (r.style.display !== 'none') ? (r.textContent || '') : '';
+                    if (txt !== ultimoResumo) {
+                        ultimoResumo = txt;
+                        caixa.textContent = txt ? ('🧾 Seu pedido:\n' + txt) : '';
+                        caixa.style.display = txt ? 'block' : 'none';
+                        rolar();
+                    }
+                }
+            } catch (e) {}
+        }, 60);
+    }
+    function motor() {
+        try { if (typeof window.__vozCarregar === 'function') window.__vozCarregar(); } catch (e) {}
+        return window._testeVoz || null;
+    }
+    window.iaChatAbrir = function () {
+        if (aberto) return;
+        if (typeof CONFIG !== 'undefined' && CONFIG.vozAtivo === false) {
+            try { showToast('O pedido com IA está desligado no momento. Peça pelo cardápio ou pelo WhatsApp.', 'error'); } catch (e) {}
+            return;
+        }
+        if (typeof CARDAPIO === 'undefined' || !CARDAPIO || !CARDAPIO.length) {
+            try { showToast('Cardápio ainda carregando — espere alguns segundos e toque de novo.', 'error'); } catch (e) {}
+            return;
+        }
+        var m = motor();
+        if (!m || typeof window.vozAbrir !== 'function') {
+            try { showToast('Não consegui abrir a IA agora. Peça pelo WhatsApp ou pelo cardápio.', 'error'); } catch (e) {}
+            return;
+        }
+        aberto = true; fechando = false; ultimaDela = ''; ultimoResumo = '';
+        window.__iaChatAtivo = true;
+        el('iaChatMsgs').innerHTML = '';
+        el('iaChatChips').innerHTML = '';
+        var caixa = el('iaChatResumo');
+        caixa.textContent = ''; caixa.style.display = 'none';
+        el('iaChatOverlay').classList.add('ativo');
+        document.body.style.overflow = 'hidden';
+        var mic = el('iaChatMic');
+        if (mic) mic.style.display = (window.SpeechRecognition || window.webkitSpeechRecognition) ? '' : 'none';
+        try {
+            window.vozAbrir();
+        } catch (e) {
+            balao('Ops, tive um problema pra começar. Toque no ✕ e peça pelo WhatsApp ou pelo cardápio, por favor. 🙏', false);
+            return;
+        }
+        if (!m.estado || !m.estado.aberto) {
+            balao('O cardápio ainda está carregando. Feche aqui, espere uns segundos e toque em Pedir com IA de novo. 🙏', false);
+            return;
+        }
+        try {
+            if (typeof window.lojaAbertaAgora === 'function' && !window.lojaAbertaAgora()) {
+                balao('A loja está fechada agora, mas eu monto seu pedido do mesmo jeito: na confirmação você escolhe o dia e o horário do agendamento. 📅', false);
+            }
+        } catch (e) {}
+        sincronizar();
+        setTimeout(function () { try { el('iaChatTexto').focus(); } catch (e) {} }, 350);
+    };
+    function fecharTela() {
+        aberto = false;
+        window.__iaChatAtivo = false;
+        window.__iaChatFechouEm = Date.now();
+        el('iaChatOverlay').classList.remove('ativo');
+        document.body.style.overflow = '';
+    }
+    // Motor fechou (finalizou -> confirmacao, ou cancelou): fecha o chat.
+    window.__iaChatMotorFechou = function () {
+        if (!aberto || fechando) return;
+        fechando = true;
+        fecharTela();
+    };
+    window.iaChatFechar = function () {
+        if (!aberto) return;
+        fechando = true;
+        try { if (typeof window.vozCancelar === 'function') window.vozCancelar(); } catch (e) {}
+        fecharTela();
+    };
+    window.iaChatEnviar = function () {
+        if (!aberto) return;
+        var input = el('iaChatTexto');
+        var frase = (input.value || '').trim();
+        if (!frase) return;
+        input.value = '';
+        balao(frase, true);
+        ultimaDela = '';
+        var m = motor();
+        try {
+            if (!m) throw new Error('motor');
+            m.responder(frase);
+        } catch (e) {
+            try { console.error('iaChat', e); } catch (e2) {}
+            balao('Ops, não consegui entender agora. Tente escrever de outro jeito, ex.: "uma grande de calabresa sem borda" — ou toque no ✕ e peça pelo WhatsApp. 🙏', false);
+        }
+        sincronizar();
+    };
+    window.iaChatMicrofone = function () {
+        var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Ctor) {
+            balao('Seu navegador não tem microfone aqui — pode escrever o pedido que eu monto igual. 😊', false);
+            return;
+        }
+        var btn = el('iaChatMic');
+        try {
+            var rec = new Ctor();
+            rec.lang = 'pt-BR';
+            rec.interimResults = false;
+            rec.maxAlternatives = 1;
+            if (btn) btn.classList.add('ouvindo');
+            rec.onresult = function (ev) {
+                var txt = '';
+                try { txt = ev.results[0][0].transcript || ''; } catch (e) {}
+                if (btn) btn.classList.remove('ouvindo');
+                if (txt) { el('iaChatTexto').value = txt; window.iaChatEnviar(); }
+            };
+            rec.onerror = function () {
+                if (btn) btn.classList.remove('ouvindo');
+                balao('Não consegui ouvir. Pode escrever o pedido aqui embaixo. 😊', false);
+            };
+            rec.onend = function () { if (btn) btn.classList.remove('ouvindo'); };
+            rec.start();
+        } catch (e) {
+            if (btn) btn.classList.remove('ouvindo');
+            balao('Não consegui abrir o microfone. Pode escrever o pedido aqui embaixo. 😊', false);
+        }
+    };
+    // Voltar do celular: camada 'iaChat' no sistema de voltar do site.
+})();
+</script>
+
 </body>
 </html>
