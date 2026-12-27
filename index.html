@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-borda-explicita -->
+<!-- VERSAO: 2026-12-27-atendente-persistente -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -27962,7 +27962,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-borda-explicita';
+ var SELO10_VERSAO_ATUAL='2026-12-27-atendente-persistente';
  try{var _u=new URL(location.href);if(_u.searchParams.has('atualiza')||_u.searchParams.has('guardiao')||_u.searchParams.has('vcheck')){_u.searchParams.delete('atualiza');_u.searchParams.delete('guardiao');_u.searchParams.delete('vcheck');history.replaceState(null,'',_u.href);}}catch(e){}
  var checadaEm=0;
  var pendenteDesde=0;
@@ -28213,6 +28213,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
   <div class="ia-topo">
     <div class="ia-avatar" aria-hidden="true">🤖</div>
     <div><div class="ia-nome">Perfect — Atendente virtual</div><div class="ia-status">● online · monta seu pedido aqui</div></div>
+    <button type="button" class="ia-fechar" onclick="iaChatRecomecar()" aria-label="Começar de novo" title="Começar de novo" style="font-size:16px">🔄</button>
     <button type="button" class="ia-fechar" onclick="iaChatFechar()" aria-label="Fechar a conversa">✕</button>
   </div>
   <div class="ia-msgs" id="iaChatMsgs" aria-live="polite"></div>
@@ -28229,6 +28230,48 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 (function () {
     'use strict';
     var aberto = false, ultimaDela = '', ultimoResumo = '', fechando = false;
+    // Conversa persistente (27/12): sair da pagina nao apaga nada.
+    // Balões, pedido montado (estado do motor), opcoes, resumo e
+    // rascunho ficam salvos no aparelho e voltam ao reabrir.
+    var IA_CHAVE = 'perfect_atendente_virtual_v1';
+    function iaSalvar() {
+        try {
+            if (!aberto) return;
+            var m = window._testeVoz, estado = null;
+            if (m && m.estado) {
+                estado = {};
+                Object.keys(m.estado).forEach(function (k) {
+                    if (/timer|reconhecimento/i.test(k)) return;
+                    try { estado[k] = JSON.parse(JSON.stringify(m.estado[k])); } catch (e) {}
+                });
+                estado.ouvindo = false; estado.aguardandoResposta = false;
+            }
+            var baloes = [];
+            Array.prototype.forEach.call(el('iaChatMsgs').children, function (d) {
+                baloes.push({ t: d.textContent, minha: d.className.indexOf('ia-minha') >= 0 });
+            });
+            var op = el('vozOpcoes'), r = el('vozResumo');
+            localStorage.setItem(IA_CHAVE, JSON.stringify({
+                quando: Date.now(), baloes: baloes.slice(-80), estado: estado,
+                opcoes: op ? op.innerHTML : '',
+                resumo: r ? r.textContent : '', resumoVisivel: !!(r && r.style.display !== 'none'),
+                rascunho: el('iaChatTexto') ? el('iaChatTexto').value : '',
+                ultimaDela: ultimaDela
+            }));
+        } catch (e) {}
+    }
+    function iaLerSalvo() {
+        try {
+            var d = JSON.parse(localStorage.getItem(IA_CHAVE) || 'null');
+            if (!d || !d.baloes || !d.baloes.length) return null;
+            if (Date.now() - (d.quando || 0) > 12 * 60 * 60 * 1000) { localStorage.removeItem(IA_CHAVE); return null; }
+            return d;
+        } catch (e) { return null; }
+    }
+    function iaApagarSalvo() { try { localStorage.removeItem(IA_CHAVE); } catch (e) {} }
+    window.addEventListener('pagehide', iaSalvar);
+    window.addEventListener('beforeunload', iaSalvar);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) iaSalvar(); });
 
     function el(id) { return document.getElementById(id); }
     function esc(s) {
@@ -28263,6 +28306,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
         d.textContent = texto;
         m.appendChild(d);
         rolar();
+        iaSalvar();
     }
     // O motor chama isto a cada "fala" dele no modo chat.
     window.__iaChatMensagem = function (texto) {
@@ -28300,6 +28344,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
                     }
                 }
             } catch (e) {}
+            iaSalvar();
         }, 60);
     }
     function motor() {
@@ -28340,6 +28385,28 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
         document.body.style.overflow = 'hidden';
         var mic = el('iaChatMic');
         if (mic) mic.style.display = (window.SpeechRecognition || window.webkitSpeechRecognition) ? '' : 'none';
+        var salvo = iaLerSalvo();
+        if (salvo && salvo.estado && m.estado) {
+            try {
+                Object.keys(salvo.estado).forEach(function (k) { m.estado[k] = salvo.estado[k]; });
+                m.estado.aberto = true; m.estado.ouvindo = false;
+                ultimaDela = salvo.ultimaDela || '';
+                salvo.baloes.forEach(function (b) {
+                    var d = document.createElement('div');
+                    d.className = 'ia-balao ' + (b.minha ? 'ia-minha' : 'ia-dela');
+                    d.textContent = b.t;
+                    el('iaChatMsgs').appendChild(d);
+                });
+                var op = el('vozOpcoes'); if (op) op.innerHTML = salvo.opcoes || '';
+                var r = el('vozResumo');
+                if (r) { r.textContent = salvo.resumo || ''; r.style.display = salvo.resumoVisivel ? '' : 'none'; }
+                if (salvo.rascunho) el('iaChatTexto').value = salvo.rascunho;
+                balao('Voltei! Continuei sua conversa de onde você parou — nada foi apagado. 😊 Pode continuar daqui, ou toque em 🔄 pra começar de novo.', false);
+                sincronizar(); rolar();
+                setTimeout(function () { try { el('iaChatTexto').focus(); } catch (e) {} }, 350);
+                return;
+            } catch (e) { iaApagarSalvo(); }
+        }
         try {
             window.vozAbrir();
         } catch (e) {
@@ -28367,15 +28434,31 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
     }
     // Motor fechou (finalizou -> confirmacao, ou cancelou): fecha o chat.
     window.__iaChatMotorFechou = function () {
+        iaApagarSalvo();
         if (!aberto || fechando) return;
         fechando = true;
         fecharTela();
     };
     window.iaChatFechar = function () {
         if (!aberto) return;
+        iaSalvar();
         fechando = true;
-        try { if (typeof window.vozCancelar === 'function') window.vozCancelar(); } catch (e) {}
+        // Nao cancela: a conversa e o pedido montado ficam salvos
+        // e voltam ao tocar em Pedir com atendente virtual.
+        var m = motor();
+        if (m && m.estado) m.estado.aberto = false;
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
         fecharTela();
+        try { showToast('Conversa salva. Toque em Pedir com atendente virtual pra continuar de onde parou. 😊'); } catch (e) {}
+    };
+    window.iaChatRecomecar = function () {
+        iaApagarSalvo();
+        if (!aberto) return;
+        fechando = true;
+        var m = motor();
+        if (m && m.estado) m.estado.aberto = false;
+        fecharTela();
+        setTimeout(function () { window.iaChatAbrir(); }, 60);
     };
     window.iaChatEnviar = function () {
         if (!aberto) return;
@@ -28431,6 +28514,8 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
             balao('Não consegui abrir o microfone. Pode escrever o pedido aqui embaixo. 😊', false);
         }
     };
+    var campoTexto = el('iaChatTexto');
+    if (campoTexto) campoTexto.addEventListener('input', iaSalvar);
     // Voltar do celular: camada 'iaChat' no sistema de voltar do site.
 })();
 </script>
