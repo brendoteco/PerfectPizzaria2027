@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-atendente-ao-vivo-pdv -->
+<!-- VERSAO: 2026-12-27-zoom-carrinho-visivel -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -27972,7 +27972,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-atendente-ao-vivo-pdv';
+ var SELO10_VERSAO_ATUAL='2026-12-27-zoom-carrinho-visivel';
  try{var _u=new URL(location.href);if(_u.searchParams.has('atualiza')||_u.searchParams.has('guardiao')||_u.searchParams.has('vcheck')){_u.searchParams.delete('atualiza');_u.searchParams.delete('guardiao');_u.searchParams.delete('vcheck');history.replaceState(null,'',_u.href);}}catch(e){}
  var checadaEm=0;
  var pendenteDesde=0;
@@ -28578,4 +28578,111 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 </script>
 
 </body>
+
+<!-- ZOOM/ACESSIBILIDADE 27/12/2026: carrinho e finalizar sempre visiveis
+     mesmo com zoom grande / fonte grande do celular (idosos).
+     Aditivo: nao muda cardapio, precos, carrinho nem o fluxo do pedido. -->
+<style id="zoomCarrinhoCss">
+  /* Cabecalho: a sacolinha nunca e empurrada para fora da tela.
+     Quem encolhe e o nome/slogan, nunca os botoes. */
+  .header-content{min-width:0}
+  .logo{min-width:0;flex:1 1 auto}
+  .logo-text{min-width:0;overflow:hidden}
+  .logo-text h1{overflow:hidden;text-overflow:ellipsis}
+  .logo-text p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .header-actions{flex:0 0 auto}
+  .cart-btn,.fidelity-btn{flex:0 0 auto}
+  @media (max-width:480px){
+    .header{padding-left:10px;padding-right:10px}
+    .header-content{gap:6px}
+    .logo{gap:6px}
+    .logo-text p{display:none!important}
+    .status-indicator{padding:7px 10px;gap:5px}
+    .header-actions{gap:6px}
+  }
+  @media (max-width:340px){
+    /* Zoom bem grande / tela bem estreita: sai o nome, fica a pizza,
+       o Aberto/Fechado e a sacolinha sempre na tela. */
+    .logo-text{display:none!important}
+    .status-indicator{padding:7px 9px;font-size:12px}
+    .cart-btn,.fidelity-btn{width:46px;height:46px}
+  }
+  /* Barra grande fixa embaixo: aparece so quando ha item no carrinho.
+     Fica acima dos botoes flutuantes (OPCOES/WhatsApp continuam livres
+     embaixo dela) e abaixo de carrinho/confirmacao/atendente (z maior),
+     entao some sozinha quando qualquer um deles abre. */
+  #barraCarrinhoZoom{
+    display:none;position:fixed;z-index:1500;
+    left:calc(10px + var(--safe-left,0px));right:calc(10px + var(--safe-right,0px));
+    bottom:calc(96px + var(--safe-bottom,0px));
+    max-width:560px;margin:0 auto;box-sizing:border-box;
+    background:#1ebe5d;color:#fff;border:3px solid #fff;border-radius:16px;
+    padding:16px 14px;font-family:inherit;font-size:19px;font-weight:900;
+    line-height:1.25;text-align:center;cursor:pointer;
+    box-shadow:0 12px 32px rgba(0,0,0,.55);touch-action:manipulation;
+  }
+  #barraCarrinhoZoom:active{transform:scale(.99)}
+  body.com-barra-carrinho{padding-bottom:190px}
+  /* Carrinho aberto: total + Finalizar presos no rodape, itens rolam
+     no meio -- vale em qualquer zoom/altura de tela. */
+  .cart-sidebar{max-width:min(480px,100vw)}
+  .cart-scroll{flex:1 1 auto;min-height:0;overflow-y:auto}
+  .cart-footer{flex-shrink:0}
+  .btn-checkout{min-height:56px;font-size:19px;flex-wrap:wrap}
+  .cart-total{flex-wrap:wrap;gap:4px 10px}
+  @media (max-width:400px){
+    .cart-footer{padding-left:12px;padding-right:12px}
+    .confirmacao-overlay{padding:10px}
+    .confirmacao-box{padding:20px 14px;max-height:calc(100dvh - 20px)}
+  }
+</style>
+<button type="button" id="barraCarrinhoZoom" aria-label="Abrir carrinho e finalizar pedido"></button>
+<script>
+(function(){
+  var barra=document.getElementById('barraCarrinhoZoom');
+  if(!barra) return;
+  function visivel(el){
+    if(!el) return false;
+    var st=window.getComputedStyle(el);
+    return st.display!=='none'&&st.visibility!=='hidden'&&Number(st.opacity||1)>0;
+  }
+  function atualizar(){
+    try{
+      var n=0,total='';
+      if(window.AppState&&Array.isArray(AppState.cart)){
+        n=AppState.cart.reduce(function(s,i){return s+(Number(i&&i.qty)||0)},0);
+      }
+      if(!n){
+        var cc=document.getElementById('cartCount');
+        n=cc?parseInt(cc.textContent,10)||0:0;
+      }
+      var ct=document.getElementById('cartTotal');
+      if(ct) total=(ct.textContent||'').trim();
+      var carrinhoAberto=document.getElementById('cartSidebar');
+      carrinhoAberto=!!(carrinhoAberto&&carrinhoAberto.classList.contains('active'));
+      var bloqueado=carrinhoAberto
+        ||visivel(document.getElementById('confirmacaoOverlay'))
+        ||visivel(document.querySelector('.confirmacao-overlay.active'))
+        ||visivel(document.getElementById('iaChatOverlay'));
+      var mostrar=n>0&&!bloqueado;
+      barra.style.display=mostrar?'block':'none';
+      document.body.classList.toggle('com-barra-carrinho',mostrar);
+      if(mostrar){
+        barra.textContent='\uD83D\uDED2 Carrinho ('+n+(n===1?' item':' itens')+')'
+          +(total&&total!=='R$ 0,00'?' \u2022 '+total:'')+' \u2014 Finalizar \u203A';
+      }
+    }catch(e){/* nunca trava a pagina por causa da barra */}
+  }
+  barra.addEventListener('click',function(){
+    if(typeof window.toggleCart==='function'){window.toggleCart();return;}
+    var b=document.querySelector('.cart-btn'); if(b) b.click();
+  });
+  atualizar();
+  setInterval(atualizar,600);
+  document.addEventListener('click',function(){setTimeout(atualizar,80)},true);
+  window.addEventListener('resize',atualizar);
+  window.__barraCarrinhoZoomAtualizar=atualizar;
+})();
+</script>
+
 </html>
