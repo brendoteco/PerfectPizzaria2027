@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-pedir-com-ia-atualiza2 -->
+<!-- VERSAO: 2026-12-27-pedir-ia-liga-desliga -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -8900,6 +8900,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         conviteAtivo: true,
         convitePercentual: 0.30,
         vozAtivo: true, // Pedido por voz (autoatendimento) — PDV > Config > Promoções
+        pedirIaAtivo: true, // Botao Pedir com IA (PDV > Config > Promocoes) — padrao ligado
         mostrarHorarioAgendado: true, // selo "já agendado" no agendamento (PDV > Promoções)
         bloquearEventoHorario: true, // evento não entra em horário com outro evento
         botoesFlutuantes: { whatsapp:{lado:'esquerda',ordem:0}, novamente:{lado:'esquerda',ordem:1}, guarana:{lado:'esquerda',ordem:2}, pizza:{lado:'esquerda',ordem:3}, microfone:{lado:'esquerda',ordem:4}, promo:{lado:'esquerda',ordem:5} }, // padrão: todos à esquerda
@@ -9331,7 +9332,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
                     comboCronometroTexto: dados.comboCronometroTexto,
                     selfieAtiva: dados.selfieAtiva, selfieHoraInicio: dados.selfieHoraInicio, selfieHoraFim: dados.selfieHoraFim,
                     selfiePremio: dados.selfiePremio, selfieInstagram: dados.selfieInstagram,
-                    vozAtivo: dados.vozAtivo, vozTexto: dados.vozTexto,
+                    vozAtivo: dados.vozAtivo, pedirIaAtivo: dados.pedirIaAtivo, vozTexto: dados.vozTexto,
                     mostrarHorarioAgendado: dados.mostrarHorarioAgendado, bloquearEventoHorario: dados.bloquearEventoHorario,
                     botoesFlutuantes: dados.botoesFlutuantes,
                     promoTresSaboresFora: dados.promoTresSaboresFora,
@@ -10413,6 +10414,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             }
             if (typeof dados.conviteAtivo === 'boolean') CONFIG.conviteAtivo = dados.conviteAtivo;
             if (typeof dados.vozAtivo === 'boolean') CONFIG.vozAtivo = dados.vozAtivo;
+            if (typeof dados.pedirIaAtivo === 'boolean') CONFIG.pedirIaAtivo = dados.pedirIaAtivo;
+            try { if (typeof window.iaAtualizarBotao === 'function') window.iaAtualizarBotao(); } catch (e) {}
             if (typeof dados.mostrarHorarioAgendado === 'boolean') CONFIG.mostrarHorarioAgendado = dados.mostrarHorarioAgendado;
             if (typeof dados.bloquearEventoHorario === 'boolean') CONFIG.bloquearEventoHorario = dados.bloquearEventoHorario;
             try { if (typeof window._agendaHorariosRefresh === 'function') window._agendaHorariosRefresh(); } catch (e) {}
@@ -26911,7 +26914,7 @@ function closeLastOrdersModal() {
 
     // ---------- abrir / fechar / config ----------
     window.vozAbrir = function () {
-        if (typeof CONFIG !== 'undefined' && CONFIG.vozAtivo === false) return;
+        if (typeof CONFIG !== 'undefined' && CONFIG.vozAtivo === false && !window.__iaChatAtivo) return;
         if (typeof CARDAPIO !== 'undefined' && (!CARDAPIO || !CARDAPIO.length)) {
             try { showToast('Cardápio ainda carregando — espere alguns segundos e toque no microfone de novo.', 'error'); } catch (e) {}
             return;
@@ -27254,6 +27257,9 @@ function closeLastOrdersModal() {
                 var voz = document.getElementById('vendaVozChamada');
                 if (voz) voz.style.display =
                     (typeof CONFIG !== 'undefined' && CONFIG.vozAtivo === false) ? 'none' : '';
+                var iaSec = document.getElementById('vendaIaPrimeira');
+                if (iaSec) iaSec.style.display =
+                    (typeof CONFIG !== 'undefined' && CONFIG.pedirIaAtivo === false) ? 'none' : '';
                 // Não duplicar a oferta do herói nos banners de baixo
                 var bannerPromo = document.querySelector('.promo-dia-banner');
                 if (bannerPromo) bannerPromo.style.display = (oferta.tipo !== 'promo' && typeof promoTresDisponivel === 'function' && promoTresDisponivel()) ? '' : 'none';
@@ -27927,7 +27933,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-pedir-com-ia-atualiza2';
+ var SELO10_VERSAO_ATUAL='2026-12-27-pedir-ia-liga-desliga';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
@@ -28266,9 +28272,18 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
         try { if (typeof window.__vozCarregar === 'function') window.__vozCarregar(); } catch (e) {}
         return window._testeVoz || null;
     }
+    window.iaAtualizarBotao = function () {
+        var ligado = !(typeof CONFIG !== 'undefined' && CONFIG.pedirIaAtivo === false);
+        var sec = document.getElementById('vendaIaPrimeira');
+        if (sec) sec.style.display = ligado ? '' : 'none';
+        if (!ligado && aberto && typeof window.iaChatFechar === 'function') {
+            try { window.iaChatFechar(); } catch (e) {}
+        }
+    };
+    window.iaAtualizarBotao();
     window.iaChatAbrir = function () {
         if (aberto) return;
-        if (typeof CONFIG !== 'undefined' && CONFIG.vozAtivo === false) {
+        if (typeof CONFIG !== 'undefined' && CONFIG.pedirIaAtivo === false) {
             try { showToast('O pedido com IA está desligado no momento. Peça pelo cardápio ou pelo WhatsApp.', 'error'); } catch (e) {}
             return;
         }
