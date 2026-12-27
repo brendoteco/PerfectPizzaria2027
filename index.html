@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-atendente-sabor-exato -->
+<!-- VERSAO: 2026-12-27-borda-explicita -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -9049,6 +9049,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         // lista a partir daqui antes de aplicar as bordas desativadas,
         // para uma borda reativada no PDV voltar a aparecer sem recarregar.
         const BORDAS_ORIGINAIS = JSON.parse(JSON.stringify(BORDAS));
+    // Borda sempre explicita: o PDV pode cadastrar so "Chocolate";
+    // na tela/mensagem/comanda tem que sair "Borda de Chocolate",
+    // nunca o nome solto (parece sabor).
+    function rotuloBordaExplicita(nome) {
+        var n = String(nome || '').trim();
+        if (!n || /sem\s*borda/i.test(n)) return n;
+        if (/^borda\s*:/i.test(n)) return 'Borda de ' + n.replace(/^borda\s*:\s*/i, '');
+        if (/^borda\s+de\s+/i.test(n)) return 'Borda de ' + n.replace(/^borda\s+de\s+/i, '');
+        if (/^borda\s+/i.test(n)) return 'Borda de ' + n.replace(/^borda\s+/i, '');
+        return 'Borda de ' + n;
+    }
+
 
 
     // ===== Sabores fora da Pizza Grande 3 Sabores =====
@@ -13966,7 +13978,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
         let bordaHtml = '';
         if (item.borda && item.borda !== 'Sem Borda Recheada') {
-            bordaHtml = `<div class="cart-item-borda"><i class="fas fa-cheese"></i> ${item.borda} ${item.bordaPreco > 0 ? htmlPrecoCardapio(item.bordaPreco, 'borda', '(+ ' + Utils.formatCurrency(item.bordaPreco) + ')') : ''}</div>`;
+            bordaHtml = `<div class="cart-item-borda"><i class="fas fa-cheese"></i> ${rotuloBordaExplicita(item.borda)} ${item.bordaPreco > 0 ? htmlPrecoCardapio(item.bordaPreco, 'borda', '(+ ' + Utils.formatCurrency(item.bordaPreco) + ')') : ''}</div>`;
         }
         
         let precoFixoHtml = '';
@@ -15342,7 +15354,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             qtd: item.qty || 1,
             tamanho: item.tamanho || '',
             preco: item.preco || 0,
-            borda: (item.borda && item.borda !== 'Sem Borda Recheada' && item.borda !== 'Sem Borda') ? item.borda : '',
+            borda: (item.borda && item.borda !== 'Sem Borda Recheada' && item.borda !== 'Sem Borda') ? rotuloBordaExplicita(item.borda) : '',
             ob: item.obs || '',
             categoria: item.categoria || '',
             promo: !!item.isPromo
@@ -15658,7 +15670,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         }
 
         if (item.tamanho) itemText += ` (${item.tamanho})`;
-        if (item.borda && item.borda !== 'Sem Borda Recheada') itemText += ` [${item.borda}]`;
+        if (item.borda && item.borda !== 'Sem Borda Recheada') itemText += ` [${rotuloBordaExplicita(item.borda)}]`;
         if (item.isPrecoFixo) itemText += ` [PROMO 3S]`;
         if (item.adicionais && item.adicionais.length > 0) {
             const adicionaisTexto = item.adicionais.map(a => {
@@ -15688,7 +15700,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
                         t: 'p',
                         tam: item.tamanho || '',
                         sab: item.flavors,
-                        bor: (item.borda && item.borda !== 'Sem Borda Recheada' && item.borda !== 'Sem Borda') ? item.borda : null,
+                        bor: (item.borda && item.borda !== 'Sem Borda Recheada' && item.borda !== 'Sem Borda') ? rotuloBordaExplicita(item.borda) : null,
                         pr: item.preco || 0,
                         ob: [
                             item.obs || '',
@@ -15826,7 +15838,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             }
             
             if (item.tamanho) itemText += ` (${item.tamanho})`;
-            if (item.borda && item.borda !== 'Sem Borda Recheada') itemText += ` [${item.borda}]`;
+            if (item.borda && item.borda !== 'Sem Borda Recheada') itemText += ` [${rotuloBordaExplicita(item.borda)}]`;
             if (item.isPrecoFixo) itemText += ` [PROMO 3S]`;
             if (item.adicionais && item.adicionais.length > 0) {
                 const adicionaisTexto = item.adicionais.map(a => {
@@ -18509,7 +18521,7 @@ function closeLastOrdersModal() {
             }
 
             if (item.tamanho) itemText += ` (${item.tamanho})`;
-            if (item.borda && item.borda !== 'Sem Borda Recheada') itemText += ` [${item.borda}]`;
+            if (item.borda && item.borda !== 'Sem Borda Recheada') itemText += ` [${rotuloBordaExplicita(item.borda)}]`;
             if (item.isPrecoFixo) itemText += ` [PROMO 3S]`;
 
             mensagem += `%0A*${index + 1}.* ${encodeURIComponent(itemText)}`;
@@ -23042,7 +23054,7 @@ function closeLastOrdersModal() {
   function pu(p,tam){return precoNumero(tam==='media'?p.preco:p.precoGrande);}
   function unit(tam,ids,bid){if(!tam||!ids.length)return null;var l=ids.map(byId);if(l.some(function(x){return !x;}))return null;if(S.modo!=='evento'&&tam==='grande'&&l.length===3&&(promoTresSaboresInvalidos(l).length||!promoTresDisponivel()))return null;var mx=Math.max.apply(null,l.map(function(x){return pu(x,tam);}));var base=(tam==='grande'&&l.length===3)?(S.modo==='evento'?Math.max(CONFIG.precoTresSaboresGrande,mx):CONFIG.precoTresSaboresGrande):mx;return base+bordaOf(bid).preco;}
   function bUnit(){return B.n?unit(B.tam,B.sab.slice(0,B.n),B.borda):null;}
-  function itens(){var out=[];S.pizzas.forEach(function(z){var nomes=z.sab.map(function(i){return (byId(i)||{}).nome;}).join(' + '),b=bordaOf(z.borda);out.push({txt:z.qtd+'x Pizza '+(z.tam==='media'?'Média':'Grande')+' '+z.sab.length+(z.sab.length>1?' sabores':' sabor')+': '+nomes+(b.preco>0?' | '+b.nome:''),qtd:z.qtd,sub:z.qtd*z.unit});});Object.keys(S.bebidas).forEach(function(k){var n=S.bebidas[k],p=byId(k);if(n>0&&p)out.push({txt:n+'x '+p.nome,qtd:n,sub:n*p.preco});});(S.extras||[]).forEach(function(x){out.push(x);});return out;}
+  function itens(){var out=[];S.pizzas.forEach(function(z){var nomes=z.sab.map(function(i){return (byId(i)||{}).nome;}).join(' + '),b=bordaOf(z.borda);out.push({txt:z.qtd+'x Pizza '+(z.tam==='media'?'Média':'Grande')+' '+z.sab.length+(z.sab.length>1?' sabores':' sabor')+': '+nomes+(b.preco>0?' | '+rotuloBordaExplicita(b.nome):''),qtd:z.qtd,sub:z.qtd*z.unit});});Object.keys(S.bebidas).forEach(function(k){var n=S.bebidas[k],p=byId(k);if(n>0&&p)out.push({txt:n+'x '+p.nome,qtd:n,sub:n*p.preco});});(S.extras||[]).forEach(function(x){out.push(x);});return out;}
   function npz(){return S.pizzas.reduce(function(a,z){return a+z.qtd;},0);}function dq(){return S.modo==='evento'?10:1;}
   function taxasAgd(){return (typeof window.__taxasEntregaLista==='function')?window.__taxasEntregaLista():[];}
   function taxaAgd(){if(S.modo==='evento')return null;if(S.tipo!=='entrega'||!S.quadra||S.quadra==='outra')return null;var l=taxasAgd().filter(function(x){return x.area===S.quadra;})[0];return l?Number(l.valor):null;}
@@ -23222,7 +23234,7 @@ function closeLastOrdersModal() {
       var qtd=item.qty||1,nome=item.nome||'Item';
       if(item.tamanho&&nome.indexOf(item.tamanho)===-1)nome+=' ('+item.tamanho+')';
       var det=[];
-      if(item.borda&&item.borda!=='Sem Borda Recheada'&&item.borda!=='Sem Borda')det.push(item.borda);
+      if(item.borda&&item.borda!=='Sem Borda Recheada'&&item.borda!=='Sem Borda')det.push(rotuloBordaExplicita(item.borda));
       if(item.adicionais&&item.adicionais.length)det.push('Adicionais: '+item.adicionais.map(function(a){return a.nome+(a.qty>1?' x'+a.qty:'');}).join(', '));
       if(item.promoItens&&item.promoItens.length)det.push(item.promoItens.join(', '));
       if(item.obs)det.push(item.obs);
@@ -27950,7 +27962,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-atendente-sabor-exato';
+ var SELO10_VERSAO_ATUAL='2026-12-27-borda-explicita';
  try{var _u=new URL(location.href);if(_u.searchParams.has('atualiza')||_u.searchParams.has('guardiao')||_u.searchParams.has('vcheck')){_u.searchParams.delete('atualiza');_u.searchParams.delete('guardiao');_u.searchParams.delete('vcheck');history.replaceState(null,'',_u.href);}}catch(e){}
  var checadaEm=0;
  var pendenteDesde=0;
