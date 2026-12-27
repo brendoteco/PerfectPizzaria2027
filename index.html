@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-atendente-persistente -->
+<!-- VERSAO: 2026-12-27-atendente-ao-vivo-pdv -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -11886,6 +11886,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     var presencaTimerHeartbeat = null;
     var presencaTimerDetalhe = null;
     var presencaIniciada = false;
+    var presencaAtendenteAtual = null; // atendente virtual ao vivo p/ o PDV
 
     function idPresencaSessao() {
         try {
@@ -11959,10 +11960,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             if (!presencaRefAtual) return;
             var dados = detalhePresencaAtual();
             dados.etapa = presencaEtapaAtual;
+            dados.atendente = presencaAtendenteAtual;
             dados.heartbeat = carimboServidorPresenca();
             presencaRefAtual.update(dados).catch(function() {});
         } catch (e) {}
     }
+
+    // Atendente virtual chama isto ao abrir/mudar/fechar a
+    // conversa. So etapa/resumo/primeiro nome — sem telefone,
+    // endereco ou conversa. null tira do PDV na hora.
+    window.__presencaAtendenteVirtual = function(dados) {
+        try { presencaAtendenteAtual = dados || null; gravarPresencaSelo10(); } catch (e) {}
+    };
 
     // Carrinho/nome mudou: atualiza o PDV em poucos segundos,
     // com debounce p/ não floodar o Firebase a cada toque.
@@ -12004,6 +12013,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             try { presencaRefAtual.onDisconnect().remove(); } catch (e) {}
             var dados = detalhePresencaAtual();
             dados.etapa = presencaEtapaAtual;
+            dados.atendente = presencaAtendenteAtual;
             dados.entrouEm = carimboServidorPresenca();
             dados.heartbeat = carimboServidorPresenca();
             presencaRefAtual.set(dados).catch(function() {});
@@ -27962,7 +27972,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-atendente-persistente';
+ var SELO10_VERSAO_ATUAL='2026-12-27-atendente-ao-vivo-pdv';
  try{var _u=new URL(location.href);if(_u.searchParams.has('atualiza')||_u.searchParams.has('guardiao')||_u.searchParams.has('vcheck')){_u.searchParams.delete('atualiza');_u.searchParams.delete('guardiao');_u.searchParams.delete('vcheck');history.replaceState(null,'',_u.href);}}catch(e){}
  var checadaEm=0;
  var pendenteDesde=0;
@@ -28273,6 +28283,51 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
     window.addEventListener('beforeunload', iaSalvar);
     document.addEventListener('visibilitychange', function () { if (document.hidden) iaSalvar(); });
 
+    // ---- Ao vivo no PDV (27/12): quem esta no atendente ----
+    // Manda so etapa + resumo dos itens + primeiro nome (se a
+    // pessoa ja falou). NUNCA telefone, endereco ou a conversa.
+    // Some ao fechar/finalizar; sair da pagina apaga a presenca.
+    var iaPresencaDesde = 0, iaPresencaUltimo = '';
+    function iaEtapaRotulo(etapa) {
+        return {
+            pedido: 'montando o pedido', tamanho: 'escolhendo o tamanho',
+            bebidaTamanho: 'escolhendo a bebida', borda: 'escolhendo a borda',
+            bordaEdicao: 'trocando a borda', mais: 'vendo se quer mais alguma coisa',
+            resumo: 'conferindo o resumo', retirar: 'retirando item',
+            removerEscolha: 'retirando item', removerTudo: 'retirando tudo',
+            editarEscolha: 'corrigindo o pedido', trocarSabor: 'trocando sabor',
+            saborSaiTamanho: 'corrigindo o pedido',
+            escolherAmbiguidade: 'escolhendo entre opcoes',
+            confirmarSugestao: 'confirmando sugestao',
+            nomeCliente: 'informando o nome', telefoneCliente: 'informando o telefone',
+            confirmarTelefone: 'confirmando o telefone'
+        }[etapa] || 'montando o pedido';
+    }
+    function iaPresencaEnviar() {
+        try {
+            if (!aberto || typeof window.__presencaAtendenteVirtual !== 'function') return;
+            var m = window._testeVoz, est = (m && m.estado) || {};
+            var r = el('vozResumo');
+            var resumo = (r && r.style.display !== 'none') ? (r.textContent || '') : (ultimoResumo || '');
+            resumo = String(resumo).replace(/[\d][\d\s().-]{7,}\d/g, '').trim().slice(0, 400);
+            var nome = String(est.nomeFalado || '').trim().split(/\s+/)[0] || '';
+            if (!iaPresencaDesde) iaPresencaDesde = Date.now();
+            var dados = { ativo: true, etapa: iaEtapaRotulo(est.etapa), resumo: resumo,
+                          nome: nome.slice(0, 30), desde: iaPresencaDesde };
+            var chave = JSON.stringify(dados);
+            if (chave === iaPresencaUltimo) return;
+            iaPresencaUltimo = chave;
+            window.__presencaAtendenteVirtual(dados);
+        } catch (e) {}
+    }
+    function iaPresencaLimpar() {
+        iaPresencaDesde = 0; iaPresencaUltimo = '';
+        try {
+            if (typeof window.__presencaAtendenteVirtual === 'function')
+                window.__presencaAtendenteVirtual(null);
+        } catch (e) {}
+    }
+
     function el(id) { return document.getElementById(id); }
     function esc(s) {
         return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -28345,6 +28400,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
                 }
             } catch (e) {}
             iaSalvar();
+            iaPresencaEnviar();
         }, 60);
     }
     function motor() {
@@ -28426,6 +28482,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
         setTimeout(function () { try { el('iaChatTexto').focus(); } catch (e) {} }, 350);
     };
     function fecharTela() {
+        iaPresencaLimpar();
         aberto = false;
         window.__iaChatAtivo = false;
         window.__iaChatFechouEm = Date.now();
