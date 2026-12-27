@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-26-site-leve -->
+<!-- VERSAO: 2026-12-26-codigo-sorte -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -7647,6 +7647,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
                 <button class="crono-btn crono-btn-parar" id="pzBtnParar" onclick="pzParar()" style="display:none;">
                     <i class="fas fa-hand-paper"></i> PARAR
                 </button>
+                <div class="crono-codigo-wrap" style="margin-top:14px;">
+                    <p class="crono-nota">Tem outro Código da Sorte? Resgate aqui sem precisar jogar antes:</p>
+                    <input type="text" id="pzInputCodigoSorte2" class="crono-input-codigo" placeholder="Digite seu Código da Sorte" maxlength="20" autocomplete="off">
+                    <button class="crono-btn crono-btn-confirmar" onclick="pzConfirmarCodigoSorte('pzInputCodigoSorte2','pzCodigoSorteErro2')">
+                        <i class="fas fa-unlock"></i> Liberar +1 chance
+                    </button>
+                    <p class="crono-nota" id="pzCodigoSorteErro2" style="display:none; color: var(--danger);"></p>
+                </div>
             </div>
 
             <!-- Estado: sem chances - resgatar Código da Sorte (comprando Pizza Grande) -->
@@ -20284,7 +20292,7 @@ function closeLastOrdersModal() {
                     });
                 });
             }
-            return tentar(tipo === 'sorte' ? 3 : 0).catch(function() {
+            return tentar(tipo === 'sorte' ? 10 : 0).catch(function() {
                 return { ok: false, erro: 'rede', hash: hash };
             });
         }
@@ -21033,7 +21041,7 @@ function closeLastOrdersModal() {
                 var erroSorte = document.getElementById('pzCodigoSorteErro');
                 if (erroSorte) erroSorte.style.display = 'none';
                 var inputSorte = document.getElementById('pzInputCodigoSorte');
-                if (inputSorte) inputSorte.value = '';
+                if (inputSorte && !window._pzCodigoLink) inputSorte.value = inputSorte.value || '';
 
                 // Bloco "Postou, Marcou, Ganhou" (+3 chances): agora aparece sempre junto na tela de
                 // "sem chances", mesmo que o cliente ainda não tenha comprado pizza/resgatado Código da
@@ -21162,9 +21170,9 @@ function closeLastOrdersModal() {
             return String(str || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
         }
 
-        window.pzConfirmarCodigoSorte = function() {
-            var input = document.getElementById('pzInputCodigoSorte');
-            var erro = document.getElementById('pzCodigoSorteErro');
+        window.pzConfirmarCodigoSorte = function(inputId, erroId) {
+            var input = document.getElementById(inputId || 'pzInputCodigoSorte');
+            var erro = document.getElementById(erroId || 'pzCodigoSorteErro');
             var digitado = pzNormalizarCodigo(input ? input.value : '');
             if (JogosAntiBurla.ehMestre(digitado)) { if (erro) erro.style.display = 'none'; pzTestarVitoria(); return; }
             if (!digitado) {
@@ -21185,6 +21193,8 @@ function closeLastOrdersModal() {
                     return;
                 }
                 if (erro) erro.style.display = 'none';
+                if (input) input.value = '';
+                window._pzCodigoLink = null;
                 pzMarcarCodigoSorteUsado(res.hash);
                 pzState.chances = (pzState.chances || 0) + 1;
                 pzSalvarEstado(pzState);
@@ -21390,6 +21400,23 @@ function closeLastOrdersModal() {
         };
 
         document.addEventListener('DOMContentLoaded', function() {
+            try {
+                var qs = new URLSearchParams(window.location.search);
+                var codLink = pzNormalizarCodigo(qs.get('codigo') || '');
+                if (qs.get('jogo') === 'pizza' && codLink) {
+                    window._pzCodigoLink = codLink;
+                    setTimeout(function() {
+                        if (typeof window.pzAbrirModal === 'function') window.pzAbrirModal();
+                        setTimeout(function() {
+                            var inp = document.getElementById('pzInputCodigoSorte');
+                            var inp2 = document.getElementById('pzInputCodigoSorte2');
+                            if (inp) inp.value = codLink;
+                            if (inp2) inp2.value = codLink;
+                            window.pzConfirmarCodigoSorte();
+                        }, 900);
+                    }, 1200);
+                }
+            } catch (e) {}
             var overlay = document.getElementById('pzModalOverlay');
             if (overlay) {
                 overlay.addEventListener('click', function(e) {
@@ -21443,14 +21470,15 @@ function closeLastOrdersModal() {
                         msg += encodeURIComponent('\n\n🏆 *Prêmio do jogo: ' + (window._pzPremioTexto || pzPremioTexto()) + '*' + (window._pzPremioCodigo ? ' — código ' + window._pzPremioCodigo : ' — conferir a tela do cliente') + ' (cliente acertou o cronômetro)!');
                     }
                     if (info && info.itens && info.itens.length) {
+                        var baseJogo = window.location.origin + window.location.pathname;
                         var linhasCod = info.itens.map(function(t) {
-                            return '🎟️ Tentativa nº ' + t.n + ' — Código: *' + t.codigo + '*';
+                            return '🎟️ Tentativa nº ' + t.n + ' — Código: *' + t.codigo + '*\n👉 Toque para jogar: ' + baseJogo + '?jogo=pizza&codigo=' + t.codigo;
                         }).join('\n');
                         msg += encodeURIComponent(
                             '\n\n🍕🎯 *JOGO DA PIZZA GRÁTIS*\n' +
                             'Compra nº ' + info.compra + ' neste aparelho — ' +
                             (qtdGrandes > 1 ? qtdGrandes + ' Códigos da Sorte' : '1 Código da Sorte') + ':\n' +
-                            linhasCod
+                            linhasCod + '\nÉ só tocar no link: o código entra sozinho e libera sua chance. 🍀'
                         );
                     }
                     return msg;
@@ -27764,7 +27792,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-26-site-leve';
+ var SELO10_VERSAO_ATUAL='2026-12-26-codigo-sorte';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
