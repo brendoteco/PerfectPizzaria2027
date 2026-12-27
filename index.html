@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-atendente-virtual -->
+<!-- VERSAO: 2026-12-27-atualiza-imediato -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -27929,22 +27929,23 @@ function closeLastOrdersModal() {
 })();
 </script>
 <script>/* Cache da abertura (sw.js ao lado da pagina; sem ele, nada muda) */
-window.addEventListener('load',function(){setTimeout(function(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(function(r){try{r.update();}catch(e){}}).catch(function(){});}catch(e){}},1500)});</script>
+window.addEventListener('load',function(){setTimeout(function(){try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){try{r.update();}catch(e){}}).catch(function(){});}catch(e){}},1500)});</script>
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-atendente-virtual';
+ var SELO10_VERSAO_ATUAL='2026-12-27-atualiza-imediato';
+ try{var _u=new URL(location.href);if(_u.searchParams.has('atualiza')||_u.searchParams.has('guardiao')||_u.searchParams.has('vcheck')){_u.searchParams.delete('atualiza');_u.searchParams.delete('guardiao');_u.searchParams.delete('vcheck');history.replaceState(null,'',_u.href);}}catch(e){}
  var checadaEm=0;
+ var pendenteDesde=0;
  function ocupado(){
-  try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
-  var sb=document.getElementById('cartSidebar');if(sb&&sb.classList.contains('active'))return true;
-  var cf=document.getElementById('confirmacaoOverlay');if(cf&&cf.classList.contains('active'))return true;
-  var el=document.activeElement;if(el&&/input|textarea|select/i.test(el.tagName||''))return true;
-  return false;
+  var cf=document.getElementById('confirmacaoOverlay');if(cf&&cf.classList.contains('active'))return 2;
+  var el=document.activeElement;if(el&&/input|textarea|select/i.test(el.tagName||''))return 2;
+  var sb=document.getElementById('cartSidebar');if(sb&&sb.classList.contains('active'))return 1;
+  return 0;
  }
  function verificar(){
   if(!window.fetch||document.hidden)return;
-  if(Date.now()-checadaEm<20*1000)return;
+  if(Date.now()-checadaEm<10*1000)return;
   checadaEm=Date.now();
   fetch(location.pathname+'?vcheck='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-2047'}})
    .then(function(r){return r.text();})
@@ -27953,13 +27954,17 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
     if(!m||m[1]===SELO10_VERSAO_ATUAL)return;
     try{var tentou=(sessionStorage.getItem('pp2027_versao_tentou')||'').split('|');
      if(tentou[0]===m[1]&&Date.now()-(parseInt(tentou[1],10)||0)<2*60*1000)return;}catch(e){}
-    if(ocupado()){checadaEm=0;setTimeout(verificar,20000);return;}
+    var oc=ocupado();
+    if(oc===2||(oc===1&&(!pendenteDesde||Date.now()-pendenteDesde<3*60*1000))){
+     if(!pendenteDesde)pendenteDesde=Date.now();
+     checadaEm=0;setTimeout(verificar,20000);return;}
+    pendenteDesde=0;
     try{sessionStorage.setItem('pp2027_versao_tentou',m[1]+'|'+Date.now());}catch(e){}
     try{var u=new URL(location.href);u.searchParams.set('atualiza',m[1]);location.replace(u.href);}catch(e){location.reload();}
    }).catch(function(){});
  }
  setInterval(verificar,60*1000);
- setTimeout(verificar,3000);
+ setTimeout(verificar,1000);
  document.addEventListener('visibilitychange',function(){if(!document.hidden)verificar();});
  window.addEventListener('focus',verificar);
  window.addEventListener('pageshow',verificar);
