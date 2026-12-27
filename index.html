@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-atualiza-imediato -->
+<!-- VERSAO: 2026-12-27-atendente-sabor-exato -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -23739,8 +23739,8 @@ function closeLastOrdersModal() {
         if (/presubacon/.test(base)) { add('presunto bacon'); add('presunto e bacon'); add('presunto com bacon'); add('presunbacon'); add('presunto'); add('preso um beco'); add('preso beco'); add('presu bacon'); add('preso bacon'); add('presubeco'); add('preso um bacon'); add('presu beco'); }
         if (/calabacon/.test(base)) { add('calabresa bacon'); add('calabresa com bacon'); add('calabresa e bacon'); add('cala bacon'); add('calabeco'); add('cala beco'); }
         if (/fran bacon/.test(base)) { add('frango bacon'); add('frango com bacon'); add('frango e bacon'); add('franbacon'); add('frambacon'); add('frango'); add('frango beco'); add('fran beco'); }
-        if (/frango catupiry/.test(base)) { add('frango com catupiry'); add('frango e catupiry'); add('frango catupiri'); add('frango com catupiri'); add('catupiry'); add('frango'); }
-        if (/frango cream/.test(base)) { add('frango com cream cheese'); add('frango cream cheese'); add('frango com cream'); add('cream cheese'); add('frango'); }
+        if (/^frango catupiry$/.test(base)) { add('frango com catupiry'); add('frango e catupiry'); add('frango catupiri'); add('frango com catupiri'); add('catupiry'); add('frango'); }
+        if (/^frango cream$/.test(base)) { add('frango com cream cheese'); add('frango cream cheese'); add('frango com cream'); add('cream cheese'); add('frango'); }
         if (/quatro queijos/.test(base)) { add('4 queijos'); add('quatro queijo'); add('4 queijo'); add('queijo'); }
         if (/chocolate.*morango/.test(base)) { add('chocolate morango'); add('chocolate e morango'); add('chocolate com morango'); add('morango'); }
         if (/morango com doce de leite/.test(base)) { add('morango doce de leite'); add('morango com doce'); add('morango e doce de leite'); add('morango'); add('doce'); }
@@ -23895,7 +23895,8 @@ function closeLastOrdersModal() {
      'refrigerante refri bebida bebidas litro litros lata latinha garrafa ' +
      'por voce voces qual quais recomenda recomendacao sugere sugestao sei tanto faz custa preco quanto ' +
      'cebola tomate milho ervilha azeitona azeitonas oregano pimenta ovo molho pagar pago pix cartao dinheiro ' +
-     'oi ola boa bom noite dia tarde vou vai broto familia pequena gigante doce doces tem temos cardapio opcoes ajuda').split(' ')
+     'oi ola boa bom noite dia tarde vou vai broto familia pequena gigante doce doces tem temos cardapio opcoes ajuda ' +
+     'nossa nosso minha meu sua seu essa esse aquela aquele esta este isso aquilo').split(' ')
         .forEach(function (w) { VOZ_PALAVRAS_COMANDO[w] = true; });
     // Acha ocorrências (sem sobrepor) dos apelidos no texto: primeiro
     // exato; depois tolerante a erro de transcrição (junto, letra
@@ -23943,7 +23944,7 @@ function closeLastOrdersModal() {
             return { item: item, apelidos: aliasesFn(item) };
         });
         var fuzzy = [];
-        for (var n = 3; n >= 1; n--) {
+        for (var n = (aliasesFn === vozAliasesPizza ? 5 : 3); n >= 1; n--) {
             for (var i = 0; i + n <= tokens.length; i++) {
                 var grupo = tokens.slice(i, i + n);
                 var inicio = grupo[0].inicio, fim = grupo[n - 1].fim;
@@ -23982,6 +23983,7 @@ function closeLastOrdersModal() {
                         // Apelido de 1 palavra não casa frase de 3, e vice-versa.
                         if (Math.abs(apelido.split(' ').length - n) > 1) return;
                         var sim = vozSimilaridade(falado, apelido);
+                        if (apelido.split(' ').length < n) sim *= 0.9;
                         if (sim > melhor) { melhor = sim; melhorApelido = apelido; }
                     });
                     if (melhor > 0) porItem.push({ item: par.item, sim: melhor, apelido: melhorApelido, nomeInteiro: vozNorm(par.item.nome) === melhorApelido });
@@ -24000,7 +24002,7 @@ function closeLastOrdersModal() {
                     falado: falado, confianca: topo.sim
                 };
                 if (porItem[1] && porItem[1].sim >= limiar - 0.05 && topo.sim - porItem[1].sim < 0.07 &&
-                    !(topo.nomeInteiro && !porItem[1].nomeInteiro && topo.apelido === porItem[1].apelido)) {
+                    !(topo.nomeInteiro && !porItem[1].nomeInteiro && topo.apelido === porItem[1].apelido && falado.split(' ').length === topo.apelido.split(' ').length)) {
                     cand.ambiguo = [topo.item, porItem[1].item];
                 }
                 fuzzy.push(cand);
@@ -24020,11 +24022,25 @@ function closeLastOrdersModal() {
             // só com casamento forte e sem ambiguidade nova: se o
             // tolerante também estiver em dúvida, mantém o exato
             // (que já pergunta quando é genérico).
-            var contidos = sobrepoe.length === 1 && sobrepoe.every(function (e) {
+            var contidos = sobrepoe.every(function (e) {
                 return c.inicio <= e.inicio && e.fim <= c.fim &&
                     (c.fim - c.inicio) > (e.fim - e.inicio);
             });
-            if (contidos && !c.ambiguo && c.confianca >= 0.85) {
+            var nomeC = vozNorm(c.item.nome);
+            var estendeExato = sobrepoe.every(function (e) {
+                var nomeE = vozNorm(e.item.nome);
+                return !e.nomeInteiro || nomeC.indexOf(nomeE) >= 0 || nomeE.indexOf(nomeC) >= 0;
+            });
+            var ambSoComContido = !c.ambiguo || c.ambiguo.every(function (it) {
+                return it === c.item || sobrepoe.some(function (e) { return e.item === it; });
+            });
+            var relacaoNome = sobrepoe.some(function (e) {
+                var nomeE = vozNorm(e.item.nome);
+                return e.nomeInteiro || nomeC.indexOf(nomeE) >= 0 || nomeE.indexOf(nomeC) >= 0;
+            });
+            if (contidos && estendeExato && ambSoComContido &&
+                c.confianca >= (relacaoNome ? 0.78 : 0.85)) {
+                if (ambSoComContido) delete c.ambiguo; // frase maior resolveu a duvida
                 escolhidos = escolhidos.filter(function (e) { return sobrepoe.indexOf(e) < 0; });
                 escolhidos.push(c);
             }
@@ -26984,6 +27000,7 @@ function closeLastOrdersModal() {
     // Exposto para simulação/testes do parser real.
     window._testeVoz = {
         interpretar: vozInterpretar,
+        melhorFrase: vozMelhorFrase,
         norm: vozNorm,
         precoPizza: vozPrecoPizza,
         totalPizza: vozTotalPizza,
@@ -27933,7 +27950,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-atualiza-imediato';
+ var SELO10_VERSAO_ATUAL='2026-12-27-atendente-sabor-exato';
  try{var _u=new URL(location.href);if(_u.searchParams.has('atualiza')||_u.searchParams.has('guardiao')||_u.searchParams.has('vcheck')){_u.searchParams.delete('atualiza');_u.searchParams.delete('guardiao');_u.searchParams.delete('vcheck');history.replaceState(null,'',_u.href);}}catch(e){}
  var checadaEm=0;
  var pendenteDesde=0;
@@ -28377,11 +28394,17 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
             var rec = new Ctor();
             rec.lang = 'pt-BR';
             rec.interimResults = false;
-            rec.maxAlternatives = 1;
+            rec.maxAlternatives = 5;
             if (btn) btn.classList.add('ouvindo');
             rec.onresult = function (ev) {
                 var txt = '';
-                try { txt = ev.results[0][0].transcript || ''; } catch (e) {}
+                try {
+                    var alts = [];
+                    for (var ai = 0; ai < ev.results[0].length; ai++) alts.push(ev.results[0][ai].transcript || '');
+                    var mMic = motor();
+                    txt = (mMic && typeof mMic.melhorFrase === 'function')
+                        ? mMic.melhorFrase(alts, alts[0]) : (alts[0] || '');
+                } catch (e) {}
                 if (btn) btn.classList.remove('ouvindo');
                 if (txt) { el('iaChatTexto').value = txt; window.iaChatEnviar(); }
             };
