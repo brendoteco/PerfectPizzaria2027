@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-26-codigo-sorte -->
+<!-- VERSAO: 2026-12-26-codigo-sorte2 -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -7641,6 +7641,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
                 <p>Aperte <strong>Iniciar</strong> e depois <strong>Parar</strong> bem em cima dos <strong id="pzAlvoTexto">10.00</strong> segundos e ganhe <strong id="pzPremioIntro">Pizza Grande Tradicional GRÁTIS</strong>!</p>
                 <div class="crono-display" id="pzDisplay">00.00</div>
                 <p class="crono-chances">Chances restantes: <strong id="pzChancesTexto">0</strong></p>
+                <p class="crono-nota" id="pzCodigoSorteOk" style="display:none;color:#39ff6a;font-weight:800;"></p>
                 <button class="crono-btn crono-btn-iniciar" id="pzBtnIniciar" onclick="pzIniciar()">
                     <i class="fas fa-play"></i> Iniciar
                 </button>
@@ -7649,7 +7650,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
                 </button>
                 <div class="crono-codigo-wrap" style="margin-top:14px;">
                     <p class="crono-nota">Tem outro Código da Sorte? Resgate aqui sem precisar jogar antes:</p>
-                    <input type="text" id="pzInputCodigoSorte2" class="crono-input-codigo" placeholder="Digite seu Código da Sorte" maxlength="20" autocomplete="off">
+                    <input type="text" id="pzInputCodigoSorte2" class="crono-input-codigo" placeholder="Digite seu Código da Sorte" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
                     <button class="crono-btn crono-btn-confirmar" onclick="pzConfirmarCodigoSorte('pzInputCodigoSorte2','pzCodigoSorteErro2')">
                         <i class="fas fa-unlock"></i> Liberar +1 chance
                     </button>
@@ -7667,7 +7668,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
                 </button>
                 <p class="crono-nota">Ao montar e finalizar sua Pizza Grande, é só pedir seu(s) Código(s) da Sorte pelo WhatsApp que a gente te manda. Pediu 2 pizzas grandes? Ganha 2 códigos. E assim por diante!</p>
                 <div class="crono-codigo-wrap">
-                    <input type="text" id="pzInputCodigoSorte" class="crono-input-codigo" placeholder="Digite seu Código da Sorte" maxlength="20" autocomplete="off">
+                    <input type="text" id="pzInputCodigoSorte" class="crono-input-codigo" placeholder="Digite seu Código da Sorte" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
                     <button class="crono-btn crono-btn-confirmar" onclick="pzConfirmarCodigoSorte()">
                         <i class="fas fa-unlock"></i> Liberar +1 chance
                     </button>
@@ -20256,12 +20257,61 @@ function closeLastOrdersModal() {
             if (atual.status === 'usado' && reserva && atual.reserva === reserva) return atual;
             return null;
         }
+
+        function urlCodigoRest(hash) {
+            return 'https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/jogosCodigosUsados/' + hash + '.json';
+        }
+        function consultarTipoCodigo(codigo) {
+            var hash = hashCodigoJogo(codigo);
+            if (!window.fetch) return Promise.resolve(null);
+            return comTimeout(fetch(urlCodigoRest(hash), { cache: 'no-store' }), 4000).then(function(r) {
+                return r.ok ? r.json() : null;
+            }).catch(function() { return null; });
+        }
+        // Resgate direto por REST (GET + PUT condicional pelo ETag):
+        // funciona mesmo se o SDK do Firebase não carregou/atrasou no
+        // navegador do cliente (ex.: navegador interno do WhatsApp).
+        function consumirCodigoRest(tipo, codigo, hash, permitido, reserva, restantes, conflitos) {
+            if (!window.fetch) return Promise.resolve({ ok: false, erro: 'rede', hash: hash });
+            return comTimeout(fetch(urlCodigoRest(hash), { headers: { 'X-Firebase-ETag': 'true' }, cache: 'no-store' }), 8000).then(function(r) {
+                if (!r.ok) throw new Error('http ' + r.status);
+                var etag = r.headers.get('ETag');
+                return r.json().then(function(atual) { return { atual: atual, etag: etag }; });
+            }).then(function(d) {
+                var atual = d.atual;
+                if (!atual && !permitido) {
+                    if (tipo === 'sorte' && restantes > 0) {
+                        return new Promise(function(res) { setTimeout(res, 1000); }).then(function() {
+                            return consumirCodigoRest(tipo, codigo, hash, permitido, reserva, restantes - 1, conflitos);
+                        });
+                    }
+                    return { ok: false, erro: 'invalido', hash: hash };
+                }
+                if (atual && atual.status === 'emitido' && atual.tipo !== tipo) {
+                    return { ok: false, erro: 'tipoErrado', hash: hash, tipoEmitido: atual.tipo || null };
+                }
+                if (atual && atual.status === 'usado') {
+                    return (atual.reserva === reserva) ? { ok: true, hash: hash } : { ok: false, erro: 'usado', hash: hash };
+                }
+                var novo = aplicarConsumoCodigo(atual, tipo, permitido, reserva);
+                if (!novo) return { ok: false, erro: 'invalido', hash: hash };
+                var headers = { 'Content-Type': 'application/json' };
+                if (d.etag) headers['if-match'] = d.etag;
+                return comTimeout(fetch(urlCodigoRest(hash), { method: 'PUT', headers: headers, body: JSON.stringify(novo) }), 8000).then(function(r) {
+                    if (r.ok) return { ok: true, hash: hash };
+                    if (r.status === 412 && (conflitos || 0) < 3) {
+                        return consumirCodigoRest(tipo, codigo, hash, permitido, reserva, 0, (conflitos || 0) + 1);
+                    }
+                    return { ok: false, erro: 'rede', hash: hash };
+                });
+            }).catch(function() { return { ok: false, erro: 'rede', hash: hash }; });
+        }
         function consumirCodigoGlobal(tipo, codigo) {
             var hash = hashCodigoJogo(codigo);
             var permitido = hashesPermitidos(tipo).indexOf(hash) !== -1;
-            var db = dbJogos();
-            if (!db) return Promise.resolve({ ok: false, erro: 'rede', hash: hash });
             var reserva = aparelhoIdJogo() + ':' + tipo;
+            var db = dbJogos();
+            if (!db) return consumirCodigoRest(tipo, codigo, hash, permitido, reserva, tipo === 'sorte' ? 10 : 0, 0);
             var ref = db.ref(JOGOS_BASE + 'jogosCodigosUsados/' + hash);
             function tentar(restantes) {
                 return comTimeout(ref.once('value'), 5000).then(function(snap) {
@@ -20292,8 +20342,15 @@ function closeLastOrdersModal() {
                     });
                 });
             }
-            return tentar(tipo === 'sorte' ? 10 : 0).catch(function() {
-                return { ok: false, erro: 'rede', hash: hash };
+            return tentar(tipo === 'sorte' ? 10 : 0).then(function(res) {
+                // SDK falhou (rede/timeout): tenta o caminho REST antes
+                // de dizer pro cliente que não conseguiu conferir.
+                if (res && !res.ok && res.erro === 'rede') {
+                    return consumirCodigoRest(tipo, codigo, hash, permitido, reserva, 0, 0);
+                }
+                return res;
+            }).catch(function() {
+                return consumirCodigoRest(tipo, codigo, hash, permitido, reserva, 0, 0);
             });
         }
         function emitirCodigosSorte(qtd) {
@@ -20314,6 +20371,7 @@ function closeLastOrdersModal() {
             registrarResultado: registrarResultado,
             criarPremio: criarPremio,
             consumirCodigoGlobal: consumirCodigoGlobal,
+            consultarTipoCodigo: consultarTipoCodigo,
             emitirCodigosSorte: emitirCodigosSorte,
             sincronizarChances: sincronizarChancesJogos,
             espelharChances: espelhoTimer ? espelharChancesJogos : espelharChancesJogos,
@@ -20685,7 +20743,14 @@ function closeLastOrdersModal() {
                 if (erro) { erro.textContent = 'Digite o código que o atendente te passou.'; erro.style.display = 'block'; }
                 return;
             }
-            JogosAntiBurla.sincronizarChances().then(function() {
+            JogosAntiBurla.consultarTipoCodigo(digitado).then(function(info) {
+                if (info && info.status === 'emitido' && info.tipo === 'sorte' && typeof window.pzResgatarCodigoSorteDeOutroCampo === 'function') {
+                    window.pzResgatarCodigoSorteDeOutroCampo(digitado);
+                    return null;
+                }
+                return JogosAntiBurla.sincronizarChances();
+            }).then(function(sync) {
+                if (sync === null) return null;
                 cronoState = cronoLerEstado();
                 if (cronoAvaliacaoJaUsadaAlgumDia()) {
                     if (erro) { erro.textContent = 'Esse bônus já foi usado.'; erro.style.display = 'block'; }
@@ -20721,7 +20786,14 @@ function closeLastOrdersModal() {
                 if (erro) { erro.textContent = 'Digite o código que o atendente te passou.'; erro.style.display = 'block'; }
                 return;
             }
-            JogosAntiBurla.sincronizarChances().then(function() {
+            JogosAntiBurla.consultarTipoCodigo(digitado).then(function(info) {
+                if (info && info.status === 'emitido' && info.tipo === 'sorte' && typeof window.pzResgatarCodigoSorteDeOutroCampo === 'function') {
+                    window.pzResgatarCodigoSorteDeOutroCampo(digitado);
+                    return null;
+                }
+                return JogosAntiBurla.sincronizarChances();
+            }).then(function(sync) {
+                if (sync === null) return null;
                 cronoState = cronoLerEstado();
                 if (cronoPostouJaUsadoAlgumDia()) {
                     if (erro) { erro.textContent = 'Esse bônus já foi usado.'; erro.style.display = 'block'; }
@@ -21170,27 +21242,41 @@ function closeLastOrdersModal() {
             return String(str || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
         }
 
+        window.pzResgatarCodigoSorteDeOutroCampo = function(codigo) {
+            var ov = document.getElementById('cronoModalOverlay');
+            if (ov) ov.classList.remove('crono-open');
+            window.pzAbrirModal();
+            var a = document.getElementById('pzInputCodigoSorte');
+            var b = document.getElementById('pzInputCodigoSorte2');
+            if (a) a.value = codigo;
+            if (b) b.value = codigo;
+            return window.pzConfirmarCodigoSorte();
+        };
+
         window.pzConfirmarCodigoSorte = function(inputId, erroId) {
             var input = document.getElementById(inputId || 'pzInputCodigoSorte');
             var erro = document.getElementById(erroId || 'pzCodigoSorteErro');
             var digitado = pzNormalizarCodigo(input ? input.value : '');
+            if (window._pzResgatandoCodigo) return window._pzResgatandoCodigo;
             if (JogosAntiBurla.ehMestre(digitado)) { if (erro) erro.style.display = 'none'; pzTestarVitoria(); return; }
             if (!digitado) {
                 if (erro) { erro.textContent = 'Digite o Código da Sorte que veio com seu pedido.'; erro.style.display = 'block'; }
                 return;
             }
-            JogosAntiBurla.sincronizarChances().then(function() {
+            if (erro) { erro.textContent = '⏳ Conferindo seu código...'; erro.style.color = ''; erro.style.display = 'block'; }
+            window._pzResgatandoCodigo = JogosAntiBurla.sincronizarChances().then(function() {
                 pzState = pzLerEstado();
                 return JogosAntiBurla.consumirCodigoGlobal('sorte', digitado);
             }).then(function(res) {
                 if (!res.ok) {
                     if (erro) {
+                        erro.style.color = '';
                         erro.textContent = res.erro === 'rede'
-                            ? 'Não consegui conferir o código agora. Confira a internet e tente de novo.'
-                            : (res.erro === 'tipoErrado' ? 'Esse código é de outro bônus e não foi consumido. Digite no campo certo do jogo correspondente.' : (res.erro === 'usado' ? 'Esse código já foi usado. Peça um código novo ao atendente.' : 'Código inválido. Confira com o atendente e tente de novo.'));
+                            ? 'Não consegui conferir o código agora. Confira a internet e toque de novo no botão.'
+                            : (res.erro === 'tipoErrado' ? 'Esse código é de outro bônus e não foi consumido. Digite no campo certo do jogo correspondente.' : (res.erro === 'usado' ? 'Esse código já foi usado. Peça um código novo ao atendente.' : 'Código inválido. Confira o código e tente de novo.'));
                         erro.style.display = 'block';
                     }
-                    return;
+                    return res;
                 }
                 if (erro) erro.style.display = 'none';
                 if (input) input.value = '';
@@ -21200,7 +21286,17 @@ function closeLastOrdersModal() {
                 pzSalvarEstado(pzState);
                 pzResetDisplay();
                 pzAtualizarTela();
+                var okEl = document.getElementById('pzCodigoSorteOk');
+                if (okEl) { okEl.textContent = '✅ Código aceito! Chance liberada — toque em Iniciar.'; okEl.style.display = 'block'; }
+                return res;
+            }).catch(function() {
+                if (erro) { erro.textContent = 'Não consegui conferir o código agora. Confira a internet e toque de novo.'; erro.style.display = 'block'; }
+                return { ok: false, erro: 'rede' };
+            }).then(function(res) {
+                window._pzResgatandoCodigo = null;
+                return res;
             });
+            return window._pzResgatandoCodigo;
         };
 
         window.pzConfirmarCodigoPostou = function() {
@@ -21212,7 +21308,14 @@ function closeLastOrdersModal() {
                 if (erro) { erro.textContent = 'Digite o código que o atendente te passou.'; erro.style.display = 'block'; }
                 return;
             }
-            JogosAntiBurla.sincronizarChances().then(function() {
+            JogosAntiBurla.consultarTipoCodigo(digitado).then(function(info) {
+                if (info && info.status === 'emitido' && info.tipo === 'sorte' && typeof window.pzResgatarCodigoSorteDeOutroCampo === 'function') {
+                    window.pzResgatarCodigoSorteDeOutroCampo(digitado);
+                    return null;
+                }
+                return JogosAntiBurla.sincronizarChances();
+            }).then(function(sync) {
+                if (sync === null) return null;
                 pzState = pzLerEstado();
                 if (!pzPodeUsarPostou()) {
                     if (erro) { erro.textContent = 'Esse bônus libera depois que você resgatar um Código da Sorte de uma Pizza Grande.'; erro.style.display = 'block'; }
@@ -27792,7 +27895,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-26-codigo-sorte';
+ var SELO10_VERSAO_ATUAL='2026-12-26-codigo-sorte2';
  var checadaEm=0;
  function ocupado(){
   try{var c=JSON.parse(localStorage.getItem('pp2027_pizzaria_cart')||'[]');if(Array.isArray(c)&&c.length)return true;}catch(e){}
