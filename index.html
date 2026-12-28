@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-atendente-ingredientes -->
+<!-- VERSAO: 2026-12-27-atendente-endereco -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -10782,7 +10782,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         
         const savedAddress = localStorage.getItem('pp2027_pizzaria_endereco_entrega');
         if (savedAddress) {
-            document.getElementById('enderecoEntrega').value = savedAddress;
+            document.getElementById('enderecoEntrega').value = limparEnderecoRepetido(savedAddress);
         }
         
         const savedCupom = localStorage.getItem('pp2027_pizzaria_cupom');
@@ -14345,6 +14345,23 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     }
 
+    // Ditado/microfone as vezes repete o rotulo do endereco
+    // ("Quadra 205, Conjunto, Conjunto, ..., Conjunto 1, Lote 8").
+    // Remove rotulo solto repetido e par rotulo+numero duplicado,
+    // sem mexer no resto do endereco.
+    function limparEnderecoRepetido(endereco) {
+        var txt = String(endereco || '').replace(/\s+/g, ' ').trim(), antes;
+        do {
+            antes = txt;
+            txt = txt
+                .replace(/\b(quadra|conjunto|lote|bloco|apartamento|casa|avenida|rua)(?:\s*,\s*|\s+)(?=\1\b)/gi, '')
+                .replace(/\b(quadra|conjunto|lote|bloco|apartamento|casa)\s+(\d+[a-z]?)(?:\s*,\s*|\s+)(?=\1\s+\2\b)/gi, '')
+                .replace(/\s*,\s*,+/g, ', ')
+                .replace(/\s+/g, ' ').trim();
+        } while (txt !== antes);
+        return txt;
+    }
+
     function buscarLinhaTaxa(area) {
         var alvo = normalizarTextoSemAcento(area);
         return (TAXAS_ENTREGA.taxas || []).find(function(l){ return normalizarTextoSemAcento(l.area) === alvo; }) || null;
@@ -14742,7 +14759,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         }
         
         const enderecoSalvo = localStorage.getItem('pp2027_pizzaria_endereco_entrega') || '';
-        document.getElementById('enderecoEntrega').value = enderecoSalvo;
+        document.getElementById('enderecoEntrega').value = limparEnderecoRepetido(enderecoSalvo);
         var nomeSalvo = localStorage.getItem('pp2027_pizzaria_nome_cliente') || '';
         var telSalvo = localStorage.getItem('pp2027_pizzaria_whatsapp_cliente') || '';
         var inputNomeCliente = document.getElementById('nomeCliente');
@@ -14870,7 +14887,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         let endereco = '';
         
         if (AppState.deliveryType === 'delivery') {
-            endereco = document.getElementById('enderecoEntrega').value.trim();
+            endereco = limparEnderecoRepetido(document.getElementById('enderecoEntrega').value);
             if (!endereco) {
                 showToast('❌ Informe o endereço de entrega!', 'error');
                 document.getElementById('enderecoEntrega').focus();
@@ -23687,6 +23704,7 @@ function closeLastOrdersModal() {
     // ---------- endereço falado ----------
     var VOZ_NUM_END = { zero: 0, um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100, cento: 100, duzentos: 200, duzentas: 200, trezentos: 300, trezentas: 300, quatrocentos: 400, quinhentos: 500, seiscentos: 600, setecentos: 700, oitocentos: 800, novecentos: 900 };
     function vozFormatarEndereco(seg) {
+        seg = vozNorm(seg);
         var tokens = String(seg || '').trim().split(/\s+/);
         var saida = [];
         for (var i = 0; i < tokens.length; i++) {
@@ -23705,6 +23723,37 @@ function closeLastOrdersModal() {
                 saida.push(String(total + atual));
             } else saida.push(tokens[i]);
         }
+        // Rotulo repetido pelo ditado/microfone nao entra: rotulo
+        // solto sem numero e descartado e, se quadra/conjunto/lote
+        // vierem completos mais de uma vez, vale a ultima ocorrencia
+        // (a correcao do cliente). Abreviacao vira nome inteiro:
+        // "q 205 conj 1 lt 8" -> "Quadra 205, Conjunto 1, Lote 8".
+        var rotulosEnd = { q: 'quadra', qd: 'quadra', quadra: 'quadra',
+            conj: 'conjunto', cj: 'conjunto', conjunto: 'conjunto',
+            lt: 'lote', lote: 'lote', bl: 'bloco', bloco: 'bloco',
+            apto: 'apartamento', ap: 'apartamento', apartamento: 'apartamento',
+            casa: 'casa' };
+        function valorEndereco(t) { return /^[0-9]+[a-z]?$/.test(t || '') || /^[a-df-z]$/.test(t || ''); }
+        var ultimaOcorrencia = {};
+        saida.forEach(function (t, i) {
+            var r = rotulosEnd[t];
+            if (r && valorEndereco(saida[i + 1])) ultimaOcorrencia[r] = i;
+        });
+        var limposEnd = [];
+        for (var je = 0; je < saida.length; je++) {
+            var rotEnd = rotulosEnd[saida[je]];
+            if (rotEnd) {
+                if (!valorEndereco(saida[je + 1])) continue;
+                if (ultimaOcorrencia[rotEnd] !== je) { je++; continue; }
+                limposEnd.push(rotEnd, saida[je + 1]);
+                je++;
+                continue;
+            }
+            if (limposEnd[limposEnd.length - 1] === saida[je] &&
+                /^(avenida|rua|recanto|emas)$/.test(saida[je])) continue;
+            limposEnd.push(saida[je]);
+        }
+        saida = limposEnd;
         var txt = saida.join(' ')
             .replace(/\b(qd|q)\s+(\d)/g, 'quadra $2')
             .replace(/\brecanto das emas\b/g, 'Recanto das Emas')
@@ -23726,19 +23775,27 @@ function closeLastOrdersModal() {
         var padroes = [
             /\bendereco\s+(?:e\s+)?(.+)$/,
             /\b(?:entregar|entrega|leva|manda)\s+(?:na|no|em|para|pra)\s+(.+)$/,
-            /\b(?:moro|fica|resido)\s+(?:na|no|em)\s+((?:quadra|rua|avenida|av|conjunto|lote)\b.+)$/,
-            /\b((?:quadra|qd|q)\s*(?:\d+|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|cem|cento)\b.*\b(?:conjunto|lote)\b.*)$/
+            /\b(?:moro|fica|resido)\s+(?:na|no|em)\s+((?:quadra|qd|q|rua|avenida|av|conjunto|conj|cj|lote|lt)\b.+)$/,
+            /\b((?:quadra|qd|q)\s*(?:\d+|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|cem|cento)\b.*\b(?:conjunto|conj|cj|lote|lt)\b.*)$/,
+            /\b((?:conjunto|conj|cj|lote|lt)\s*(?:\d+|[a-z])\b.*\b(?:quadra|qd|q)\s*(?:\d+|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|cem|cento)\b.*)$/
         ];
         for (var i = 0; i < padroes.length; i++) {
             var m = texto.match(padroes[i]);
             if (!m) continue;
-            var seg = m[1].replace(/^(para|pra)\s+/, '').replace(/\s+(por favor|obrigado|obrigada|so isso|finalizar|finaliza)\s*$/, '').trim();
+            var segBruto = m[1].replace(/^(para|pra)\s+/, '');
+            // Endereco antes do pedido ("quadra 205 conjunto 1 lote 8,
+            // quero uma grande..."): o endereco para onde o pedido
+            // comeca, pra nao engolir sabor/borda/bebida.
+            var corteEnd = segBruto.search(/\s+\b(?:quero|me ve|uma pizza|pizza grande|pizza media|grande de|media de|metade|sem borda|com borda|borda de|coca|guarana|fanta|sprite|pix|cartao|dinheiro|finalizar|finaliza|so isso)\b/);
+            var seg = (corteEnd >= 0 ? segBruto.slice(0, corteEnd) : segBruto)
+                .replace(/\s+(por favor|obrigado|obrigada|so isso|finalizar|finaliza)\s*$/, '').trim();
             if (seg.length < 8) continue;
-            if (!/\d|quadra|conjunto|lote|rua|avenida|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos/.test(seg)) continue;
+            if (!/\d|quadra|conjunto|conj|lote|lt|rua|avenida|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos/.test(seg)) continue;
+            var inicioEnd = m.index + m[0].indexOf(m[1]);
             return {
                 endereco: vozFormatarEndereco(seg),
-                inicio: m.index + m[0].indexOf(m[1]),
-                fim: texto.length
+                inicio: inicioEnd,
+                fim: inicioEnd + (corteEnd >= 0 ? corteEnd : segBruto.length)
             };
         }
         return null;
@@ -25068,6 +25125,7 @@ function closeLastOrdersModal() {
                 : '🛒 Já no carrinho: ' + vozDinheiro(noCarrinho));
             total += noCarrinho;
         }
+        if (voz.endereco) voz.endereco = vozFormatarEndereco(voz.endereco);
         if (voz.tipoEntrega === 'pickup') linhas.push(falado ? 'Retirada no balcão' : '📦 Retirada no balcão');
         else if (voz.endereco) linhas.push(falado ? 'Entrega no endereço: ' + voz.endereco : '🚚 Entrega: ' + voz.endereco);
         if (voz.pagamento) {
@@ -27068,7 +27126,7 @@ function closeLastOrdersModal() {
         });
         try { saveCart(); renderCart(); } catch (e) {}
         var nomeSalvo = '', telSalvo = '', endSalvo = '';
-        var enderecoFalado = voz.tipoEntrega === 'pickup' ? '' : (voz.endereco || '');
+        var enderecoFalado = voz.tipoEntrega === 'pickup' ? '' : (voz.endereco ? vozFormatarEndereco(voz.endereco) : '');
         var tipoFalado = voz.tipoEntrega || '';
         var pagamentoFalado = voz.pagamento || '';
         var nomeFalado = voz.nomeFalado || '';
@@ -28160,7 +28218,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-atendente-ingredientes';
+ var SELO10_VERSAO_ATUAL='2026-12-27-atendente-endereco';
  try{var _u=new URL(location.href);if(_u.searchParams.has('atualiza')||_u.searchParams.has('guardiao')||_u.searchParams.has('vcheck')){_u.searchParams.delete('atualiza');_u.searchParams.delete('guardiao');_u.searchParams.delete('vcheck');history.replaceState(null,'',_u.href);}}catch(e){}
  var checadaEm=0;
  var pendenteDesde=0;
@@ -28443,18 +28501,20 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
                     try { estado[k] = JSON.parse(JSON.stringify(m.estado[k])); } catch (e) {}
                 });
                 estado.ouvindo = false; estado.aguardandoResposta = false;
+                if (estado.endereco && typeof m.formatarEndereco === 'function')
+                    estado.endereco = m.formatarEndereco(estado.endereco);
             }
             var baloes = [];
             Array.prototype.forEach.call(el('iaChatMsgs').children, function (d) {
-                baloes.push({ t: d.textContent, minha: d.className.indexOf('ia-minha') >= 0 });
+                baloes.push({ t: iaLimparEnderecoTexto(d.textContent), minha: d.className.indexOf('ia-minha') >= 0 });
             });
             var op = el('vozOpcoes'), r = el('vozResumo');
             localStorage.setItem(IA_CHAVE, JSON.stringify({
                 quando: Date.now(), baloes: baloes.slice(-80), estado: estado,
                 opcoes: op ? op.innerHTML : '',
-                resumo: r ? r.textContent : '', resumoVisivel: !!(r && r.style.display !== 'none'),
+                resumo: r ? iaLimparEnderecoTexto(r.textContent) : '', resumoVisivel: !!(r && r.style.display !== 'none'),
                 rascunho: el('iaChatTexto') ? el('iaChatTexto').value : '',
-                ultimaDela: ultimaDela
+                ultimaDela: iaLimparEnderecoTexto(ultimaDela)
             }));
         } catch (e) {}
     }
@@ -28467,6 +28527,21 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
         } catch (e) { return null; }
     }
     function iaApagarSalvo() { try { localStorage.removeItem(IA_CHAVE); } catch (e) {} }
+    function iaLimparEnderecoTexto(t) {
+        try {
+            if (typeof limparEnderecoRepetido === 'function') return limparEnderecoRepetido(t);
+            var txt = String(t || '').replace(/\s+/g, ' ').trim(), antes;
+            do {
+                antes = txt;
+                txt = txt
+                    .replace(/\b(quadra|conjunto|lote|bloco|apartamento|casa|avenida|rua)(?:\s*,\s*|\s+)(?=\1\b)/gi, '')
+                    .replace(/\b(quadra|conjunto|lote|bloco|apartamento|casa)\s+(\d+[a-z]?)(?:\s*,\s*|\s+)(?=\1\s+\2\b)/gi, '')
+                    .replace(/\s*,\s*,+/g, ', ')
+                    .replace(/\s+/g, ' ').trim();
+            } while (txt !== antes);
+            return txt;
+        } catch (e) { return String(t || ''); }
+    }
     window.addEventListener('pagehide', iaSalvar);
     window.addEventListener('beforeunload', iaSalvar);
     document.addEventListener('visibilitychange', function () { if (document.hidden) iaSalvar(); });
@@ -28633,18 +28708,20 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
         if (salvo && salvo.estado && m.estado) {
             try {
                 Object.keys(salvo.estado).forEach(function (k) { m.estado[k] = salvo.estado[k]; });
+                if (m.estado.endereco && typeof m.formatarEndereco === 'function')
+                    m.estado.endereco = m.formatarEndereco(m.estado.endereco);
                 m.estado.aberto = true; m.estado.ouvindo = false;
-                ultimaDela = salvo.ultimaDela || '';
+                ultimaDela = iaLimparEnderecoTexto(salvo.ultimaDela || '');
                 salvo.baloes.forEach(function (b) {
                     var d = document.createElement('div');
                     d.className = 'ia-balao ' + (b.minha ? 'ia-minha' : 'ia-dela');
-                    d.textContent = b.t;
+                    d.textContent = iaLimparEnderecoTexto(b.t);
                     el('iaChatMsgs').appendChild(d);
                 });
                 var op = el('vozOpcoes'); if (op) op.innerHTML = salvo.opcoes || '';
                 var r = el('vozResumo');
-                if (r) { r.textContent = salvo.resumo || ''; r.style.display = salvo.resumoVisivel ? '' : 'none'; }
-                if (salvo.rascunho) el('iaChatTexto').value = salvo.rascunho;
+                if (r) { r.textContent = iaLimparEnderecoTexto(salvo.resumo || ''); r.style.display = salvo.resumoVisivel ? '' : 'none'; }
+                if (salvo.rascunho) el('iaChatTexto').value = iaLimparEnderecoTexto(salvo.rascunho);
                 balao('Voltei! Continuei sua conversa de onde você parou — nada foi apagado. 😊 Pode continuar daqui, ou toque em 🔄 pra começar de novo.', false);
                 sincronizar(); rolar();
                 setTimeout(function () { try { el('iaChatTexto').focus(); } catch (e) {} }, 350);
