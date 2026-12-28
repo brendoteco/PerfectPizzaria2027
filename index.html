@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-zoom-carrinho-visivel -->
+<!-- VERSAO: 2026-12-27-atendente-ingredientes -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -23925,6 +23925,100 @@ function closeLastOrdersModal() {
     // trocada, sílaba comida). Dúvida entre dois itens parecidos vem
     // marcada em .ambiguo para perguntar — nunca chuta em silêncio.
     // Retorna [{item, inicio, fim, apelido, ambiguo?}] por posição.
+
+    // ---------- deduzir sabor pelos ingredientes ----------
+    // Cliente descreve em vez de falar o nome: "banana com canela"
+    // e a Chita, "lombo com abacaxi" e a Nossa California,
+    // "gorgonzola" e a Quatro Queijos. Le a descricao de cada sabor
+    // do cardapio (a mesma que o cliente ve no site): ingrediente
+    // que so existe num sabor pesa 1, o que existe em muitos pesa
+    // pouco (azeitona sozinha nao deduz nada). Empate de verdade
+    // pergunta a duvida (ate 3 opcoes), nunca chuta calado.
+    var VOZ_ING_EXCLUIR = {};
+    ('molho mussarela especial oregano desfiado desfiada ralado ralada ' +
+     'picado picada regado tempero coberto coberta cobertos cobertas ' +
+     'selecionado selecionada selecionados flambada flambado gratinado ' +
+     'gratinada gratinados irresistivel sabor original verde verdes ' +
+     'branca brancas condimentado levemente cubo cubos glaceado ' +
+     'glaceados forno lenha queijo com que para por sem mais vovo').split(' ')
+        .forEach(function (w) { VOZ_ING_EXCLUIR[w] = true; });
+    function vozIngSingular(t) {
+        return (t.length > 3 && t.charAt(t.length - 1) === 's') ? t.slice(0, -1) : t;
+    }
+    function vozIngredientesItem(item) {
+        var set = {};
+        vozNorm(item && item.descricao || '').split(/[^a-z0-9]+/).forEach(function (t) {
+            t = vozIngSingular(t);
+            if (t.length >= 3 && !VOZ_ING_EXCLUIR[t]) set[t] = true;
+        });
+        return set;
+    }
+    // Pontua cada sabor pelos ingredientes falados. trechosFora =
+    // spans ja explicados (nome achado); tokensExcluir = ingredientes
+    // do sabor ja achado (nao contam como sobra).
+    function vozDeduzirIngredientes(textoNorm, itens, trechosFora, tokensExcluir) {
+        var porItem = itens.map(function (item) {
+            return { item: item, tokens: vozIngredientesItem(item), score: 0, casados: {}, inicio: -1, fim: -1 };
+        });
+        var df = {};
+        porItem.forEach(function (p) {
+            Object.keys(p.tokens).forEach(function (t) { df[t] = (df[t] || 0) + 1; });
+        });
+        var falados = {};
+        var mTok, reTok = /[a-z0-9]+/g;
+        while ((mTok = reTok.exec(textoNorm))) {
+            var bruto = mTok[0], inicio = mTok.index, fim = inicio + bruto.length;
+            if (/^\d+$/.test(bruto)) continue;
+            if (VOZ_PALAVRAS_COMANDO[bruto] && !df[vozIngSingular(bruto)]) continue;
+            if ((trechosFora || []).some(function (e) { return inicio < e.fim && e.inicio < fim; })) continue;
+            var t = vozIngSingular(bruto);
+            if (t.length < 3 || VOZ_ING_EXCLUIR[t]) continue;
+            if (tokensExcluir && tokensExcluir[t]) continue;
+            // Casa exato; se nao, tolerante a transcricao ("canella",
+            // "abacachi") so com semelhanca alta e mesma inicial.
+            var canon = df[t] ? t : null;
+            if (!canon && t.length >= 5) {
+                var melhorSim = 0.9;
+                Object.keys(df).forEach(function (ing) {
+                    if (ing.charAt(0) !== t.charAt(0)) return;
+                    var sim = vozSimilaridade(t, ing);
+                    if (sim >= melhorSim) { melhorSim = sim; canon = ing; }
+                });
+            }
+            if (!canon) continue;
+            falados[canon] = true;
+            porItem.forEach(function (p) {
+                if (!p.tokens[canon] || p.casados[canon]) return;
+                p.casados[canon] = true;
+                p.score += 1 / df[canon];
+                if (p.inicio < 0 || inicio < p.inicio) p.inicio = inicio;
+                if (fim > p.fim) p.fim = fim;
+            });
+        }
+        var ranking = porItem.filter(function (p) { return p.score > 0; }).map(function (p) {
+            var casados = Object.keys(p.casados);
+            var total = Object.keys(p.tokens).length || 1;
+            // Cobertura: descricao curta toda falada ("presunto com
+            // azeitona" = Duda inteira) vence descricao longa parcial.
+            var score = p.score + 0.5 * (casados.length / total);
+            var menorDf = Math.min.apply(null, casados.map(function (t) { return df[t]; }));
+            return { item: p.item, score: score, casados: casados, menorDf: menorDf,
+                     tokens: p.tokens, inicio: p.inicio, fim: p.fim };
+        }).sort(function (a, b) {
+            return (b.score - a.score) || (b.casados.length - a.casados.length);
+        });
+        return { ranking: ranking, falados: Object.keys(falados) };
+    }
+    function vozIngQualifica(r) {
+        return !!r && (r.score >= 0.99 || r.casados.length >= 2 || r.menorDf <= 2);
+    }
+    function vozIngEmpatados(ranking) {
+        if (!ranking.length) return [];
+        var topo = ranking[0];
+        return ranking.filter(function (r) {
+            return Math.abs(r.score - topo.score) < 0.05 && r.casados.length === topo.casados.length;
+        });
+    }
     function vozAchar(textoNorm, itens, aliasesFn) {
         var candidatos = [];
         itens.forEach(function (item) {
@@ -24067,6 +24161,100 @@ function closeLastOrdersModal() {
                 escolhidos.push(c);
             }
         });
+
+        // Deducao por ingredientes (so pizza): nome nao falado,
+        // descricao inteira de outro sabor, ou a outra metade.
+        if (aliasesFn === vozAliasesPizza) {
+            if (!escolhidos.length) {
+                var ded0 = vozDeduzirIngredientes(textoNorm, itens, [], null);
+                var topo0 = ded0.ranking[0];
+                if (vozIngQualifica(topo0)) {
+                    var emp0 = vozIngEmpatados(ded0.ranking);
+                    var cand0 = { item: topo0.item, inicio: topo0.inicio, fim: topo0.fim,
+                                  apelido: 'ingredientes', confianca: 0.9 };
+                    if (emp0.length > 1 && emp0.length <= 3) {
+                        cand0.ambiguo = emp0.map(function (r) { return r.item; });
+                        escolhidos.push(cand0);
+                    } else if (emp0.length === 1) {
+                        escolhidos.push(cand0);
+                    }
+                }
+            } else if (escolhidos.length === 1 && !escolhidos[0].ambiguo) {
+                var achado1 = escolhidos[0];
+                var trocou = false;
+                if (!/\bmetades?\b/.test(textoNorm)) {
+                    // "banana com chocolate": o nome achado (Chocolate)
+                    // nao explica a banana; a descricao inteira e da
+                    // Chita Gostosa. So troca com 2+ ingredientes, sem
+                    // empate, margem clara e TODOS os ingredientes
+                    // falados dentro da descricao do outro sabor.
+                    var dedT = vozDeduzirIngredientes(textoNorm, itens, [], null);
+                    var topoT = dedT.ranking[0];
+                    var scoreAchado = 0;
+                    dedT.ranking.forEach(function (r) { if (r.item === achado1.item) scoreAchado = r.score; });
+                    var nomeAchado = vozNorm(achado1.item.nome), nomeTopo = vozNorm(topoT ? topoT.item.nome : '');
+                    var tokensAchado = vozIngredientesItem(achado1.item);
+                    var nomeMenorContido = nomeTopo !== nomeAchado &&
+                        (nomeAchado.indexOf(nomeTopo) >= 0 || nomeTopo.indexOf(nomeAchado) >= 0) &&
+                        dedT.falados.every(function (t) { return tokensAchado[t]; });
+                    if (topoT && topoT.item !== achado1.item && !nomeMenorContido && topoT.casados.length >= 2 &&
+                        vozIngEmpatados(dedT.ranking).length === 1 &&
+                        topoT.score > scoreAchado + 0.1 &&
+                        dedT.falados.every(function (t) { return topoT.tokens[t]; })) {
+                        escolhidos = [{ item: topoT.item, inicio: topoT.inicio, fim: topoT.fim,
+                                        apelido: 'ingredientes', confianca: 0.9 }];
+                        trocou = true;
+                    }
+                }
+                if (!trocou) {
+                    // Outra metade / segundo sabor descrito: sobra de
+                    // ingrediente que o sabor achado nao tem deduz o
+                    // outro ("metade calabresa metade banana com canela").
+                    var dedS = vozDeduzirIngredientes(textoNorm, itens, [achado1],
+                        vozIngredientesItem(achado1.item));
+                    var topoS = dedS.ranking[0];
+                    if (topoS && topoS.item !== achado1.item && vozIngQualifica(topoS) &&
+                        (/\bmetades?\b/.test(textoNorm) || topoS.casados.length >= 2)) {
+                        var empS = vozIngEmpatados(dedS.ranking)
+                            .filter(function (r) { return r.item !== achado1.item; });
+                        var candS = { item: topoS.item, inicio: topoS.inicio, fim: topoS.fim,
+                                      apelido: 'ingredientes', confianca: 0.9 };
+                        if (empS.length > 1 && empS.length <= 3) {
+                            candS.ambiguo = empS.map(function (r) { return r.item; });
+                            escolhidos.push(candS);
+                        } else if (empS.length === 1) {
+                            escolhidos.push(candS);
+                        }
+                    }
+                }
+            }
+
+            // Duvida do nome ("morango" = Morango com Doce de Leite ou
+            // Chocolate c/ Morango?) resolvida pelos ingredientes
+            // falados; e dois nomes soltos que juntos sao a descricao
+            // de um sabor so ("calabresa com catupiry" = Calabresa
+            // Ricota) viram esse sabor. Sem metade, sem empate.
+            var itensAchados = [];
+            escolhidos.forEach(function (e) { if (itensAchados.indexOf(e.item) < 0) itensAchados.push(e.item); });
+            if (!/\bmetades?\b/.test(textoNorm) && escolhidos.length &&
+                (escolhidos.some(function (e) { return e.ambiguo; }) || itensAchados.length === 2)) {
+                var dedA = vozDeduzirIngredientes(textoNorm, itens, [], null);
+                var topoA = dedA.ranking[0];
+                if (topoA && topoA.casados.length >= 2 && vozIngEmpatados(dedA.ranking).length === 1 &&
+                    dedA.falados.every(function (t) { return topoA.tokens[t]; })) {
+                    var melhorAchado = 0;
+                    dedA.ranking.forEach(function (r) {
+                        if (itensAchados.indexOf(r.item) >= 0 && r.score > melhorAchado) melhorAchado = r.score;
+                    });
+                    var opcoesAmb = [];
+                    escolhidos.forEach(function (e) { (e.ambiguo || []).forEach(function (o) { opcoesAmb.push(o); }); });
+                    if (opcoesAmb.indexOf(topoA.item) >= 0 || itensAchados.indexOf(topoA.item) >= 0 || topoA.score > melhorAchado + 0.1) {
+                        escolhidos = [{ item: topoA.item, inicio: topoA.inicio, fim: topoA.fim,
+                                        apelido: 'ingredientes', confianca: 0.9 }];
+                    }
+                }
+            }
+        }
         escolhidos.sort(function (a, b) { return a.inicio - b.inicio; });
         // Mesmo item repetido colado ("calabresa calabresa") conta uma vez.
         return escolhidos.filter(function (c, i) {
@@ -27972,7 +28160,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-zoom-carrinho-visivel';
+ var SELO10_VERSAO_ATUAL='2026-12-27-atendente-ingredientes';
  try{var _u=new URL(location.href);if(_u.searchParams.has('atualiza')||_u.searchParams.has('guardiao')||_u.searchParams.has('vcheck')){_u.searchParams.delete('atualiza');_u.searchParams.delete('guardiao');_u.searchParams.delete('vcheck');history.replaceState(null,'',_u.href);}}catch(e){}
  var checadaEm=0;
  var pendenteDesde=0;
