@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-27-atendente-endereco -->
+<!-- VERSAO: 2026-12-28-voltar-tudo -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -23297,6 +23297,7 @@ function closeLastOrdersModal() {
     if(n===4){if(S.nome.length<2){showToast('Digite seu nome','error');return;}if(S.tel.replace(/\D/g,'').length<10){showToast('Digite seu WhatsApp com DDD','error');return;}if(S.tipo==='entrega'&&S.end.length<5){showToast('Digite o endereço de entrega','error');return;}}
     S.passo=n;render();};
   window.agdVoltar=function(){agdDado();S.passo=Math.max(1,S.passo-1);render();};
+  window.agdPassoAtual=function(){return ($('agdOv')&&$('agdOv').classList.contains('on'))?S.passo:0;};
   window.agdPagoCk=function(v){S.pago=v;$('agdNext').disabled=!v;};
   window.agdCopiaPix=function(){copiar(pixPayload(total()),'Código Pix copiado! Cole no seu banco, o valor já vai preenchido.');};
   window.agdCopiaChave=function(){copiar(PIX_CHAVE(),'Chave Pix copiada!');};
@@ -28218,7 +28219,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
 <script>/* Auto-atualizacao do site: versao nova publicada entra sozinha,
    sem recarregar no meio do pedido (carrinho/checkout/digitando espera). */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-27-atendente-endereco';
+ var SELO10_VERSAO_ATUAL='2026-12-28-voltar-tudo';
  try{var _u=new URL(location.href);if(_u.searchParams.has('atualiza')||_u.searchParams.has('guardiao')||_u.searchParams.has('vcheck')){_u.searchParams.delete('atualiza');_u.searchParams.delete('guardiao');_u.searchParams.delete('vcheck');history.replaceState(null,'',_u.href);}}catch(e){}
  var checadaEm=0;
  var pendenteDesde=0;
@@ -28317,6 +28318,17 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
           fechar: function () { tirar('nc-modal-overlay', 'nc-modal-open'); } },
         { chave: 'checkout', aberta: function () { return tem('confirmacaoOverlay', 'active'); },
           fechar: function () { if (!chamar('fecharConfirmacao')) tirar('confirmacaoOverlay', 'active'); } },
+        { chave: 'agendamento', aberta: function () { return tem('agdOv', 'on'); },
+          profundidade: function () { var p = 0; try { p = window.agdPassoAtual ? window.agdPassoAtual() : 0; } catch (e) {} return (p >= 2 && p <= 4) ? p : 1; },
+          fechar: function () {
+              var p = 0; try { p = window.agdPassoAtual ? window.agdPassoAtual() : 0; } catch (e) {}
+              if (p >= 2 && p <= 4) { if (!chamar('agdVoltar')) tirar('agdOv', 'on'); }
+              else if (!chamar('agdFechar')) tirar('agdOv', 'on');
+          } },
+        { chave: 'bebidaRapida', aberta: function () { return tem('qaBebidaOverlay', 'ativo'); },
+          fechar: function () { var b = el('qaCancel'); if (b) b.click(); else tirar('qaBebidaOverlay', 'ativo'); } },
+        { chave: 'pizzaRapida', aberta: function () { return tem('qpOverlay', 'ativo'); },
+          fechar: function () { var b = el('qpCancel'); if (b) b.click(); else tirar('qpOverlay', 'ativo'); } },
         { chave: 'convite', aberta: function () { return tem('conviteModal', 'active'); },
           fechar: function () { if (!chamar('fecharPainelConvite')) tirar('conviteModal', 'active'); } },
         { chave: 'upsellBorda', aberta: function () { return tem('upsellBordaOverlay', 'ativo'); },
@@ -28346,7 +28358,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
     var ultimoTopo = null;
     function abertasAgora() {
         var abertas = [];
-        CAMADAS.forEach(function (c) { try { if (c.aberta()) abertas.push(c.chave); } catch (e) {} });
+        CAMADAS.forEach(function (c) { try { if (c.aberta()) { var n = c.profundidade ? Math.max(1, c.profundidade()) : 1; for (var i = 0; i < n; i++) abertas.push(c.chave); } } catch (e) {} });
         return abertas;
     }
     function travarRolagemSePrecisa() {
@@ -28355,8 +28367,10 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
     }
     function sincronizar() {
         var abertas = abertasAgora();
-        var nova = pilha.filter(function (k) { return abertas.indexOf(k) !== -1; });
-        abertas.forEach(function (k) { if (nova.indexOf(k) === -1) nova.push(k); });
+        var quer = {}; abertas.forEach(function (k) { quer[k] = (quer[k] || 0) + 1; });
+        var temJa = {}, nova = [];
+        pilha.forEach(function (k) { temJa[k] = (temJa[k] || 0) + 1; if (temJa[k] <= (quer[k] || 0)) nova.push(k); });
+        abertas.forEach(function (k) { if ((temJa[k] || 0) < quer[k]) { nova.push(k); temJa[k] = (temJa[k] || 0) + 1; } });
         var diff = nova.length - entradas;
         pilha = nova;
         if (diff > 0) {
@@ -28393,9 +28407,13 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
             var camada = porChave[chave];
             if (camada) {
                 try { camada.fechar(); } catch (e) {}
-                // Se a função da tela não fechou, fecha na mão pra
-                // o voltar não entrar em loop reabrindo entrada.
-                try { if (camada.aberta()) camada.fechar(); } catch (e) {}
+                // Etapa (agendamento) desce um passo e continua
+                // aberta de proposito. Se era pra fechar de vez e
+                // nao fechou, fecha na mao pra nao entrar em loop.
+                try {
+                    var restam = pilha.filter(function (k) { return k === chave; }).length;
+                    if (camada.aberta() && !restam) camada.fechar();
+                } catch (e) {}
             }
         }
         travarRolagemSePrecisa();
@@ -28407,7 +28425,8 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
          'adicionaisModal','promoModalOverlay','fidelityModal','lastOrdersModal','selfiePromoModal',
          'cronoModalOverlay','pzModalOverlay','premioEscolhaModal','modalParabensDesconto',
          'nc-modal-overlay','confirmacaoOverlay','conviteModal','upsellBordaOverlay','vozOverlay',
-         'confirmGenericoOverlay','detalhesPizzaOverlay','iaChatOverlay'].forEach(function (id) { ids[id] = true; });
+         'confirmGenericoOverlay','detalhesPizzaOverlay','iaChatOverlay',
+         'agdOv','qaBebidaOverlay','qpOverlay'].forEach(function (id) { ids[id] = true; });
         var observador = new MutationObserver(function (mutacoes) {
             for (var i = 0; i < mutacoes.length; i++) {
                 var m = mutacoes[i];
@@ -28417,6 +28436,8 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
                     var nos = [].concat([].slice.call(m.addedNodes || []), [].slice.call(m.removedNodes || []));
                     for (var j = 0; j < nos.length; j++) {
                         if (nos[j] && (nos[j].id === 'tercoModal' || nos[j].id === 'videoModalSite')) { agendar(); return; }
+                        // Troca de etapa do agendamento re-renderiza o corpo.
+                        if (m.target && (m.target.id === 'agdBody' || m.target.id === 'agdSteps' || m.target.id === 'agdFoot')) { agendar(); return; }
                     }
                 }
             }
