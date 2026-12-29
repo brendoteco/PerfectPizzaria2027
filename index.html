@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-28-sem-recarregar -->
+<!-- VERSAO: 2026-12-28-guarde-some-rolar -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -90,6 +90,10 @@ document.getElementById('btnInstalarApp').onclick=function(){if(promptInstalar){
 window.addEventListener('appinstalled',function(){var d=document.getElementById('bannerInstalarApp');if(d)d.remove();});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(mostrar,800);});else setTimeout(mostrar,800);
 })();</script>
+<script>/* 2026-12-28-guarde-some-rolar: Guarde a Perfect e promocao somem ao arrastar a pagina, voltam no topo, sem pular o conteudo */
+(function(){function aplicar(){var deve=(window.scrollY||0)>24;var d=document.getElementById('bannerInstalarApp');if(d){d.style.transition='opacity .25s ease';d.style.opacity=deve?'0':'1';d.style.pointerEvents=deve?'none':'';d.setAttribute('aria-hidden',deve?'true':'false');}var pb=document.getElementById('promoBanner');if(pb){pb.style.transition='transform .25s ease,opacity .25s ease';pb.style.transform=deve?'translateY(-110%)':'';pb.style.opacity=deve?'0':'';pb.style.pointerEvents=deve?'none':'';pb.dataset.escondidaRolar=deve?'1':'';}if(window.ajustarTopAbas)try{window.ajustarTopAbas();}catch(e){}}
+window.addEventListener('scroll',aplicar,{passive:true});document.addEventListener('DOMContentLoaded',function(){aplicar();setTimeout(aplicar,900);setTimeout(aplicar,2000);});})();
+</script>
 <!-- /ICONE-ATALHO -->
     <!-- SEO-GOOGLE 2026-12-15: aparecer na busca por pizza no Recanto das Emas -->
     <meta name="description" content="Perfect Pizzaria — pizzaria delivery no Recanto das Emas, Brasília/DF. Peça pizza pelo cardápio digital: Pizza Grande 3 Sabores em promoção, delivery ou retirada. Av. Potiguar Q205 Conj. 3 Lote 8. WhatsApp (61) 99996-9637.">
@@ -11561,7 +11565,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         var header = document.querySelector('.header');
         var banner = document.getElementById('promoBanner');
         var topo = header ? header.offsetHeight : 78;
-        if (banner && banner.classList.contains('show')) topo += banner.offsetHeight;
+        if (banner && banner.classList.contains('show') && banner.dataset.escondidaRolar !== '1') topo += banner.offsetHeight;
         var cats = document.getElementById('categories');
         if (cats) cats.style.top = topo + 'px';
     }
@@ -28236,7 +28240,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
    Cardapio/preco/config continuam chegando ao vivo sem recarregar.
    Se a pagina recarregar (manual/guardiao), a posicao volta. */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-28-sem-recarregar';
+ var SELO10_VERSAO_ATUAL='2026-12-28-guarde-some-rolar';
  var abriuEm=Date.now();
  var interagiu=false;
  var forcado=false;
