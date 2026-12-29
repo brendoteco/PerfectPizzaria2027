@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-28-guarde-some-rolar -->
+<!-- VERSAO: 2026-12-29-velocidade -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -90,7 +90,7 @@ document.getElementById('btnInstalarApp').onclick=function(){if(promptInstalar){
 window.addEventListener('appinstalled',function(){var d=document.getElementById('bannerInstalarApp');if(d)d.remove();});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(mostrar,800);});else setTimeout(mostrar,800);
 })();</script>
-<script>/* 2026-12-28-guarde-some-rolar: Guarde a Perfect e promocao somem ao arrastar a pagina, voltam no topo, sem pular o conteudo */
+<script>/* 2026-12-29-velocidade: Guarde a Perfect e promocao somem ao arrastar a pagina, voltam no topo, sem pular o conteudo */
 (function(){function aplicar(){var deve=(window.scrollY||0)>24;var d=document.getElementById('bannerInstalarApp');if(d){d.style.transition='opacity .25s ease';d.style.opacity=deve?'0':'1';d.style.pointerEvents=deve?'none':'';d.setAttribute('aria-hidden',deve?'true':'false');}var pb=document.getElementById('promoBanner');if(pb){pb.style.transition='transform .25s ease,opacity .25s ease';pb.style.transform=deve?'translateY(-110%)':'';pb.style.opacity=deve?'0':'';pb.style.pointerEvents=deve?'none':'';pb.dataset.escondidaRolar=deve?'1':'';}if(window.ajustarTopAbas)try{window.ajustarTopAbas();}catch(e){}}
 window.addEventListener('scroll',aplicar,{passive:true});document.addEventListener('DOMContentLoaded',function(){aplicar();setTimeout(aplicar,900);setTimeout(aplicar,2000);});})();
 </script>
@@ -163,7 +163,7 @@ window.addEventListener('scroll',aplicar,{passive:true});document.addEventListen
     <link rel="preconnect" href="https://pizza-perfect-de5ba-default-rtdb.firebaseio.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+    <noscript></noscript>
     
     <style>
         :root {
@@ -23361,7 +23361,7 @@ function closeLastOrdersModal() {
   try{window.enviarAgendamentosPendentesFirebase();}catch(e){}
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" async></script>
+<!-- QRCode Pix: carrega sob demanda em garantirQRCodePix (velocidade 29/12) -->
 
 <!-- ==========================================
      PEDIDO POR VOZ (AUTOATENDIMENTO) - Selo10
@@ -28240,7 +28240,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
    Cardapio/preco/config continuam chegando ao vivo sem recarregar.
    Se a pagina recarregar (manual/guardiao), a posicao volta. */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-28-guarde-some-rolar';
+ var SELO10_VERSAO_ATUAL='2026-12-29-velocidade';
  var abriuEm=Date.now();
  var interagiu=false;
  var forcado=false;
