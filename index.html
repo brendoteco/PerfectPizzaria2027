@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-31-agendamento-autorizar-adicionar -->
+<!-- VERSAO: 2026-12-31-agendamento-navegador-interno -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -9373,7 +9373,7 @@ window.addEventListener('scroll',aplicar,{passive:true});document.addEventListen
                         BORDAS_ORIGINAIS.forEach(function (b) { BORDAS.push(JSON.parse(JSON.stringify(b))); });
                     }
                     configLojaVersao = chaveLoja;
-                    aplicarConfigLoja(dados);
+                    aplicarConfigLoja(dados, true);
                 }
                 // Taxas de entrega: se a tabela mudou (ex.: o dono mudou
                 // o valor de uma área no PDV), aplica a tabela
@@ -10403,8 +10403,9 @@ window.addEventListener('scroll',aplicar,{passive:true});document.addEventListen
             return CONFIG.lojaDias;
         }
         window._testeLojaSite = { normalizarDias: normalizarLojaDiasSite, normalizarHora: normalizarLojaHoraSite, diasTexto: lojaDiasTextoSite, aplicar: aplicarLojaHorarioSite };
-        function aplicarConfigLoja(dados) {
+        function aplicarConfigLoja(dados, reservaJson) {
             if (!dados || typeof dados !== 'object') return;
+            if (reservaJson) { dados = Object.assign({}, dados); delete dados.lojaManual; delete dados.lojaDias; delete dados.lojaHoraAbertura; delete dados.lojaHoraFechamento; }
             if (typeof dados.whatsappNumero === 'string' && dados.whatsappNumero.replace(/\D/g, '').length >= 10) {
                 CONFIG.whatsappNumero = dados.whatsappNumero.replace(/\D/g, '');
             }
@@ -10421,6 +10422,7 @@ window.addEventListener('scroll',aplicar,{passive:true});document.addEventListen
             if (dados.tema !== undefined) aplicarTemaSite(dados.tema);
             if (dados.lojaManual !== undefined) { CONFIG.lojaManual = (dados.lojaManual === 'aberta' || dados.lojaManual === 'fechada') ? dados.lojaManual : 'auto'; try { checkOpeningHours(); } catch (e) {} try { atualizarPixBox(); } catch (e) {} }
             if (dados.lojaDias !== undefined || dados.lojaHoraAbertura !== undefined || dados.lojaHoraFechamento !== undefined) aplicarLojaHorarioSite(dados);
+            try { var _ov=document.getElementById('confirmacaoOverlay'); if (_ov && _ov.classList.contains('active') && typeof window.bloquearPedidoLojaFechada==='function') window.bloquearPedidoLojaFechada(); } catch(e) {}
             if (typeof dados.promocaoTexto === 'string' && dados.promocaoTexto.trim()) CONFIG.promocaoTexto = dados.promocaoTexto.trim();
             if (typeof dados.precoTresSaboresGrande === 'number' && !isNaN(dados.precoTresSaboresGrande) && dados.precoTresSaboresGrande > 0) {
                 CONFIG.precoTresSaboresGrande = dados.precoTresSaboresGrande;
@@ -10486,7 +10488,7 @@ window.addEventListener('scroll',aplicar,{passive:true});document.addEventListen
             if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
             return resposta.json();
         })
-        .then(function (dados) { if (configFirebaseAtiva) return; aplicarTaxasEntrega(dados); aplicarConfigLoja(dados); preencherSeletorQuadra(); })
+        .then(function (dados) { if (configFirebaseAtiva) return; aplicarTaxasEntrega(dados); aplicarConfigLoja(dados, true); preencherSeletorQuadra(); })
         .catch(function (erro) { console.warn('Taxas de entrega: usando tabela embutida (config.json não carregou):', erro); });
 
     // ==========================================
@@ -11576,11 +11578,7 @@ window.addEventListener('scroll',aplicar,{passive:true});document.addEventListen
     // HORÁRIO DE FUNCIONAMENTO
     // ==========================================
     function checkOpeningHours() {
-        const now = new Date();
-        const day = now.getDay();
-        const hour = now.getHours();
-        const minute = now.getMinutes();
-        const currentTime = hour * 60 + minute;
+        const currentTime = agoraBrasiliaLoja().minutos;
         
         const openTime = CONFIG.horarioAbertura.hora * 60 + CONFIG.horarioAbertura.minuto;
         const closeTime = CONFIG.horarioFechamento.hora * 60 + CONFIG.horarioFechamento.minuto;
@@ -11612,14 +11610,22 @@ window.addEventListener('scroll',aplicar,{passive:true});document.addEventListen
     // com os itens do carrinho e pagamento adiantado no Pix;
     // so registra apos comprovante no WhatsApp (fluxo agd).
     // ==========================================
+    function agoraBrasiliaLoja() {
+        try {
+            var partes = new Intl.DateTimeFormat('en-US',{timeZone:'America/Sao_Paulo',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+            var mapa={}; partes.forEach(function(x){mapa[x.type]=x.value;});
+            var dias={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
+            return {dia:dias[mapa.weekday], minutos:(parseInt(mapa.hour,10)%24)*60+parseInt(mapa.minute,10)};
+        } catch(e) { var n=new Date(); return {dia:n.getDay(),minutos:n.getHours()*60+n.getMinutes()}; }
+    }
+    window.agoraBrasiliaLoja = agoraBrasiliaLoja;
     function lojaAbertaAgora() {
         if (CONFIG.lojaManual === 'aberta') return true;
         if (CONFIG.lojaManual === 'fechada') return false;
-        var now = new Date();
-        var atual = now.getHours() * 60 + now.getMinutes();
+        var agora = agoraBrasiliaLoja();
         var abre = CONFIG.horarioAbertura.hora * 60 + CONFIG.horarioAbertura.minuto;
         var fecha = CONFIG.horarioFechamento.hora * 60 + CONFIG.horarioFechamento.minuto;
-        return CONFIG.diasFuncionamento.includes(now.getDay()) && atual >= abre && atual < fecha;
+        return CONFIG.diasFuncionamento.includes(agora.dia) && agora.minutos >= abre && agora.minutos < fecha;
     }
     window.lojaAbertaAgora = lojaAbertaAgora;
 
@@ -28401,7 +28407,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
    Cardapio/preco/config continuam chegando ao vivo sem recarregar.
    Se a pagina recarregar (manual/guardiao), a posicao volta. */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-31-agendamento-autorizar-adicionar';
+ var SELO10_VERSAO_ATUAL='2026-12-31-agendamento-navegador-interno';
  var abriuEm=Date.now();
  var interagiu=false;
  var forcado=false;
