@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<!-- VERSAO: 2026-12-31-agendamento-navegador-interno -->
+<!-- VERSAO: 2027-01-01-agendamento-cancelado-some -->
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027*/
 (function(){var SYS='perfectpizzaria2027',K='guardiao_'+SYS+'_',BASE='https://pizza-perfect-de5ba-default-rtdb.firebaseio.com/erros/'+SYS+'/';
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){}}
@@ -11650,6 +11650,7 @@ window.addEventListener('scroll',aplicar,{passive:true});document.addEventListen
             var agora = Date.now(), melhor = null;
             a.forEach(function (ag) {
                 if (!ag || !ag.dia || !ag.hora) return;
+                if (ag.status === 'cancelado' || ag.status === 'cancelada') return;
                 var p = String(ag.dia).split('-'), h = String(ag.hora).split(':');
                 var quando = new Date(+p[0], (+p[1] || 1) - 1, +p[2] || 1, +h[0] || 0, +h[1] || 0).getTime();
                 // Ate 30 min depois do horario ainda mostra (cliente
@@ -11712,10 +11713,106 @@ window.addEventListener('scroll',aplicar,{passive:true});document.addEventListen
                 saveCart();
             }
             _carrinhoJaAgendadoConferido = true;
+            ouvirStatusAgendamentoSacola();
             renderCart();
             if (window.__barraCarrinhoZoomAtualizar) window.__barraCarrinhoZoomAtualizar();
         } catch (e) {}
     }
+
+    /* AGD-CANCELADO-INICIO (01/01/2027)
+       Cancelou no PDV = some do site do cliente. A barra verde e o
+       ✓ da sacola leem o localStorage; sem escutar a nuvem, o
+       cancelamento (status 'cancelado' ou no excluido em
+       agendamentos/<chave>) nunca chegava aqui. Este listener
+       acompanha o registro do proprio cliente: cancelado/excluido
+       limpa o estado local e a fila pendente (para nao ressuscitar
+       num retry), redesenha sacola/barra e avisa UMA vez. Depois
+       de limpo nao avisa de novo nem ao reabrir. Registro ainda nao
+       subido (fila pendente ou recem-criado) nao e tratado como
+       excluido. */
+    var _agdStatusOuvindo = {}, _agdStatusViuNuvem = {}, _agdStatusAvisado = {};
+    function agdIdLocalSacola(ag) { return (ag && (ag.chave || ag.cod)) || ''; }
+    function agdNaFilaPendenteSacola(ag) {
+        try {
+            var l = JSON.parse(localStorage.getItem('selo10_agendamentos_pendentes_firebase') || '[]');
+            return Array.isArray(l) && l.some(function (x) {
+                return x && ((ag.chave && x.chave === ag.chave) ||
+                    (x.registro && ag.cod && x.registro.cod === ag.cod));
+            });
+        } catch (e) { return false; }
+    }
+    function limparAgendamentoCanceladoSacola(ag) {
+        var id = agdIdLocalSacola(ag);
+        if (!id || _agdStatusAvisado[id]) return false;
+        try {
+            var a = JSON.parse(localStorage.getItem('pizzaria_agendamentos') || '[]');
+            if (!Array.isArray(a)) a = [];
+            var tinha = a.some(function (x) {
+                return x && ((ag.chave && x.chave === ag.chave) || (ag.cod && x.cod === ag.cod));
+            });
+            if (!tinha) return false;
+            localStorage.setItem('pizzaria_agendamentos', JSON.stringify(a.filter(function (x) {
+                return !(x && ((ag.chave && x.chave === ag.chave) || (ag.cod && x.cod === ag.cod)));
+            })));
+            try {
+                var l = JSON.parse(localStorage.getItem('selo10_agendamentos_pendentes_firebase') || '[]');
+                if (Array.isArray(l)) localStorage.setItem('selo10_agendamentos_pendentes_firebase', JSON.stringify(l.filter(function (x) {
+                    return !(x && ((ag.chave && x.chave === ag.chave) ||
+                        (x.registro && ag.cod && x.registro.cod === ag.cod)));
+                })));
+            } catch (e2) {}
+        } catch (e) { return false; }
+        _agdStatusAvisado[id] = true;
+        try { renderCart(); } catch (e3) {}
+        try { if (window.__barraCarrinhoZoomAtualizar) window.__barraCarrinhoZoomAtualizar(); } catch (e4) {}
+        try { showToast('❌ Seu agendamento foi cancelado pela loja. Fale com a gente no WhatsApp.', 'error'); } catch (e5) {}
+        return true;
+    }
+    function tratarStatusAgendamentoSacola(ag, registro) {
+        var id = agdIdLocalSacola(ag);
+        if (!id) return false;
+        if (registro) {
+            _agdStatusViuNuvem[id] = true;
+            if (registro.status === 'cancelado' || registro.status === 'cancelada')
+                return limparAgendamentoCanceladoSacola(ag);
+            return false;
+        }
+        // Registro sumiu da nuvem = excluido no PDV. So limpa se ele
+        // ja existiu la ou se nao esta esperando subir; recem-criado
+        // ainda na fila nao pode sumir da tela do cliente.
+        if (_agdStatusViuNuvem[id]) return limparAgendamentoCanceladoSacola(ag);
+        if (agdNaFilaPendenteSacola(ag)) return false;
+        var criado = ag.criado ? Date.parse(ag.criado) : NaN;
+        if (isFinite(criado) && Date.now() - criado < 3 * 60 * 1000) return false;
+        return limparAgendamentoCanceladoSacola(ag);
+    }
+    function ouvirStatusAgendamentoSacola() {
+        try {
+            var ag = agendamentoFuturoSacola();
+            if (!ag) return false;
+            var id = agdIdLocalSacola(ag);
+            if (!id || _agdStatusOuvindo[id]) return false;
+            var db = (typeof firebaseDbSelo10 === 'function') ? firebaseDbSelo10() : null;
+            if (!db) return false;
+            _agdStatusOuvindo[id] = true;
+            var cb = function (snap) {
+                var v = snap && snap.val();
+                if (ag.chave) { tratarStatusAgendamentoSacola(ag, v); return; }
+                if (!v) { tratarStatusAgendamentoSacola(ag, null); return; }
+                var ks = Object.keys(v);
+                tratarStatusAgendamentoSacola(ag, ks.length ? v[ks[0]] : null);
+            };
+            var erro = function () { delete _agdStatusOuvindo[id]; };
+            if (ag.chave) db.ref('agendamentos/' + ag.chave).on('value', cb, erro);
+            else db.ref('agendamentos').orderByChild('cod').equalTo(ag.cod).on('value', cb, erro);
+            return true;
+        } catch (e) { return false; }
+    }
+    try { ouvirStatusAgendamentoSacola(); setInterval(ouvirStatusAgendamentoSacola, 3000); } catch (e6) {}
+    window.ouvirStatusAgendamentoSacola = ouvirStatusAgendamentoSacola;
+    window.limparAgendamentoCanceladoSacola = limparAgendamentoCanceladoSacola;
+    /* AGD-CANCELADO-FIM */
+
     window.agendamentoFuturoSacola = agendamentoFuturoSacola;
     window.rotuloAgendamentoSacola = rotuloAgendamentoSacola;
     window.agdConcluirCarrinho = agdConcluirCarrinho;
@@ -23443,6 +23540,7 @@ function closeLastOrdersModal() {
     var chavePre=ag.chave||'';
     if(!chavePre){try{var pendPre=carregarAgdPendentes().filter(function(x){return x.registro&&x.registro.cod===ag.cod;})[0];if(pendPre)chavePre=pendPre.chave;}catch(e){}}
     agdBuscarRegistroNuvem(chavePre,ag.cod).then(function(res){
+      if(res&&res.registro&&(res.registro.status==='cancelado'||res.registro.status==='cancelada')){if(typeof window.limparAgendamentoCanceladoSacola==='function')window.limparAgendamentoCanceladoSacola(ag);return;}
       if(res&&res.registro&&!agdPodeEditarAgd(res.registro)){agdAvisarTravado();return;}
       if(res&&res.chave&&!ag.chave)ag.chave=res.chave;
       if(res&&res.registro&&agdAceitoAgd(res.registro))showToast('🔓 A loja autorizou: você pode adicionar agora.','success');
@@ -28407,7 +28505,7 @@ window.addEventListener('load',function(){setTimeout(function(){try{if('serviceW
    Cardapio/preco/config continuam chegando ao vivo sem recarregar.
    Se a pagina recarregar (manual/guardiao), a posicao volta. */
 (function(){
- var SELO10_VERSAO_ATUAL='2026-12-31-agendamento-navegador-interno';
+ var SELO10_VERSAO_ATUAL='2027-01-01-agendamento-cancelado-some';
  var abriuEm=Date.now();
  var interagiu=false;
  var forcado=false;
