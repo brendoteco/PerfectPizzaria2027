@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2027-01-01-lista-voz-azeitona-pote -->
+<!-- PDV-VERSAO: 2027-01-01-lista-voz-bebida-preco -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -11192,7 +11192,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2027-01-01-lista-voz-azeitona-pote';
+        var PDV_VERSAO_ATUAL = '2027-01-01-lista-voz-bebida-preco';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -24894,14 +24894,20 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 [v,
                  v.replace(/ 2l$/, ' 2 litros'), v.replace(/ 2l$/, ' dois litros'),
                  v.replace(/ 1 5l$/, ' 1 litro e meio'), v.replace(/ 1 5l$/, ' um litro e meio'),
-                 v.replace(/ 600ml$/, ' 600 ml')
-                ].forEach(function (a) { if (a.length >= 3) set[a] = true; });
+                 v.replace(/ 1 5l$/, ' 1 5 litro'), v.replace(/ 1 5l$/, ' 1 5 litros'),
+                 v.replace(/ 600ml$/, ' 600 ml'),
+                 v.replace(/ lata$/, '').replace(/^/, 'lata de '),
+                 v.replace(/ lata$/, '').replace(/^/, 'latas de ')
+                ].forEach(function (a) { if (a.length >= 3 && a.indexOf('lata de ') === -1 || / lata$/.test(v)) set[a] = true; });
             });
             return Object.keys(set);
         }
-        // Bebidas moram no cardapio (preco de VENDA), nao no cadastro de
-        // Ingredientes: entram na lista em unidades, SEM preco de compra
-        // inventado e fora do total estimado, com aviso na tela/texto.
+        // Bebidas moram no cardapio, nao no cadastro de Ingredientes.
+        // O preco de COMPRA e o campo custo da bebida (Config > Bebidas):
+        // com custo cadastrado, a bebida entra na lista em unidades com
+        // esse preco e soma no total; sem custo, entra SEM preco
+        // inventado e fora do total, com aviso. O preco de VENDA
+        // (b.preco) nunca e usado como compra.
         function lcVozCatalogo(ingredientes, bebidas) {
             var catalogo = (ingredientes || []).map(function (ing) {
                 return { ing: ing, aliases: lcVozAliasesIng(ing) };
@@ -24976,26 +24982,52 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             (bebidas || []).forEach(function (b) {
                 if (!b || !b.nome) return;
+                var custoBebida = Number(b.custo) > 0 ? Number(b.custo) : 0;
                 catalogo.push({
                     ing: { id: 'bebida_voz_' + b.id, nome: b.nome, qtdCompra: 1,
-                           unidade: 'un', precoPago: 0, custoPorUn: 0, _vozUnidade: true,
-                           _vozNota: 'sem preço de compra no cadastro — fora do total' },
+                           unidade: 'un', precoPago: custoBebida, custoPorUn: custoBebida,
+                           _vozUnidade: true,
+                           _vozNota: custoBebida > 0
+                               ? 'preço de compra cadastrado na bebida'
+                               : 'sem preço de compra no cadastro — fora do total' },
                     aliases: lcVozAliasesBebida(b.nome)
                 });
             });
-            // Sem tamanho falado ("4 coca", "seis guarana"): item generico
-            // em unidades, sem inventar tamanho nem preco. Com tamanho
-            // ("coca 2 litros"), o nome completo (mais longo) vence.
+            // Sem tamanho falado ("4 coca", "seis guarana"): se a marca
+            // tem bebida 2L com custo cadastrado, usa ela (mesmo id da
+            // linha completa, somando junto) e declara na nota; senao,
+            // se so um tamanho tem custo, usa esse; sem custo nenhum,
+            // item generico em unidades, sem inventar tamanho nem preco.
+            // Com tamanho ("coca 2 litros"), o nome completo vence.
             [['coca', 'Coca-Cola', ['coca cola', 'coca']],
              ['guarana', 'Guaraná', ['guarana antarctica', 'guarana']],
              ['fanta', 'Fanta Laranja', ['fanta laranja', 'fanta']],
              ['sprite', 'Sprite', ['sprite']]].forEach(function (g) {
-                catalogo.push({
-                    ing: { id: 'bebida_voz_' + g[0], nome: g[1], qtdCompra: 1,
-                           unidade: 'un', precoPago: 0, custoPorUn: 0, _vozUnidade: true,
-                           _vozNota: 'sem tamanho/preço de compra no cadastro — conferir, fora do total' },
-                    aliases: g[2]
+                var daMarca = (bebidas || []).filter(function (b) {
+                    return b && b.nome && Number(b.custo) > 0
+                        && lcVozNorm(b.nome).replace(' antarctica', '').split(' ')[0] === g[0];
                 });
+                var escolhida = daMarca.filter(function (b) {
+                    return / 2l$/.test(lcVozNorm(b.nome));
+                })[0] || (daMarca.length === 1 ? daMarca[0] : null);
+                if (escolhida) {
+                    catalogo.push({
+                        ing: { id: 'bebida_voz_' + escolhida.id, nome: escolhida.nome,
+                               qtdCompra: 1, unidade: 'un',
+                               precoPago: Number(escolhida.custo),
+                               custoPorUn: Number(escolhida.custo), _vozUnidade: true,
+                               _vozNota: 'sem tamanho falado — usando o custo cadastrado da '
+                                   + escolhida.nome + '; fale o tamanho se for outro' },
+                        aliases: g[2]
+                    });
+                } else {
+                    catalogo.push({
+                        ing: { id: 'bebida_voz_' + g[0], nome: g[1], qtdCompra: 1,
+                               unidade: 'un', precoPago: 0, custoPorUn: 0, _vozUnidade: true,
+                               _vozNota: 'sem tamanho/preço de compra no cadastro — conferir, fora do total' },
+                        aliases: g[2]
+                    });
+                }
             });
             return catalogo;
         }
