@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2027-01-01-lista-voz-bebida-preco -->
+<!-- PDV-VERSAO: 2027-01-02-lista-compras-historico -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -5489,7 +5489,13 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         <button id="lcVozBtnFalar" onclick="lcVozAlternarEscuta()" style="width:100%;padding:16px;margin-bottom:12px;background:linear-gradient(135deg,#8E44AD,#6C3483);border:none;border-radius:var(--radius-sm);color:white;font-family:'Poppins',sans-serif;font-weight:700;font-size:16px;cursor:pointer;">🎙️ Falar</button>
                         <div id="lcVozStatus" style="font-size:12px;color:var(--text-muted);margin-bottom:8px;text-align:center;"></div>
                         <textarea id="lcVozTexto" rows="3" placeholder="O que você falar aparece aqui. Também pode digitar e tocar em Gerar lista." style="width:100%;box-sizing:border-box;padding:12px;border-radius:var(--radius-sm);border:1px solid var(--surface-light);background:var(--surface-light);color:var(--text);font-family:'Poppins',sans-serif;font-size:14px;margin-bottom:10px;"></textarea>
-                        <button onclick="lcVozGerarDoTexto()" style="width:100%;padding:13px;margin-bottom:14px;background:linear-gradient(135deg,#27AE60,#1e8449);border:none;border-radius:var(--radius-sm);color:white;font-family:'Poppins',sans-serif;font-weight:700;font-size:14px;cursor:pointer;">🛒 Gerar lista</button>
+                        <button onclick="lcVozGerarDoTexto()" style="width:100%;padding:13px;margin-bottom:10px;background:linear-gradient(135deg,#27AE60,#1e8449);border:none;border-radius:var(--radius-sm);color:white;font-family:'Poppins',sans-serif;font-weight:700;font-size:14px;cursor:pointer;">🛒 Gerar lista</button>
+                        <button id="lcHistBtn" onclick="lcHistAlternar()" style="width:100%;padding:13px;margin-bottom:14px;background:var(--surface-hover);border:1px solid var(--surface-light);border-radius:var(--radius-sm);color:var(--text);font-family:'Poppins',sans-serif;font-weight:700;font-size:14px;cursor:pointer;">🕐 Histórico de listas</button>
+                        <div id="lcHistPainel" style="display:none;margin-bottom:14px;"></div>
+                        <div id="lcHistEdicaoBar" style="display:none;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;">
+                            <button onclick="lcHistConfirmarEdicao()" style="padding:13px;background:linear-gradient(135deg,#27AE60,#1e8449);border:none;border-radius:var(--radius-sm);color:white;font-family:'Poppins',sans-serif;font-weight:700;font-size:13px;cursor:pointer;">💾 Salvar alterações</button>
+                            <button onclick="lcHistCancelarEdicao()" style="padding:13px;background:var(--surface-hover);border:1px solid var(--surface-light);border-radius:var(--radius-sm);color:var(--text);font-family:'Poppins',sans-serif;font-weight:600;font-size:13px;cursor:pointer;">Cancelar edição</button>
+                        </div>
                         <div id="lcVozItens" style="margin-bottom:14px;"></div>
                         <div id="lcVozRodape" style="background:var(--surface-light);border-radius:var(--radius-sm);padding:12px;margin-bottom:14px;display:none;">
                             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -11192,7 +11198,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2027-01-01-lista-voz-bebida-preco';
+        var PDV_VERSAO_ATUAL = '2027-01-02-lista-compras-historico';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -25161,15 +25167,101 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             linhas.push('Perfect Pizzaria');
             return linhas.join('\n');
         }
+        // ----- Historico de listas: helpers puros -----
+        function lcHistPartesSP(ts) {
+            var fmt = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo',
+                weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', hour12: false });
+            var p = {};
+            fmt.formatToParts(new Date(ts)).forEach(function (x) { p[x.type] = x.value; });
+            return p;
+        }
+        function lcHistDataHoraTxt(ts) {
+            var p = lcHistPartesSP(ts);
+            return p.day + '/' + p.month + '/' + p.year + ' às ' + p.hour + ':' + p.minute;
+        }
+        function lcHistRotulo(reg) {
+            var p = lcHistPartesSP(reg.criadoEm);
+            var dia = String(p.weekday || '').replace('-feira', '');
+            var n = (reg.itens || []).length;
+            var rotulo = dia + ', ' + p.day + '/' + p.month + '/' + p.year + ' às ' +
+                p.hour + ':' + p.minute + ' — ' + lcVozMoeda(reg.total || 0) +
+                ' — ' + n + (n === 1 ? ' item' : ' itens');
+            if (reg.editadoEm) {
+                var pe = lcHistPartesSP(reg.editadoEm);
+                rotulo += ' • editado em ' + pe.day + '/' + pe.month + ' às ' + pe.hour + ':' + pe.minute;
+            }
+            return rotulo;
+        }
+        function lcHistDiaChave(ts) {
+            var p = lcHistPartesSP(ts);
+            return p.year + '-' + p.month + '-' + p.day;
+        }
+        function lcHistMontarRegistro(id, criadoEm, atualizadoEm, itens, resto, editadoEm) {
+            var copia = (itens || []).map(function (it) {
+                return { nome: it.nome, qtdPacotes: it.qtdPacotes,
+                    precoPacote: it.precoPacote, unidadeCompra: it.unidadeCompra || 'pacote',
+                    qtdCompra: it.qtdCompra || 0, unidade: it.unidade || '',
+                    nota: it.nota || '' };
+            });
+            var total = copia.reduce(function (s, it) { return s + it.qtdPacotes * it.precoPacote; }, 0);
+            return { id: id, criadoEm: criadoEm, atualizadoEm: atualizadoEm,
+                editadoEm: editadoEm || 0,
+                origem: 'voz', itens: copia, resto: resto || '', total: total,
+                texto: lcVozTextoLista(copia, lcHistDataHoraTxt(criadoEm), resto || '') };
+        }
+        // Mescla nuvem + pendentes locais sem duplicar (mesmo id = um so;
+        // pendente local mais novo vence; excluido pendente nunca ressuscita).
+        function lcHistMesclar(nuvem, pendentes, excluidosPendentes) {
+            var mapa = {};
+            Object.keys(nuvem || {}).forEach(function (id) {
+                if (nuvem[id]) mapa[id] = nuvem[id];
+            });
+            Object.keys(pendentes || {}).forEach(function (id) {
+                var loc = pendentes[id];
+                if (loc && (!mapa[id] || (loc.atualizadoEm || 0) >= (mapa[id].atualizadoEm || 0))) mapa[id] = loc;
+            });
+            (excluidosPendentes || []).forEach(function (id) { delete mapa[id]; });
+            return Object.keys(mapa).map(function (id) { return mapa[id]; })
+                .sort(function (a, b) { return (b.criadoEm || 0) - (a.criadoEm || 0); });
+        }
+        function lcHistAgrupar(registros) {
+            var grupos = [], atual = null;
+            (registros || []).slice()
+                .sort(function (a, b) { return (b.criadoEm || 0) - (a.criadoEm || 0); })
+                .forEach(function (reg) {
+                    var chave = lcHistDiaChave(reg.criadoEm);
+                    if (!atual || atual.chave !== chave) {
+                        var p = lcHistPartesSP(reg.criadoEm);
+                        atual = { chave: chave,
+                            rotulo: String(p.weekday || '').replace('-feira', '') + ', ' +
+                                p.day + '/' + p.month + '/' + p.year,
+                            registros: [] };
+                        grupos.push(atual);
+                    }
+                    atual.registros.push(reg);
+                });
+            return grupos;
+        }
         // LC-VOZ-FIM
 
         var lcVozItens = [];
         var lcVozResto = '';
         var lcVozRec = null;
         var lcVozOuvindo = false;
+        var lcHistAtualId = '';
+        var lcHistAtualCriadoEm = 0;
+        var lcHistEditadoEm = 0;
+        var lcHistEditandoSalva = false;
+        var lcHistAntesEdicao = null;
 
         function abrirListaComprasVoz() {
             if (typeof funcionarioBloqueadoPDV === 'function' && funcionarioBloqueadoPDV('Lista de compras')) return;
+            if (typeof papelAtualPDV === 'function' && papelAtualPDV() !== 'admin') {
+                try { showToast('🔒 Lista de compras é só do administrador.', 'error'); } catch (e) {}
+                return;
+            }
+            lcHistIniciarSync();
             var modalLcVoz = document.getElementById('modalListaComprasVoz');
             if (!modalLcVoz) return;
             // O modal nasceu dentro da secao Custos (display:none fora dela):
@@ -25255,8 +25347,30 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var texto = ta ? ta.value : '';
             if (!texto.trim()) { showToast('Fale ou digite a lista primeiro', 'error'); return; }
             var r = lcVozInterpretar(texto, custosState.ingredientes, lcVozBebidasCardapio());
+            if (lcHistEditandoSalva) {
+                // Editando lista salva: falar/digitar ADICIONA sem apagar
+                // os itens atuais (mesmo nome soma a quantidade).
+                r.itens.forEach(function (novo) {
+                    var existe = lcVozItens.filter(function (it) {
+                        return it.nome === novo.nome && (it.unidadeCompra || 'pacote') === (novo.unidadeCompra || 'pacote');
+                    })[0];
+                    if (existe) { existe.qtdPacotes += novo.qtdPacotes; existe.total = existe.qtdPacotes * existe.precoPacote; }
+                    else lcVozItens.push(novo);
+                });
+                if (r.resto && lcVozResto.indexOf(r.resto) === -1) {
+                    lcVozResto = (lcVozResto ? lcVozResto + ' ' : '') + r.resto;
+                }
+                lcVozRender();
+                lcVozStatus('Item adicionado à edição. Confira e toque em Salvar alterações.');
+                return;
+            }
             lcVozItens = r.itens;
             lcVozResto = r.resto || '';
+            // Gerar lista nova = registro novo no historico (data + hora).
+            lcHistAtualId = '';
+            lcHistAtualCriadoEm = 0;
+            lcHistEditadoEm = 0;
+            if (lcVozItens.length) lcHistSalvarSessao(true);
             lcVozRender();
             if (!r.itens.length) {
                 lcVozStatus('Não reconheci nenhum ingrediente do cadastro. Confira o texto e gere de novo.');
@@ -25267,14 +25381,21 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
         }
         function lcVozAjustar(idx, delta) {
+            lcHistTalvezReabrirEdicao();
             var it = lcVozItens[idx];
             if (!it) return;
             it.qtdPacotes = Math.max(0, it.qtdPacotes + delta);
             if (it.qtdPacotes === 0) lcVozItens.splice(idx, 1);
             else it.total = it.qtdPacotes * it.precoPacote;
+            lcHistSalvarSessao(false);
             lcVozRender();
         }
-        function lcVozRemover(idx) { lcVozItens.splice(idx, 1); lcVozRender(); }
+        function lcVozRemover(idx) {
+            lcHistTalvezReabrirEdicao();
+            lcVozItens.splice(idx, 1);
+            lcHistSalvarSessao(false);
+            lcVozRender();
+        }
         function lcVozRender() {
             var box = document.getElementById('lcVozItens');
             var rodape = document.getElementById('lcVozRodape');
@@ -25316,7 +25437,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         function lcVozCopiar() {
             if (!lcVozItens.length) { showToast('Gere a lista primeiro', 'error'); return; }
-            var texto = lcVozTextoLista(lcVozItens, new Date().toLocaleDateString('pt-BR'), lcVozResto);
+            lcVozCopiarTexto(lcVozTextoLista(lcVozItens, lcHistDataHoraTxt(lcHistAtualCriadoEm || Date.now()), lcVozResto));
+        }
+        function lcVozCopiarTexto(texto) {
             var fallback = function () {
                 try {
                     var ta = document.createElement('textarea');
@@ -25331,15 +25454,21 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         function lcVozWhatsApp() {
             if (!lcVozItens.length) { showToast('Gere a lista primeiro', 'error'); return; }
-            var texto = lcVozTextoLista(lcVozItens, new Date().toLocaleDateString('pt-BR'), lcVozResto);
+            lcVozWhatsAppTexto(lcVozTextoLista(lcVozItens, lcHistDataHoraTxt(lcHistAtualCriadoEm || Date.now()), lcVozResto));
+        }
+        function lcVozWhatsAppTexto(texto) {
             var janela = window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
             if (janela) { try { janela.opener = null; } catch (e) {} }
             else showToast('Não consegui abrir o WhatsApp. Toque em Copiar e cole no WhatsApp.', 'error');
         }
         async function lcVozImprimirMPT() {
             if (!lcVozItens.length) { showToast('Gere a lista primeiro', 'error'); return; }
+            return lcVozImprimirItens(lcVozItens, lcVozResto, lcHistAtualCriadoEm || Date.now());
+        }
+        async function lcVozImprimirItens(itensImp, restoImp, quandoMs) {
+            if (!itensImp || !itensImp.length) { showToast('Gere a lista primeiro', 'error'); return; }
             if (!(await ensurePrinterReady())) return;
-            var total = lcVozItens.reduce(function (s, it) { return s + it.qtdPacotes * it.precoPacote; }, 0);
+            var total = itensImp.reduce(function (s, it) { return s + it.qtdPacotes * it.precoPacote; }, 0);
             var r = '';
             r += '\x1B\x40'; // Reset
             r += '\x1B\x61\x01'; // Centro
@@ -25347,10 +25476,10 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             r += 'LISTA DE COMPRAS\n';
             r += '\x1D\x21\x00'; // Normal
             r += removeAccents((state.config && state.config.nome) || 'Perfect Pizzaria') + '\n';
-            r += new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '\n';
+            r += removeAccents(lcHistDataHoraTxt(quandoMs || Date.now())) + '\n';
             r += '------------------------\n';
             r += '\x1B\x61\x00'; // Esquerda
-            lcVozItens.forEach(function (it) {
+            itensImp.forEach(function (it) {
                 var sub = it.qtdPacotes * it.precoPacote;
                 r += wrapContent(removeAccents(it.qtdPacotes + 'x ' + it.nome)) + '\n';
                 if (it.precoPacote > 0) {
@@ -25361,7 +25490,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 }
                 if (it.nota) r += wrapContent('  (' + removeAccents(it.nota) + ')') + '\n';
             });
-            if (lcVozResto) r += wrapContent('NAO RECONHECIDO (conferir): "' + removeAccents(lcVozResto) + '"') + '\n';
+            if (restoImp) r += wrapContent('NAO RECONHECIDO (conferir): "' + removeAccents(restoImp) + '"') + '\n';
             r += '------------------------\n';
             r += '\x1B\x61\x01'; // Centro
             r += '\x1D\x21\x01';
@@ -25373,6 +25502,338 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             if (await safeSend(r)) {
                 showToast(printerSimulated ? '🧪 Simulação: lista NÃO foi impressa de verdade. Conecte a MPT-II.' : '🖨️ Lista impressa na MPT-II!', printerSimulated ? 'error' : 'success');
             }
+        }
+
+
+        // ----- HISTORICO DE LISTAS DE COMPRAS (02/01/2027) -----
+        // No isolado: historicoListasCompras (2027 isolado em
+        // perfectpizzaria2027/historicoListasCompras; a reserva usa o
+        // mesmo no da producao, igual ao pdvConfig). Cache local guarda
+        // tudo + fila pendente: sem conexao nada se perde, sobe ao abrir
+        // o modal/historico ou quando a conexao volta. Erro de salvar
+        // nunca quebra a lista nem mostra erro tecnico (silencioso).
+        var lcHistRegistros = [];
+        var lcHistSyncLigado = false;
+        var lcHistPainelAberto = false;
+        var lcHistDetalheId = '';
+        var lcHistUltimaAssinatura = '';
+
+        function lcHistNo() {
+            return (typeof pdvSyncEh2027 === 'function' && pdvSyncEh2027())
+                ? 'perfectpizzaria2027/historicoListasCompras'
+                : 'historicoListasCompras';
+        }
+        function lcHistChaveLocal() {
+            var prefixo = (typeof pdvSyncPrefixo === 'function') ? pdvSyncPrefixo() : 'pp_';
+            return prefixo + 'historico_listas_compras_v1';
+        }
+        function lcHistLerLocal() {
+            try {
+                var d = JSON.parse(localStorage.getItem(lcHistChaveLocal()) || '{}');
+                return { registros: d.registros || {}, pendentes: d.pendentes || {},
+                    excluidosPendentes: d.excluidosPendentes || [] };
+            } catch (e) { return { registros: {}, pendentes: {}, excluidosPendentes: [] }; }
+        }
+        function lcHistGravarLocal(d) {
+            try { localStorage.setItem(lcHistChaveLocal(), JSON.stringify(d)); } catch (e) {}
+        }
+        function lcHistRef() {
+            try {
+                var db = (typeof firebaseAppPDV === 'function') ? firebaseAppPDV() : null;
+                return db ? db.ref(lcHistNo()) : null;
+            } catch (e) { return null; }
+        }
+        function lcHistAdminOk() {
+            return !(typeof papelAtualPDV === 'function' && papelAtualPDV() !== 'admin');
+        }
+        function lcHistNovoId(agora) {
+            return 'lc' + agora.toString(36) + Math.random().toString(36).slice(2, 8);
+        }
+        // Salva a lista da sessao: gerar = registro novo; editar = mesmo id.
+        // Lista esvaziada na edicao apaga o registro da sessao (sem deixar
+        // registro vazio no historico).
+        function lcHistSalvarSessao(novoRegistro) {
+            if (!lcHistAdminOk()) return;
+            // Editando lista salva: nada grava ate o Salvar alterações
+            // com confirmacao dentro do site (antes -> depois).
+            if (lcHistEditandoSalva && !novoRegistro) return;
+            try {
+                var agora = Date.now();
+                if (novoRegistro || !lcHistAtualId) {
+                    lcHistAtualId = lcHistNovoId(agora);
+                    lcHistAtualCriadoEm = agora;
+                }
+                if (!lcVozItens.length) {
+                    lcHistExcluirRegistro(lcHistAtualId, true);
+                    lcHistAtualId = '';
+                    lcHistAtualCriadoEm = 0;
+                    return;
+                }
+                var reg = lcHistMontarRegistro(lcHistAtualId, lcHistAtualCriadoEm, agora, lcVozItens, lcVozResto, lcHistEditadoEm);
+                var d = lcHistLerLocal();
+                d.registros[reg.id] = reg;
+                d.pendentes[reg.id] = reg;
+                d.excluidosPendentes = d.excluidosPendentes.filter(function (x) { return x !== reg.id; });
+                lcHistGravarLocal(d);
+                lcHistAtualizarCache(d);
+                lcHistEnviarPendentes();
+            } catch (e) {}
+        }
+        function lcHistAtualizarCache(d) {
+            d = d || lcHistLerLocal();
+            lcHistRegistros = lcHistMesclar(d.registros, d.pendentes, d.excluidosPendentes);
+            lcHistRenderSeVisivel();
+        }
+        function lcHistEnviarPendentes() {
+            var ref = lcHistRef();
+            if (!ref) return;
+            var d = lcHistLerLocal();
+            Object.keys(d.pendentes).forEach(function (id) {
+                try {
+                    ref.child(id).set(d.pendentes[id]).then(function () {
+                        var d2 = lcHistLerLocal();
+                        if (d2.pendentes[id] && d2.pendentes[id].atualizadoEm === d.pendentes[id].atualizadoEm) {
+                            delete d2.pendentes[id];
+                            lcHistGravarLocal(d2);
+                        }
+                    }).catch(function () {});
+                } catch (e) {}
+            });
+            (d.excluidosPendentes || []).slice().forEach(function (id) {
+                try {
+                    ref.child(id).remove().then(function () {
+                        var d2 = lcHistLerLocal();
+                        d2.excluidosPendentes = d2.excluidosPendentes.filter(function (x) { return x !== id; });
+                        lcHistGravarLocal(d2);
+                    }).catch(function () {});
+                } catch (e) {}
+            });
+        }
+        function lcHistIniciarSync() {
+            if (!lcHistAdminOk()) return;
+            lcHistAtualizarCache();
+            lcHistEnviarPendentes();
+            if (lcHistSyncLigado) return;
+            var ref = lcHistRef();
+            if (!ref) return;
+            lcHistSyncLigado = true;
+            try {
+                ref.orderByChild('criadoEm').limitToLast(100).on('value', function (snap) {
+                    try {
+                        var nuvem = snap.val() || {};
+                        var d = lcHistLerLocal();
+                        // Nuvem manda nos registros dela; pendente local que
+                        // ainda nao subiu continua visivel (mescla sem duplicar).
+                        Object.keys(nuvem).forEach(function (id) {
+                            if (!d.pendentes[id]) d.registros[id] = nuvem[id];
+                        });
+                        lcHistGravarLocal(d);
+                        // So o painel do historico redesenha (se aberto e sem
+                        // detalhe aberto); a lista em edicao nunca e tocada.
+                        lcHistRegistros = lcHistMesclar(d.registros, d.pendentes, d.excluidosPendentes);
+                        lcHistRenderSeVisivel();
+                    } catch (e) {}
+                }, function () {});
+            } catch (e) { lcHistSyncLigado = false; }
+            try {
+                window.addEventListener('online', function () { lcHistEnviarPendentes(); });
+            } catch (e) {}
+        }
+        function lcHistExcluirRegistro(id, silencioso) {
+            var d = lcHistLerLocal();
+            delete d.registros[id];
+            delete d.pendentes[id];
+            if (d.excluidosPendentes.indexOf(id) === -1) d.excluidosPendentes.push(id);
+            lcHistGravarLocal(d);
+            lcHistAtualizarCache(d);
+            lcHistEnviarPendentes();
+            if (!silencioso) { try { showToast('Lista excluída do histórico', 'success'); } catch (e) {} }
+        }
+        function lcHistAlternar() {
+            if (typeof funcionarioBloqueadoPDV === 'function' && funcionarioBloqueadoPDV('Histórico de listas')) return;
+            if (!lcHistAdminOk()) {
+                try { showToast('🔒 Histórico de listas é só do administrador.', 'error'); } catch (e) {}
+                return;
+            }
+            lcHistIniciarSync();
+            lcHistPainelAberto = !lcHistPainelAberto;
+            lcHistDetalheId = '';
+            lcHistRenderPainel();
+        }
+        function lcHistRenderSeVisivel() {
+            if (!lcHistPainelAberto || lcHistDetalheId) return;
+            var assinatura = lcHistRegistros.map(function (r) { return r.id + ':' + (r.atualizadoEm || 0); }).join('|');
+            if (assinatura === lcHistUltimaAssinatura) return;
+            lcHistRenderPainel();
+        }
+        function lcHistRenderPainel() {
+            var painel = document.getElementById('lcHistPainel');
+            if (!painel) return;
+            painel.style.display = lcHistPainelAberto ? 'block' : 'none';
+            if (!lcHistPainelAberto) return;
+            lcHistUltimaAssinatura = lcHistRegistros.map(function (r) { return r.id + ':' + (r.atualizadoEm || 0); }).join('|');
+            if (lcHistDetalheId) { lcHistRenderDetalhe(painel); return; }
+            if (!lcHistRegistros.length) {
+                painel.innerHTML = '<div style="background:var(--surface-light);border-radius:var(--radius-sm);padding:14px;text-align:center;color:var(--text-muted);font-size:13px;">Nenhuma lista salva ainda. Gere uma lista e ela fica aqui, com data e hora.</div>';
+                return;
+            }
+            painel.innerHTML = lcHistAgrupar(lcHistRegistros).map(function (grupo) {
+                return '<div style="font-size:12px;font-weight:700;color:var(--text-muted);margin:10px 0 6px;text-transform:capitalize;">' +
+                    escapeHtml(grupo.rotulo) + '</div>' +
+                    grupo.registros.map(function (reg) {
+                        return '<button onclick="lcHistAbrir(\'' + reg.id + '\')" style="width:100%;text-align:left;padding:12px;margin-bottom:8px;background:var(--surface-light);border:1px solid var(--surface-hover);border-radius:var(--radius-sm);color:var(--text);font-family:\'Poppins\',sans-serif;font-size:13px;font-weight:600;cursor:pointer;">🕐 ' +
+                            escapeHtml(lcHistRotulo(reg)) + '</button>';
+                    }).join('');
+            }).join('');
+        }
+        function lcHistAchar(id) {
+            return lcHistRegistros.filter(function (r) { return r.id === id; })[0] || null;
+        }
+        function lcHistAbrir(id) {
+            if (!/^[A-Za-z0-9_-]+$/.test(id)) return;
+            lcHistDetalheId = id;
+            lcHistRenderPainel();
+        }
+        function lcHistVoltar() {
+            lcHistDetalheId = '';
+            lcHistRenderPainel();
+        }
+        function lcHistRenderDetalhe(painel) {
+            var reg = lcHistAchar(lcHistDetalheId);
+            if (!reg) { lcHistDetalheId = ''; lcHistRenderPainel(); return; }
+            painel.innerHTML =
+                '<button onclick="lcHistVoltar()" style="padding:10px 14px;margin-bottom:10px;background:var(--surface-hover);border:1px solid var(--surface-light);border-radius:var(--radius-sm);color:var(--text);font-family:\'Poppins\',sans-serif;font-weight:700;font-size:13px;cursor:pointer;">‹ Voltar ao histórico</button>' +
+                '<div style="font-size:14px;font-weight:700;margin-bottom:10px;">🕐 ' + escapeHtml(lcHistRotulo(reg)) + '</div>' +
+                (reg.resto ? '<div style="background:rgba(230,126,34,0.15);border:1px solid #e67e22;border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:10px;font-size:13px;">⚠️ Não reconhecido: <b>"' + escapeHtml(reg.resto) + '"</b></div>' : '') +
+                (reg.itens || []).map(function (it) {
+                    var sub = it.qtdPacotes * it.precoPacote;
+                    return '<div class="lc-item"><div style="flex:1;min-width:0;">' +
+                        '<div class="lc-item-nome">' + escapeHtml(it.nome) + '</div>' +
+                        '<div class="lc-item-gramas">' + escapeHtml(lcVozQtdTxt(it)) + ' — <b>' +
+                            (it.precoPacote > 0 ? lcVozMoeda(sub) : 'sem preço') + '</b></div>' +
+                        '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">' +
+                            (it.precoPacote > 0 ? lcVozMoeda(it.precoPacote) + '/' + (it.unidadeCompra || 'pacote') : '⚠️ preço de compra não cadastrado — fora do total') +
+                            (it.nota ? '<br>' + escapeHtml(it.nota) : '') +
+                        '</div></div></div>';
+                }).join('') +
+                '<div style="background:var(--surface-light);border-radius:var(--radius-sm);padding:12px;margin:10px 0 12px;display:flex;justify-content:space-between;align-items:center;">' +
+                    '<span style="font-size:13px;color:var(--text-muted);">Total estimado:</span>' +
+                    '<span style="font-size:17px;font-weight:700;color:var(--danger);">' + lcVozMoeda(reg.total || 0) + '</span></div>' +
+                '<button onclick="lcHistEditar(\'' + reg.id + '\')" style="width:100%;padding:14px;margin-bottom:10px;background:linear-gradient(135deg,#8E44AD,#6C3483);border:none;border-radius:var(--radius-sm);color:white;font-family:\'Poppins\',sans-serif;font-weight:700;font-size:14px;cursor:pointer;">✏️ Editar esta lista</button>' +
+                '<button onclick="lcHistWhatsApp(\'' + reg.id + '\')" style="width:100%;padding:14px;margin-bottom:10px;background:linear-gradient(135deg,#25D366,#128C7E);border:none;border-radius:var(--radius-sm);color:white;font-family:\'Poppins\',sans-serif;font-weight:700;font-size:14px;cursor:pointer;">💬 Enviar no WhatsApp</button>' +
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">' +
+                    '<button onclick="lcHistImprimir(\'' + reg.id + '\')" style="padding:13px;background:var(--info);border:none;border-radius:var(--radius-sm);color:white;font-family:\'Poppins\',sans-serif;font-weight:700;font-size:13px;cursor:pointer;">🖨️ Imprimir na MPT-II</button>' +
+                    '<button onclick="lcHistCopiar(\'' + reg.id + '\')" style="padding:13px;background:var(--surface-hover);border:1px solid var(--surface-light);border-radius:var(--radius-sm);color:var(--text);font-family:\'Poppins\',sans-serif;font-weight:600;font-size:13px;cursor:pointer;">📋 Copiar</button>' +
+                '</div>' +
+                '<button onclick="lcHistPedirExcluir(\'' + reg.id + '\')" style="width:100%;padding:12px;background:none;border:1px solid var(--danger);border-radius:var(--radius-sm);color:var(--danger);font-family:\'Poppins\',sans-serif;font-weight:700;font-size:13px;cursor:pointer;">🗑️ Excluir esta lista do histórico</button>';
+        }
+        function lcHistCopiar(id) {
+            var reg = lcHistAchar(id);
+            if (reg) lcVozCopiarTexto(reg.texto);
+        }
+        function lcHistWhatsApp(id) {
+            var reg = lcHistAchar(id);
+            if (reg) lcVozWhatsAppTexto(reg.texto);
+        }
+        function lcHistImprimir(id) {
+            var reg = lcHistAchar(id);
+            if (reg) lcVozImprimirItens(reg.itens, reg.resto, reg.criadoEm);
+        }
+        function lcHistPedirExcluir(id) {
+            var reg = lcHistAchar(id);
+            if (!reg) return;
+            var antes = lcHistRotulo(reg);
+            confirmarNoSite('Excluir lista do histórico?',
+                'Antes: ' + antes + '\nDepois: a lista sai do histórico de todos os celulares.\n\nIsso não mexe em nenhuma outra lista.',
+                'Excluir', 'var(--danger)').then(function (sim) {
+                if (!sim) return;
+                if (lcHistAtualId === id) {
+                    lcHistAtualId = ''; lcHistAtualCriadoEm = 0; lcHistEditadoEm = 0;
+                    lcHistEditandoSalva = false; lcHistAntesEdicao = null;
+                    lcHistMostrarBarraEdicao();
+                }
+                lcHistDetalheId = '';
+                lcHistExcluirRegistro(id, false);
+                lcHistRenderPainel();
+            });
+        }
+
+        // ----- Editar lista salva do historico -----
+        function lcHistMostrarBarraEdicao() {
+            var bar = document.getElementById('lcHistEdicaoBar');
+            if (bar) bar.style.display = lcHistEditandoSalva ? 'grid' : 'none';
+        }
+        function lcHistEditar(id) {
+            if (typeof funcionarioBloqueadoPDV === 'function' && funcionarioBloqueadoPDV('Editar lista do histórico')) return;
+            if (!lcHistAdminOk()) {
+                try { showToast('🔒 Editar lista é só do administrador.', 'error'); } catch (e) {}
+                return;
+            }
+            var reg = lcHistAchar(id);
+            if (!reg) return;
+            lcHistAntesEdicao = JSON.parse(JSON.stringify(reg));
+            lcHistAtualId = reg.id;
+            lcHistAtualCriadoEm = reg.criadoEm;
+            lcHistEditadoEm = reg.editadoEm || 0;
+            lcHistEditandoSalva = true;
+            lcVozItens = JSON.parse(JSON.stringify(reg.itens || []));
+            lcVozResto = reg.resto || '';
+            lcHistPainelAberto = false;
+            lcHistDetalheId = '';
+            lcHistRenderPainel();
+            lcHistMostrarBarraEdicao();
+            lcVozRender();
+            lcVozStatus('Editando a lista de ' + lcHistDataHoraTxt(reg.criadoEm) +
+                '. Toque +/−, remova, ou fale/digite pra adicionar — depois Salvar alterações.');
+        }
+        // Depois de salvar uma edicao, mexer de novo reabre a edicao
+        // encenada (confirmacao antes de gravar, de novo).
+        function lcHistTalvezReabrirEdicao() {
+            if (lcHistEditandoSalva || !lcHistAtualId || !lcHistEditadoEm) return;
+            var reg = lcHistAchar(lcHistAtualId);
+            if (!reg) return;
+            lcHistAntesEdicao = JSON.parse(JSON.stringify(reg));
+            lcHistEditandoSalva = true;
+            lcHistMostrarBarraEdicao();
+            lcVozStatus('Editando a lista de ' + lcHistDataHoraTxt(reg.criadoEm) +
+                '. Confira e toque em Salvar alterações.');
+        }
+        function lcHistCancelarEdicao() {
+            if (lcHistAntesEdicao) {
+                lcVozItens = JSON.parse(JSON.stringify(lcHistAntesEdicao.itens || []));
+                lcVozResto = lcHistAntesEdicao.resto || '';
+            }
+            lcHistEditandoSalva = false;
+            lcHistAntesEdicao = null;
+            lcHistMostrarBarraEdicao();
+            lcVozRender();
+            lcVozStatus('Edição cancelada — a lista salva ficou como estava.');
+        }
+        function lcHistConfirmarEdicao() {
+            if (!lcHistEditandoSalva || !lcHistAntesEdicao) return;
+            if (!lcVozItens.length) {
+                try { showToast('A lista ficou vazia. Adicione um item ou cancele a edição (pra apagar, use Excluir no histórico).', 'error'); } catch (e) {}
+                return;
+            }
+            var antes = lcHistAntesEdicao;
+            var totalDepois = lcVozItens.reduce(function (s, it) { return s + it.qtdPacotes * it.precoPacote; }, 0);
+            confirmarNoSite('Salvar alterações nesta lista?',
+                'Antes: ' + lcHistRotulo(antes) +
+                '\nDepois: ' + lcVozItens.length + (lcVozItens.length === 1 ? ' item' : ' itens') +
+                ' — ' + lcVozMoeda(totalDepois) +
+                '\n\nA data/hora original (' + lcHistDataHoraTxt(antes.criadoEm) +
+                ') fica a mesma e entra o "editado em" de agora, em todos os celulares.',
+                'Salvar', 'var(--success, #27AE60)').then(function (sim) {
+                if (!sim) return;
+                lcHistEditadoEm = Date.now();
+                lcHistEditandoSalva = false;
+                lcHistAntesEdicao = null;
+                lcHistMostrarBarraEdicao();
+                // Mesmo registro, data original, sincroniza nos outros PDVs.
+                lcHistSalvarSessao(false);
+                lcVozStatus('Alterações salvas na lista de ' + lcHistDataHoraTxt(lcHistAtualCriadoEm) + '.');
+                try { showToast('Lista atualizada no histórico', 'success'); } catch (e) {}
+            });
         }
 
         // ==========================================
