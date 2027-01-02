@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2027-01-01-lista-voz-reconhecimento -->
+<!-- PDV-VERSAO: 2027-01-01-lista-voz-farinha-azeite -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -11192,7 +11192,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2027-01-01-lista-voz-reconhecimento';
+        var PDV_VERSAO_ATUAL = '2027-01-01-lista-voz-farinha-azeite';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -24927,6 +24927,39 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         _vozNota: 'sem preço cadastrado — fora do total' };
                 catalogo.push({ ing: pseudo, aliases: ['cebola ' + cor] });
             });
+            // Farinha/azeite nao estao no cadastro de Ingredientes
+            // (conferido 01/01/2027): entram com o preco que o Brendo
+            // informou (farinha R$ 3,99/unidade, azeite R$ 13,80/unidade),
+            // com nota dizendo que ainda nao estao no cadastro. Se forem
+            // cadastrados, o cadastro vence e este item some daqui.
+            [['farinha', 'Farinha', 3.99, ['farinha de trigo', 'farinha']],
+             ['azeite', 'Azeite', 13.80, ['azeite de oliva', 'azeite']]].forEach(function (k) {
+                var cadastrado = (ingredientes || []).some(function (i) {
+                    return lcVozNorm(i.nome).split(' ').indexOf(k[0]) !== -1;
+                });
+                if (cadastrado) return;
+                catalogo.push({
+                    ing: { id: k[0] + '_voz', nome: k[1], qtdCompra: 1,
+                           unidade: 'un', precoPago: k[2], custoPorUn: k[2],
+                           _vozUnidade: true,
+                           _vozNota: 'preço informado pelo Brendo — ainda não está no cadastro de Ingredientes' },
+                    aliases: k[3]
+                });
+            });
+            // Azeitona: cadastro tem Azeitona Verde R$ 35/pacote 2000g, mas
+            // ele falou pote fechado R$ 53. Nao sobrescreve cadastro: usa
+            // o cadastro e mostra a divergencia como nota na lista.
+            catalogo.forEach(function (entrada) {
+                if (lcVozNorm(entrada.ing.nome).split(' ').indexOf('azeitona') !== -1
+                        && Number(entrada.ing.precoPago) > 0
+                        && Math.abs(Number(entrada.ing.precoPago) - 53) > 0.001) {
+                    entrada.ing = Object.assign({}, entrada.ing, {
+                        _vozNota: 'usando o cadastro (' + entrada.ing.qtdCompra + entrada.ing.unidade
+                            + ' ' + lcVozMoeda(entrada.ing.precoPago) + ') — pote fechado informado '
+                            + lcVozMoeda(53) + ', conferir cadastro'
+                    });
+                }
+            });
             (bebidas || []).forEach(function (b) {
                 if (!b || !b.nome) return;
                 catalogo.push({
@@ -25014,6 +25047,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 if (sobrepoe) return;
                 usados.push(a);
                 var qtd = lcVozQuantidadeAntes(norm.trim(), a.pos - 1);
+                // "30 ovos": quantidade em unidades do pacote do cadastro
+                // (Ovos 30un/pacote) vira pacotes, nao 30 pacotes.
+                if (a.ing.unidade === 'un' && Number(a.ing.qtdCompra) > 1
+                        && qtd >= Number(a.ing.qtdCompra)) {
+                    var antesTxt = norm.trim().slice(0, a.pos - 1).split(' ').slice(-4).join(' ');
+                    if (!/\b(pacote|pacotes|caixa|caixas|bandeja|bandejas)\b/.test(antesTxt)) {
+                        qtd = qtd / Number(a.ing.qtdCompra);
+                    }
+                }
                 if (!itensMap[a.ing.id]) {
                     itensMap[a.ing.id] = { ingId: a.ing.id, nome: a.ing.nome, qtdPacotes: 0,
                         qtdCompra: Number(a.ing.qtdCompra) || 0, unidade: a.ing.unidade || 'un',
@@ -25059,7 +25101,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 linhas.push(it.qtdPacotes + 'x ' + it.nome);
                 if (it.precoPacote > 0) {
                     linhas.push('  ' + lcVozQtdTxt(it) + ' - ' + lcVozMoeda(it.qtdPacotes * it.precoPacote));
-                    linhas.push('  ' + lcVozMoeda(it.precoPacote) + '/pacote');
+                    linhas.push('  ' + lcVozMoeda(it.precoPacote) + '/' + (it.unidadeCompra || 'pacote'));
                 } else {
                     semPreco = true;
                     linhas.push('  ' + lcVozQtdTxt(it) + ' - sem preço cadastrado (fora do total)');
@@ -25208,7 +25250,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                         '<div class="lc-item-nome">' + escapeHtml(it.nome) + '</div>' +
                         '<div class="lc-item-gramas">' + escapeHtml(lcVozQtdTxt(it)) + ' — <b>' + (it.precoPacote > 0 ? lcVozMoeda(sub) : 'sem preço') + '</b></div>' +
                         '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">' +
-                            (it.precoPacote > 0 ? lcVozMoeda(it.precoPacote) + '/pacote' : '⚠️ preço de compra não cadastrado — fora do total') +
+                            (it.precoPacote > 0 ? lcVozMoeda(it.precoPacote) + '/' + (it.unidadeCompra || 'pacote') : '⚠️ preço de compra não cadastrado — fora do total') +
                             (it.nota ? '<br>' + escapeHtml(it.nota) : '') +
                         '</div>' +
                     '</div>' +
@@ -25267,7 +25309,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 r += wrapContent(removeAccents(it.qtdPacotes + 'x ' + it.nome)) + '\n';
                 if (it.precoPacote > 0) {
                     r += '  ' + removeAccents(lcVozQtdTxt(it)) + ' - ' + lcVozMoeda(sub) + '\n';
-                    r += '  ' + lcVozMoeda(it.precoPacote) + '/pacote\n';
+                    r += '  ' + lcVozMoeda(it.precoPacote) + '/' + (it.unidadeCompra || 'pacote') + '\n';
                 } else {
                     r += '  ' + removeAccents(lcVozQtdTxt(it)) + ' - sem preco cadastrado (fora do total)\n';
                 }
