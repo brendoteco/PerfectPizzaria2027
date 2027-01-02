@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2027-01-01-lista-voz-farinha-azeite -->
+<!-- PDV-VERSAO: 2027-01-01-lista-voz-azeitona-pote -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -11192,7 +11192,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2027-01-01-lista-voz-farinha-azeite';
+        var PDV_VERSAO_ATUAL = '2027-01-01-lista-voz-azeitona-pote';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -24861,7 +24861,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         function lcVozQuantidadeAntes(textoNorm, pos) {
             var antes = textoNorm.slice(0, pos).trim().split(' ').filter(Boolean);
-            var pular = { de:1, pacote:1, pacotes:1, unidade:1, unidades:1, caixa:1, caixas:1, bandeja:1, bandejas:1, saco:1, sacos:1, peca:1, pecas:1, lata:1, latas:1, garrafa:1, garrafas:1, fardo:1, fardos:1 };
+            var pular = { de:1, pote:1, potes:1, pacote:1, pacotes:1, unidade:1, unidades:1, caixa:1, caixas:1, bandeja:1, bandejas:1, saco:1, sacos:1, peca:1, pecas:1, lata:1, latas:1, garrafa:1, garrafas:1, fardo:1, fardos:1 };
             for (var i = antes.length - 1; i >= 0 && i >= antes.length - 4; i--) {
                 var w = antes[i];
                 if (pular[w]) continue;
@@ -24946,20 +24946,34 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     aliases: k[3]
                 });
             });
-            // Azeitona: cadastro tem Azeitona Verde R$ 35/pacote 2000g, mas
-            // ele falou pote fechado R$ 53. Nao sobrescreve cadastro: usa
-            // o cadastro e mostra a divergencia como nota na lista.
+            // Azeitona na lista de compras = pote fechado R$ 53,00, preco
+            // real que o Brendo paga no pote cheio (decisao 01/01/2027).
+            // Prevalece sobre o cadastro (Azeitona Verde R$ 35/2000g) SO
+            // nesta lista: cadastro/custos/fichas e custo da pizza nao
+            // mudam (ele usa 1 azeitona por fatia e nao sabe quantas vem
+            // no pote — isso e outra conta). Quantidade falada multiplica
+            // o pote: "dois potes de azeitona"/"2 azeitonas" = 2 x R$ 53.
+            var temAzeitona = false;
             catalogo.forEach(function (entrada) {
-                if (lcVozNorm(entrada.ing.nome).split(' ').indexOf('azeitona') !== -1
-                        && Number(entrada.ing.precoPago) > 0
-                        && Math.abs(Number(entrada.ing.precoPago) - 53) > 0.001) {
+                if (lcVozNorm(entrada.ing.nome).split(' ').indexOf('azeitona') !== -1) {
+                    temAzeitona = true;
                     entrada.ing = Object.assign({}, entrada.ing, {
-                        _vozNota: 'usando o cadastro (' + entrada.ing.qtdCompra + entrada.ing.unidade
-                            + ' ' + lcVozMoeda(entrada.ing.precoPago) + ') — pote fechado informado '
-                            + lcVozMoeda(53) + ', conferir cadastro'
+                        qtdCompra: 1, unidade: 'un',
+                        precoPago: 53, custoPorUn: 53,
+                        _vozUnidadeCompra: 'pote',
+                        _vozNota: 'pote fechado — preço que você informou'
                     });
                 }
             });
+            if (!temAzeitona) {
+                catalogo.push({
+                    ing: { id: 'azeitona_voz', nome: 'Azeitona', qtdCompra: 1,
+                           unidade: 'un', precoPago: 53, custoPorUn: 53,
+                           _vozUnidadeCompra: 'pote',
+                           _vozNota: 'pote fechado — preço que você informou' },
+                    aliases: ['azeitona']
+                });
+            }
             (bebidas || []).forEach(function (b) {
                 if (!b || !b.nome) return;
                 catalogo.push({
@@ -25060,7 +25074,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     itensMap[a.ing.id] = { ingId: a.ing.id, nome: a.ing.nome, qtdPacotes: 0,
                         qtdCompra: Number(a.ing.qtdCompra) || 0, unidade: a.ing.unidade || 'un',
                         precoPacote: lcVozPrecoPacote(a.ing),
-                        unidadeCompra: a.ing._vozUnidade ? 'unidade' : 'pacote',
+                        unidadeCompra: a.ing._vozUnidadeCompra || (a.ing._vozUnidade ? 'unidade' : 'pacote'),
                         nota: a.ing._vozNota || '' };
                     ordem.push(a.ing.id);
                 }
@@ -25077,7 +25091,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 var antes = norm.slice(0, u.pos), depois = norm.slice(u.fim);
                 norm = antes + ' ' + depois;
             });
-            var ignorar = { e:1, de:1, pacote:1, pacotes:1, unidade:1, unidades:1, caixa:1, caixas:1, bandeja:1, bandejas:1, saco:1, sacos:1, peca:1, pecas:1, comprar:1, quero:1, preciso:1, lista:1, mercado:1, por:1, favor:1 };
+            var ignorar = { e:1, de:1, pote:1, potes:1, pacote:1, pacotes:1, unidade:1, unidades:1, caixa:1, caixas:1, bandeja:1, bandejas:1, saco:1, sacos:1, peca:1, pecas:1, comprar:1, quero:1, preciso:1, lista:1, mercado:1, por:1, favor:1 };
             var resto = norm.trim().split(' ').filter(function (w) {
                 return w && !ignorar[w] && LC_VOZ_NUMEROS[w] == null && !/^\d/.test(w);
             }).join(' ');
@@ -25085,8 +25099,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         function lcVozQtdTxt(it) {
             var q = it.qtdPacotes;
-            if (it.unidadeCompra === 'unidade') {
-                return (q % 1 === 0 ? String(q) : String(q).replace('.', ',')) + ' unidade' + (q > 1 ? 's' : '');
+            if (it.unidadeCompra === 'unidade' || it.unidadeCompra === 'pote') {
+                return (q % 1 === 0 ? String(q) : String(q).replace('.', ',')) + ' ' + it.unidadeCompra + (q > 1 ? 's' : '');
             }
             var qTxt = (q % 1 === 0 ? String(q) : String(q).replace('.', ','));
             var totalQtd = q * (it.qtdCompra || 0);
