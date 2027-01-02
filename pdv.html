@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- PDV-VERSAO: 2027-01-01-lista-voz-whatsapp -->
+<!-- PDV-VERSAO: 2027-01-01-lista-voz-reconhecimento -->
 <html lang="pt-BR">
 <head>
 <script>/*GUARDIAO-V2-SILENCIOSO sistema=perfectpizzaria2027-pdv*/
@@ -11192,7 +11192,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             timerReconectar: null, ref: null, versaoChecadaEm: 0,
             enviando: {}, timerBanner: null
         };
-        var PDV_VERSAO_ATUAL = '2027-01-01-lista-voz-whatsapp';
+        var PDV_VERSAO_ATUAL = '2027-01-01-lista-voz-reconhecimento';
         var motoboyPresencaAtual = null;
         var motoboyEntregasDiaMapa = {};
         var motoboyEntregasDiaOuvindo = false;
@@ -24833,7 +24833,8 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             alho_frito: ['alho frito', 'alho'],
             tomate_fresco: ['tomate fresco', 'tomate'],
             tomate_cereja: ['tomate cereja'],
-            cream_cheese: ['cream cheese', 'creme cheese'],
+            bacon: ['bacon', 'becon', 'becom', 'bacom'],
+            cream_cheese: ['cream cheese', 'creme cheese', 'creme x', 'creme chis', 'crim chis', 'cream chis'],
             molho: ['molho de tomate', 'molho'],
             embalagem: ['embalagem', 'caixa de pizza', 'caixa'],
             massa: ['massa de pizza', 'massa'],
@@ -24860,7 +24861,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         function lcVozQuantidadeAntes(textoNorm, pos) {
             var antes = textoNorm.slice(0, pos).trim().split(' ').filter(Boolean);
-            var pular = { de:1, pacote:1, pacotes:1, unidade:1, unidades:1, caixa:1, caixas:1, bandeja:1, bandejas:1, saco:1, sacos:1, peca:1, pecas:1 };
+            var pular = { de:1, pacote:1, pacotes:1, unidade:1, unidades:1, caixa:1, caixas:1, bandeja:1, bandejas:1, saco:1, sacos:1, peca:1, pecas:1, lata:1, latas:1, garrafa:1, garrafas:1, fardo:1, fardos:1 };
             for (var i = antes.length - 1; i >= 0 && i >= antes.length - 4; i--) {
                 var w = antes[i];
                 if (pular[w]) continue;
@@ -24870,11 +24871,124 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             }
             return 1;
         }
-        function lcVozInterpretar(texto, ingredientes) {
-            var norm = ' ' + lcVozNorm(texto) + ' ';
+        function lcVozDistancia(a, b) {
+            if (Math.abs(a.length - b.length) > 1) return 2;
+            var ant = [], i, j;
+            for (j = 0; j <= b.length; j++) ant[j] = j;
+            for (i = 1; i <= a.length; i++) {
+                var atual = [i];
+                for (j = 1; j <= b.length; j++) {
+                    atual[j] = Math.min(ant[j] + 1, atual[j - 1] + 1,
+                        ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+                }
+                ant = atual;
+            }
+            return ant[b.length];
+        }
+        function lcVozAliasesBebida(nome) {
+            var base = lcVozNorm(nome);
+            var variantes = [base, base.replace(' antarctica', ''),
+                             base.replace('coca cola', 'coca')];
+            var set = {};
+            variantes.forEach(function (v) {
+                [v,
+                 v.replace(/ 2l$/, ' 2 litros'), v.replace(/ 2l$/, ' dois litros'),
+                 v.replace(/ 1 5l$/, ' 1 litro e meio'), v.replace(/ 1 5l$/, ' um litro e meio'),
+                 v.replace(/ 600ml$/, ' 600 ml')
+                ].forEach(function (a) { if (a.length >= 3) set[a] = true; });
+            });
+            return Object.keys(set);
+        }
+        // Bebidas moram no cardapio (preco de VENDA), nao no cadastro de
+        // Ingredientes: entram na lista em unidades, SEM preco de compra
+        // inventado e fora do total estimado, com aviso na tela/texto.
+        function lcVozCatalogo(ingredientes, bebidas) {
+            var catalogo = (ingredientes || []).map(function (ing) {
+                return { ing: ing, aliases: lcVozAliasesIng(ing) };
+            });
+            // Cebola roxa/branca: se o cadastro tiver separadas, usa elas;
+            // se so tiver "Cebola" generica, gera as duas linhas com o
+            // pacote/preco dela e nota explicando (nada some calado).
+            var generica = (ingredientes || []).filter(function (i) {
+                return lcVozNorm(i.nome) === 'cebola';
+            })[0];
+            ['roxa', 'branca'].forEach(function (cor) {
+                var existe = (ingredientes || []).some(function (i) {
+                    return lcVozNorm(i.nome) === 'cebola ' + cor;
+                });
+                if (existe) return;
+                var pseudo = generica
+                    ? { id: 'cebola_' + cor + '_voz', nome: 'Cebola ' + (cor === 'roxa' ? 'Roxa' : 'Branca'),
+                        qtdCompra: generica.qtdCompra, unidade: generica.unidade,
+                        precoPago: generica.precoPago, custoPorUn: generica.custoPorUn,
+                        _vozNota: 'cadastro só tem Cebola genérica — usando o pacote/preço dela' }
+                    : { id: 'cebola_' + cor + '_voz', nome: 'Cebola ' + (cor === 'roxa' ? 'Roxa' : 'Branca'),
+                        qtdCompra: 1, unidade: 'un', precoPago: 0, custoPorUn: 0,
+                        _vozNota: 'sem preço cadastrado — fora do total' };
+                catalogo.push({ ing: pseudo, aliases: ['cebola ' + cor] });
+            });
+            (bebidas || []).forEach(function (b) {
+                if (!b || !b.nome) return;
+                catalogo.push({
+                    ing: { id: 'bebida_voz_' + b.id, nome: b.nome, qtdCompra: 1,
+                           unidade: 'un', precoPago: 0, custoPorUn: 0, _vozUnidade: true,
+                           _vozNota: 'sem preço de compra no cadastro — fora do total' },
+                    aliases: lcVozAliasesBebida(b.nome)
+                });
+            });
+            // Sem tamanho falado ("4 coca", "seis guarana"): item generico
+            // em unidades, sem inventar tamanho nem preco. Com tamanho
+            // ("coca 2 litros"), o nome completo (mais longo) vence.
+            [['coca', 'Coca-Cola', ['coca cola', 'coca']],
+             ['guarana', 'Guaraná', ['guarana antarctica', 'guarana']],
+             ['fanta', 'Fanta Laranja', ['fanta laranja', 'fanta']],
+             ['sprite', 'Sprite', ['sprite']]].forEach(function (g) {
+                catalogo.push({
+                    ing: { id: 'bebida_voz_' + g[0], nome: g[1], qtdCompra: 1,
+                           unidade: 'un', precoPago: 0, custoPorUn: 0, _vozUnidade: true,
+                           _vozNota: 'sem tamanho/preço de compra no cadastro — conferir, fora do total' },
+                    aliases: g[2]
+                });
+            });
+            return catalogo;
+        }
+        // Transcricao errada de 1 letra ("bekon" -> bacon) so quando a
+        // palavra nao e de nenhum alias e so um candidato fica a 1 letra.
+        function lcVozCorrigirTokens(norm, catalogo) {
+            var palavrasAlias = {};
+            catalogo.forEach(function (c) {
+                c.aliases.forEach(function (a) {
+                    a.split(' ').forEach(function (w) { if (w.length >= 4) palavrasAlias[w] = true; });
+                });
+            });
+            return norm.split(' ').map(function (w) {
+                if (w.length < 4 || palavrasAlias[w] || LC_VOZ_NUMEROS[w] != null || /^\d/.test(w)) return w;
+                var candidatos = Object.keys(palavrasAlias).filter(function (a) {
+                    return lcVozDistancia(w, a) === 1;
+                });
+                return candidatos.length === 1 ? candidatos[0] : w;
+            }).join(' ');
+        }
+        function lcVozBebidasCardapio() {
+            try {
+                if (typeof state !== 'undefined' && Array.isArray(state.CARDAPIO)) {
+                    return state.CARDAPIO.filter(function (b) {
+                        return b && b.categoria === 'bebidas' && b.ativo !== false;
+                    });
+                }
+            } catch (e) {}
+            return [];
+        }
+        function lcVozInterpretar(texto, ingredientes, bebidas) {
+            var catalogo = lcVozCatalogo(ingredientes, bebidas);
+            var normLimpo = lcVozNorm(texto)
+                .replace(/\bcebola (roxa|branca) e (roxa|branca)\b/g, 'cebola $1 e cebola $2');
+            normLimpo = lcVozCorrigirTokens(normLimpo, catalogo);
+            var norm = ' ' + normLimpo + ' ';
             var achados = [];
-            (ingredientes || []).forEach(function (ing) {
-                lcVozAliasesIng(ing).forEach(function (alias) {
+            catalogo.forEach(function (entrada) {
+                var ing = entrada.ing;
+                entrada.aliases.forEach(function (alias) {
                     var busca = ' ' + alias + ' ';
                     var pos = norm.indexOf(busca);
                     while (pos !== -1) {
@@ -24903,7 +25017,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 if (!itensMap[a.ing.id]) {
                     itensMap[a.ing.id] = { ingId: a.ing.id, nome: a.ing.nome, qtdPacotes: 0,
                         qtdCompra: Number(a.ing.qtdCompra) || 0, unidade: a.ing.unidade || 'un',
-                        precoPacote: lcVozPrecoPacote(a.ing) };
+                        precoPacote: lcVozPrecoPacote(a.ing),
+                        unidadeCompra: a.ing._vozUnidade ? 'unidade' : 'pacote',
+                        nota: a.ing._vozNota || '' };
                     ordem.push(a.ing.id);
                 }
                 itensMap[a.ing.id].qtdPacotes += qtd;
@@ -24927,22 +25043,32 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         function lcVozQtdTxt(it) {
             var q = it.qtdPacotes;
+            if (it.unidadeCompra === 'unidade') {
+                return (q % 1 === 0 ? String(q) : String(q).replace('.', ',')) + ' unidade' + (q > 1 ? 's' : '');
+            }
             var qTxt = (q % 1 === 0 ? String(q) : String(q).replace('.', ','));
             var totalQtd = q * (it.qtdCompra || 0);
             var totalTxt = totalQtd ? ' (' + (totalQtd % 1 === 0 ? totalQtd : totalQtd.toFixed(1)) + it.unidade + ')' : '';
             return qTxt + ' pacote' + (q > 1 ? 's' : '') + totalTxt;
         }
-        function lcVozTextoLista(itens, dataTxt) {
+        function lcVozTextoLista(itens, dataTxt, resto) {
             var linhas = ['=== LISTA DE COMPRAS ===', 'Data: ' + (dataTxt || ''), ''];
-            var total = 0;
+            var total = 0, semPreco = false;
             (itens || []).forEach(function (it) {
                 total += it.qtdPacotes * it.precoPacote;
                 linhas.push(it.qtdPacotes + 'x ' + it.nome);
-                linhas.push('  ' + lcVozQtdTxt(it) + ' - ' + lcVozMoeda(it.qtdPacotes * it.precoPacote));
-                linhas.push('  ' + lcVozMoeda(it.precoPacote) + '/pacote');
+                if (it.precoPacote > 0) {
+                    linhas.push('  ' + lcVozQtdTxt(it) + ' - ' + lcVozMoeda(it.qtdPacotes * it.precoPacote));
+                    linhas.push('  ' + lcVozMoeda(it.precoPacote) + '/pacote');
+                } else {
+                    semPreco = true;
+                    linhas.push('  ' + lcVozQtdTxt(it) + ' - sem preço cadastrado (fora do total)');
+                }
+                if (it.nota) linhas.push('  (' + it.nota + ')');
             });
             linhas.push('------------------------');
-            linhas.push('TOTAL ESTIMADO: ' + lcVozMoeda(total));
+            linhas.push('TOTAL ESTIMADO: ' + lcVozMoeda(total) + (semPreco ? ' (sem os itens sem preço)' : ''));
+            if (resto) linhas.push('⚠️ Não reconhecido (conferir): "' + resto + '"');
             linhas.push('');
             linhas.push('Perfect Pizzaria');
             return linhas.join('\n');
@@ -24950,6 +25076,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         // LC-VOZ-FIM
 
         var lcVozItens = [];
+        var lcVozResto = '';
         var lcVozRec = null;
         var lcVozOuvindo = false;
 
@@ -25006,7 +25133,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                     var melhor = res[0].transcript, melhorPontos = -1;
                     for (var a = 0; a < res.length; a++) {
                         var t = res[a].transcript;
-                        var pontos = lcVozInterpretar(t, custosState.ingredientes).itens.length * 100 + t.length;
+                        var pontos = lcVozInterpretar(t, custosState.ingredientes, lcVozBebidasCardapio()).itens.length * 100 + t.length;
                         if (pontos > melhorPontos) { melhorPontos = pontos; melhor = t; }
                     }
                     if (res.isFinal) finais += melhor + ', ';
@@ -25039,8 +25166,9 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             var ta = document.getElementById('lcVozTexto');
             var texto = ta ? ta.value : '';
             if (!texto.trim()) { showToast('Fale ou digite a lista primeiro', 'error'); return; }
-            var r = lcVozInterpretar(texto, custosState.ingredientes);
+            var r = lcVozInterpretar(texto, custosState.ingredientes, lcVozBebidasCardapio());
             lcVozItens = r.itens;
+            lcVozResto = r.resto || '';
             lcVozRender();
             if (!r.itens.length) {
                 lcVozStatus('Não reconheci nenhum ingrediente do cadastro. Confira o texto e gere de novo.');
@@ -25069,15 +25197,19 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
                 return;
             }
             var total = 0;
-            box.innerHTML = lcVozItens.map(function (it, idx) {
+            var avisoResto = lcVozResto
+                ? '<div style="background:rgba(230,126,34,0.15);border:1px solid #e67e22;border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:10px;font-size:13px;">⚠️ Não reconheci: <b>"' + escapeHtml(lcVozResto) + '"</b> — confira se faltou algum item antes de enviar/imprimir.</div>'
+                : '';
+            box.innerHTML = avisoResto + lcVozItens.map(function (it, idx) {
                 var sub = it.qtdPacotes * it.precoPacote;
                 total += sub;
                 return '<div class="lc-item">' +
                     '<div style="flex:1;min-width:0;">' +
                         '<div class="lc-item-nome">' + escapeHtml(it.nome) + '</div>' +
-                        '<div class="lc-item-gramas">' + escapeHtml(lcVozQtdTxt(it)) + ' — <b>' + lcVozMoeda(sub) + '</b></div>' +
+                        '<div class="lc-item-gramas">' + escapeHtml(lcVozQtdTxt(it)) + ' — <b>' + (it.precoPacote > 0 ? lcVozMoeda(sub) : 'sem preço') + '</b></div>' +
                         '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">' +
-                            (it.precoPacote > 0 ? lcVozMoeda(it.precoPacote) + '/pacote' : '⚠️ preço não cadastrado em Ingredientes') +
+                            (it.precoPacote > 0 ? lcVozMoeda(it.precoPacote) + '/pacote' : '⚠️ preço de compra não cadastrado — fora do total') +
+                            (it.nota ? '<br>' + escapeHtml(it.nota) : '') +
                         '</div>' +
                     '</div>' +
                     '<div style="flex-shrink:0;text-align:center;">' +
@@ -25096,7 +25228,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         function lcVozCopiar() {
             if (!lcVozItens.length) { showToast('Gere a lista primeiro', 'error'); return; }
-            var texto = lcVozTextoLista(lcVozItens, new Date().toLocaleDateString('pt-BR'));
+            var texto = lcVozTextoLista(lcVozItens, new Date().toLocaleDateString('pt-BR'), lcVozResto);
             var fallback = function () {
                 try {
                     var ta = document.createElement('textarea');
@@ -25111,7 +25243,7 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
         }
         function lcVozWhatsApp() {
             if (!lcVozItens.length) { showToast('Gere a lista primeiro', 'error'); return; }
-            var texto = lcVozTextoLista(lcVozItens, new Date().toLocaleDateString('pt-BR'));
+            var texto = lcVozTextoLista(lcVozItens, new Date().toLocaleDateString('pt-BR'), lcVozResto);
             var janela = window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
             if (janela) { try { janela.opener = null; } catch (e) {} }
             else showToast('Não consegui abrir o WhatsApp. Toque em Copiar e cole no WhatsApp.', 'error');
@@ -25133,9 +25265,15 @@ document.addEventListener('DOMContentLoaded',function(){enviarFila();
             lcVozItens.forEach(function (it) {
                 var sub = it.qtdPacotes * it.precoPacote;
                 r += wrapContent(removeAccents(it.qtdPacotes + 'x ' + it.nome)) + '\n';
-                r += '  ' + removeAccents(lcVozQtdTxt(it)) + ' - ' + lcVozMoeda(sub) + '\n';
-                r += '  ' + lcVozMoeda(it.precoPacote) + '/pacote\n';
+                if (it.precoPacote > 0) {
+                    r += '  ' + removeAccents(lcVozQtdTxt(it)) + ' - ' + lcVozMoeda(sub) + '\n';
+                    r += '  ' + lcVozMoeda(it.precoPacote) + '/pacote\n';
+                } else {
+                    r += '  ' + removeAccents(lcVozQtdTxt(it)) + ' - sem preco cadastrado (fora do total)\n';
+                }
+                if (it.nota) r += wrapContent('  (' + removeAccents(it.nota) + ')') + '\n';
             });
+            if (lcVozResto) r += wrapContent('NAO RECONHECIDO (conferir): "' + removeAccents(lcVozResto) + '"') + '\n';
             r += '------------------------\n';
             r += '\x1B\x61\x01'; // Centro
             r += '\x1D\x21\x01';
